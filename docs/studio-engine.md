@@ -33,7 +33,7 @@ Le premier programme crée sept MP4 numérotés et leurs fichiers JPEG, SRT, Web
 
 La troisième commande parcourt les trois rubriques sociales puis les quatre pilotes en entier, avec le son activé puis coupé et les sous-titres affichés, dans Chromium. Fixer `CHROMIUM_PATH` si nécessaire. Le rapport indique les images sautées par le navigateur, avec des compteurs cumulés sur les deux lectures de chaque fichier. Cette mesure est distincte du décodage intégral par FFmpeg. Elle ne constitue ni une écoute humaine ni une approbation.
 
-Exécuter aussi `"${PACO_PYTHON:-python3}" -B tests/studio-scenes.verify.py` pour contrôler les poses de bouche, la pause et la reprise de l’animation, les variations des scènes et la réutilisation des plans. Le kit monté permet de vérifier les scènes avec la police officielle.
+Exécuter aussi `"${PACO_PYTHON:-python3}" -B tests/studio-scenes.verify.py` pour contrôler les poses de bouche, la pause et la reprise de l’animation, les variations des scènes et la réutilisation des plans. Le kit monté permet de vérifier les scènes avec la police officielle. Après les 37 rendus, `"${PACO_PYTHON:-python3}" -B tests/studio-audio.verify.py "$WEEK_DIR" "$APP_DIR"` compare la signature sonore à celle du kit et les pistes des questions et corrections à leur portion de master. Le décalage se mesure sur un signal mono décodé à 12 kHz.
 
 ## Paramètres de montage
 

@@ -302,7 +302,7 @@ test("Studio Paco · accès, import privé, relecture, approbation et calendrier
       await capture("videotheque");
       if (demoDir) {
         await expect(
-          page.getByText("Démonstration", { exact: true }),
+          page.locator("article").getByText("Démonstration", { exact: true }),
         ).toHaveCount(30);
         await button("Voir · Le piéton se rapproche du trottoir").click();
         await expect(page.getByText(/Démonstration privée/)).toBeVisible();

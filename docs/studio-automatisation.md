@@ -58,3 +58,5 @@ Visionner, vérifier les sources et droits et relire les déclarations et les tr
 ## Arrêt et retour arrière
 
 Suspendre les accès élèves aux nouveautés, la préparation, les courriels et les départs. Arrêter le processus si un appel payant doit être empêché immédiatement. Conserver les reçus des appels déjà engagés. Suspendre le scénario avant toute intervention sur une opération sociale. Restaurer au besoin une version approuvée encore compatible ou revenir au serveur et au worker précédents, sans supprimer les tables, les prises ou les historiques. Vérifier les baux et les versions avant redémarrage. Pour les notifications et le cache du navigateur, suivre la [procédure dédiée](pwa-notifications.md).
+
+Pour contrôler le lot entier dans le navigateur, lancer le serveur compilé local et exécuter `PACO_CAPTURE=true PACO_DEMO_MEDIA_DIR=/chemin/prive/films-test pnpm e2e e2e/studio.spec.ts`. Cette variante charge les 30 rendus d'essai deux fois dans une base jetable, vérifie les empreintes, teste le refus de validation et ouvre le pilote 10 dans le lecteur admin.
