@@ -360,17 +360,19 @@ export default function Landing({ connected }: { connected: boolean }) {
               <h2 id="how-title">Comment ça marche&nbsp;?</h2>
               <ol>
                 <li>
-                  <strong>Observe la scène.</strong>Une voiture tourne, un vélo
-                  approche. Regarde bien ce qui se passe autour de toi.
+                  <strong>On fait le point sur ta situation.</strong>
+                  Tu dis à Paco où tu en es, ce que tu maîtrises déjà et ce que
+                  tu aimerais travailler.
                 </li>
                 <li>
-                  <strong>À toi de décider.</strong>Choisis qui passe en
-                  premier. Tu peux revoir la scène autant de fois que tu veux.
+                  <strong>Paco t’accompagne pendant ta formation.</strong>
+                  Après chaque leçon, tu fais le bilan avec Paco. Il suit tes
+                  progrès et te propose un exercice adapté.
                 </li>
                 <li>
-                  <strong>Compare ta réponse avec celle de Paco.</strong>Il te
-                  montre l’indice à repérer et le bon réflexe à garder pour ta
-                  prochaine leçon.
+                  <strong>Tu passes le permis en confiance.</strong>
+                  Tu révises les priorités, les contrôles et les manœuvres pour
+                  mettre toutes les chances de ton côté le jour J.
                 </li>
               </ol>
               <button className="primary outline" onClick={() => open("defi")}>
