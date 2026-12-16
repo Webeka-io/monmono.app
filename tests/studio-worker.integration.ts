@@ -31,12 +31,13 @@ test("Bail exclusif, reprise limitée, annulation et budget atomique", async (t)
     const job = active[0];
     Object.assign(process.env, {
       PACO_DAILY_BUDGET: "0.03",
+      PACO_ELEVENLABS_CHARACTER_LIMIT: "30",
       PACO_MONTHLY_BUDGET: "0.03",
       PACO_COST_PER_CHARACTER: "0.001",
     });
     const budget = await Promise.allSettled([
-      chargeVoice(job, 20),
-      chargeVoice(job, 20),
+      chargeVoice(job, 20, "a"),
+      chargeVoice(job, 20, "b"),
     ]);
     assert.equal(budget.filter((x) => x.status === "fulfilled").length, 1);
     const expire = () =>
@@ -155,3 +156,68 @@ test(
     }
   },
 );
+
+test("Prise interrompue · réservation unique même après changement de bail", async (t) => {
+  await createStudioDatabase(t);
+  const { versionId } = await makeFixture(t, "2032-01-15");
+  const db = new Client({ connectionString: process.env.PACO_DATABASE_URL });
+  await db.connect();
+  try {
+    Object.assign(process.env, {
+      PACO_DAILY_BUDGET: "1",
+      PACO_MONTHLY_BUDGET: "4",
+      PACO_COST_PER_CHARACTER: "0.001",
+      PACO_ELEVENLABS_CHARACTER_LIMIT: "42",
+    });
+    await db.query(
+      "insert into studio.paco_render_jobs(version_id,kind,dedup_key) values($1,'render',$2)",
+      [versionId, randomUUID()],
+    );
+    const first = await takeJob();
+    assert.ok(first);
+    await chargeVoice(first, 20, "prise-interrompue");
+    await db.query(
+      "update studio.paco_render_jobs set lease_until=now()-interval '1 second' where id=$1",
+      [first.id],
+    );
+    const resumed = await takeJob();
+    assert.ok(resumed);
+    await assert.rejects(
+      chargeVoice(resumed, 20, "prise-interrompue"),
+      /réservé/,
+    );
+    const settle = await chargeVoice(resumed, 20, "prise-confirmée");
+    await settle(17);
+    await assert.rejects(chargeVoice(resumed, 3, "suite"), /Budget/);
+    const { rows } = await db.query(
+      "select label,characters,actual::float,details from studio.paco_costs where provider='voice' order by created_at",
+    );
+    assert.deepEqual(rows, [
+      { label: first.id, characters: 20, actual: null, details: null },
+      {
+        label: first.id,
+        characters: 20,
+        actual: 0.017,
+        details: { voiceCredits: 17 },
+      },
+    ]);
+    assert.equal(
+      await processJob({
+        ...resumed,
+        content: { ...resumed.content, answer: "Version altérée." },
+      }),
+      "failed",
+    );
+    assert.match(
+      (
+        await db.query(
+          "select error from studio.paco_render_jobs where id=$1",
+          [first.id],
+        )
+      ).rows[0].error,
+      /version/,
+    );
+  } finally {
+    await db.end();
+  }
+});

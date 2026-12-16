@@ -166,3 +166,12 @@ export function makeError(error: unknown) {
   };
   return json({ error: codes[status] ?? "unavailable" }, status);
 }
+
+// Les appels du scénario historique et l'adresse canonique directe utilisent
+// le même contrat, les mêmes verrous et les mêmes reçus. Aucun alias de preview.
+export function makeOrigin(request: Request) {
+  const origin = new URL(request.url).origin;
+  return (
+    origin === "https://www.monmono.app" || origin === "https://monmono.app"
+  );
+}

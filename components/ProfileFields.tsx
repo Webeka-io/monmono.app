@@ -88,6 +88,7 @@ export function ProfileField({
       ) : (
         <input
           {...props}
+          id={field}
           type={field === "name" ? "text" : "date"}
           maxLength={40}
           value={p[field]}

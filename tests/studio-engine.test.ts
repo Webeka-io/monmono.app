@@ -1,3 +1,4 @@
+import { readVoice } from "./studio-voice-fixture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -113,6 +114,7 @@ test("Prises officielles · budget avant synthèse, cache par phrase et échec f
     key: "simulation",
     id: "2obo5BDZJao0uNveDo1G",
     send: async (url: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === "GET") return readVoice(url);
       calls.push("requête");
       assert.match(String(url), /\/2obo5BDZJao0uNveDo1G\/with-timestamps\?/);
       const { text, language_code } = JSON.parse(String(init?.body));

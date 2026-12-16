@@ -1,0 +1,42 @@
+name: monmono-studio
+services:
+  paco:
+    build:
+      context: ..
+      dockerfile: worker/Dockerfile
+    image: monmono-paco-worker:${PACO_IMAGE_TAG:?version du worker requise}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 60s
+    env_file:
+      - path: ${PACO_WORKER_FILE:?fichier privé du worker requis}
+        format: raw
+    environment:
+      PACO_KIT_DIR: /mnt/kit
+      PACO_CACHE_DIR: /var/cache/paco
+      PACO_HEALTH_FILE: /tmp/paco-heartbeat
+    volumes:
+      - type: bind
+        source: ${PACO_HOST_KIT:?chemin du kit privé requis}
+        target: /mnt/kit
+        read_only: true
+        bind:
+          create_host_path: false
+      - voices:/var/cache/paco
+    read_only: true
+    # Le moteur charge en mémoire le module facial compilé depuis le kit contrôlé.
+    tmpfs:
+      - /tmp:exec,nosuid,nodev,size=2g,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 256
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  voices:

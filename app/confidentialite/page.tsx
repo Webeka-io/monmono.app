@@ -88,6 +88,31 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section className="panel stack">
+        <h2>Les rappels de Paco</h2>
+        <p>
+          Tu peux installer Mon Mono sans compte. Pour recevoir des rappels,
+          connecte-toi puis choisis les sujets, l’heure et l’appareil dans tes
+          <Link href="/app/parametres#rappels"> paramètres</Link>. Tu peux
+          laisser l’IA et les statistiques désactivées. Aucun message
+          commercial.
+        </p>
+        <p>
+          Mon Mono garde tes choix, ton fuseau, le moment de ta dernière
+          activité et un abonnement chiffré par appareil. Un cookie identifie
+          cette installation pendant un an au maximum. Selon le navigateur,
+          Apple, Google ou Mozilla transmettent le message chiffré. L’aperçu
+          reste discret. Si tu choisis d’afficher un thème, une autre personne
+          pourrait le lire sur ton écran verrouillé.
+        </p>
+        <p>
+          Tu peux tout arrêter ou retirer seulement cet appareil. La déconnexion
+          retire cet appareil. Un message déjà transmis peut encore s’afficher.
+          Les journaux d’envoi sont conservés 30 jours. Une empreinte permet
+          d’éviter un doublon ensuite. La suppression du compte efface aussi tes
+          choix et tes abonnements.
+        </p>
+      </section>
+      <section className="panel stack">
         <h2>Ce que tu peux changer</h2>
         <p>
           Dans tes <Link href="/app/parametres">paramètres</Link>, tu peux

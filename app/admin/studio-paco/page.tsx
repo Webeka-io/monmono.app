@@ -10,10 +10,22 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
-export default async function StudioPage() {
+export default async function StudioPage({
+  searchParams,
+}: PageProps<"/admin/studio-paco">) {
+  const { semaine, videotheque } = await searchParams;
+  const destination =
+    videotheque === "eleves"
+      ? "?videotheque=eleves"
+      : typeof semaine === "string" && /^\d{4}-\d{2}-\d{2}$/.test(semaine)
+        ? "?semaine=" + semaine
+        : "";
   const member = await authorize().catch((e) => {
     if (e instanceof StudioError && e.status === 401)
-      redirect("/connexion?next=%2Fadmin%2Fstudio-paco");
+      redirect(
+        "/connexion?next=" +
+          encodeURIComponent("/admin/studio-paco" + destination),
+      );
     if (e instanceof StudioError && e.status === 403) notFound();
     console.error("STUDIO_ACCESS", connectionIssue(e));
     return null;

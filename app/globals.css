@@ -293,12 +293,16 @@ body {
     display: block;
   }
   .top {
+    padding-top: env(safe-area-inset-top);
     background: var(--cream);
     border-bottom: 1px solid #09143622;
   }
   .top nav {
     display: flex;
     gap: 0.45rem;
+  }
+  .nav-small {
+    display: none;
   }
   .top nav a,
   .profile {
@@ -498,7 +502,7 @@ body {
     height: 44px;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 1050px) {
   .student .workspace {
     padding-bottom: calc(120px + env(safe-area-inset-bottom));
   }
@@ -512,9 +516,11 @@ body {
     box-shadow: 0 -1px 15px #0914360b;
     border-top: 1px solid var(--line);
     display: grid;
-    grid-template-columns: 1fr 0.93fr 1.38fr 1.5fr;
+    grid-template-columns: 1fr 0.9fr 1.15fr 1.12fr 1.28fr;
     gap: 0;
-    padding: 0.45rem 0.3rem calc(0.5rem + env(safe-area-inset-bottom));
+    padding: 0.45rem max(0.3rem, env(safe-area-inset-right))
+      calc(0.5rem + env(safe-area-inset-bottom))
+      max(0.3rem, env(safe-area-inset-left));
   }
   .student .top nav a {
     flex-direction: column;
@@ -530,11 +536,27 @@ body {
   .student .dashboard {
     grid-template-columns: 1fr;
   }
-  .student:has(:is(input, textarea):focus) .top nav {
+  .student:has(
+      :is(input:not([type="checkbox"], [type="radio"]), textarea):focus
+    )
+    .top
+    nav {
     display: none;
   }
 }
 @media (max-width: 620px) {
+  .student .top nav {
+    grid-template-columns: 1fr 0.86fr 0.9fr 1.06fr 1.32fr;
+  }
+  .student .top nav a {
+    text-align: center;
+  }
+  .student .nav-small {
+    display: block;
+  }
+  .student .nav-full {
+    display: none;
+  }
   .student .workspace,
   .student .welcome,
   .standalone {
@@ -605,5 +627,15 @@ body {
   .student * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+@media (display-mode: standalone) {
+  .student,
+  .standalone {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  .student .welcome {
+    padding-bottom: calc(30px + env(safe-area-inset-bottom));
   }
 }

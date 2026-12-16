@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { activity } from "@/lib/push/preferences";
 import { admin, readData } from "@/lib/server";
 import { post, record, reply } from "@/lib/student-server";
 import { exercises } from "@/lib/catalog";
@@ -132,7 +133,13 @@ export async function POST(req: Request) {
   }
   if (!old.data.profile.ready && data.profile.ready)
     await record(userId, data, "onboarding", userId);
-  if (added[0]) await record(userId, data, "debrief", added[0].id);
+  if (added[0]) {
+    await record(userId, data, "debrief", added[0].id);
+    await activity(
+      userId,
+      added[0].followUp?.result === "alone" ? added[0].id : undefined,
+    );
+  }
   if (event === "preparation" && data.prepared === today())
     await record(userId, data, "preparation", ref || userId);
   return reply({ revision: row.revision });

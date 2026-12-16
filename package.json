@@ -17,6 +17,8 @@
     "integration": "tsx --env-file=.env.local --test tests/*.integration.ts",
     "audit:v2": "node scripts/objectives-v2.mjs --check && tsx scripts/audit-v2.ts",
     "test:ia:preview": "tsx scripts/test-ia-preview.ts",
+    "studio:week": "tsx --env-file-if-exists=.env.local worker/simulate.ts",
+    "studio:library": "tsx --env-file-if-exists=.env.local worker/library-cli.ts",
     "studio:worker": "tsx --env-file-if-exists=.env.local worker/runner.ts",
     "studio:admin": "tsx --env-file-if-exists=.env.local scripts/studio-admin.ts"
   },
@@ -29,11 +31,13 @@
     "lucide-react": "^1.92.0",
     "mediabunny": "^1.66.7",
     "next": "16.5.2",
+    "parse5": "^8.1.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
     "stripe": "^23.3.0",
+    "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -43,6 +47,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.2",
     "postcss": "^8.5.35",

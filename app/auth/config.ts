@@ -114,7 +114,21 @@ export function sameOrigin(request: Request) {
 }
 
 export function internalPath(next: unknown) {
-  if (next === "/admin/studio-paco") return next;
+  if (
+    typeof next === "string" &&
+    /^\/app\/rappel\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
+      next,
+    )
+  )
+    return next;
+  if (
+    typeof next === "string" &&
+    (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves))?$/.test(
+      next,
+    ) ||
+      next === "/app/videos")
+  )
+    return next;
   return typeof next === "string" &&
     /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|parametres|entrainement(?:\/(?:[a-zA-Z0-9_-]+|programme\/C[1-4]\.[1-9]))?))?)$/.test(
       next,

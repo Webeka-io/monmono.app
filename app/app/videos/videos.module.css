@@ -1,0 +1,98 @@
+.grid,
+.filters,
+.watch {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 312px), 1fr));
+  gap: 1rem;
+}
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+.playerHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.playerHeading span {
+  font-size: 0.9rem;
+}
+h1.videoTitle {
+  font-size: clamp(1.38rem, 3vw, 2rem);
+}
+.watch h2 {
+  font-size: 1.15rem;
+}
+.watch {
+  align-items: start;
+}
+.watch video {
+  background: var(--navy);
+  width: 100%;
+  aspect-ratio: 9/16;
+  max-height: clamp(
+    min(22rem, 70svh),
+    100svh - 20rem - env(safe-area-inset-bottom),
+    74svh
+  );
+  object-fit: contain;
+  border-radius: 20px;
+}
+.watch summary {
+  font-weight: bold;
+  padding-block: 0.6rem;
+}
+.watch details p {
+  white-space: pre-line;
+}
+.watch details button {
+  margin-block: 0.35rem;
+}
+.card,
+.feature {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.8rem;
+  background: white;
+  border: 1px solid #09143625;
+  border-radius: 20px;
+  text-decoration: none;
+}
+.card img,
+.feature img {
+  background: var(--cyan);
+  border-radius: 12px;
+}
+.card > span,
+.feature > span {
+  display: grid;
+  gap: 0.3rem;
+}
+.card strong,
+.feature strong {
+  font:
+    700 1rem/1.26 Poppins,
+    sans-serif;
+}
+.card progress {
+  accent-color: var(--orange);
+  width: 100%;
+  height: 0.65rem;
+}
+.card:hover,
+.feature:hover {
+  border-color: var(--navy);
+}
+.feature {
+  background: var(--cyan);
+  padding: 1.25rem;
+  border-color: var(--navy);
+  box-shadow: 0 3px var(--navy);
+}
+.feature strong {
+  font-size: clamp(1.2rem, 4vw, 1.8rem);
+  font-style: italic;
+  letter-spacing: -0.04em;
+}

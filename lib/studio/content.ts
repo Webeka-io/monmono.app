@@ -1,9 +1,14 @@
 import { z } from "zod";
 import type { Content, Rubric } from "./types";
+import {
+  directionSchema,
+  evidenceDetailsErrors,
+  evidenceSchema,
+} from "./evidence";
 
 // Drafts may be incomplete. The stricter checks below run on approval,
 // scheduling, and again against the actual Paris publication date.
-const text = (size: number) =>
+export const editorialText = (size: number) =>
   z
     .string()
     .max(size)
@@ -18,8 +23,10 @@ const text = (size: number) =>
         ),
       "Ne copie pas de lien privé ni de secret dans l’épisode.",
     );
+const text = editorialText;
 const date = z.union([z.literal(""), z.iso.date()]);
 const entry = z.strictObject({
+  ...evidenceSchema.shape,
   url: text(1024),
   article: text(240),
   excerpt: text(3000),
@@ -32,6 +39,7 @@ const entry = z.strictObject({
 });
 
 export const contentSchema = z.strictObject({
+  direction: directionSchema.optional(),
   topic: text(300),
   objective: text(800),
   level: text(120),
@@ -224,6 +232,34 @@ export function validateContent(
   content: Content,
   day: string,
   rubric: Rubric,
+  now = new Date(),
+  // Only after separately verifying the administrator’s exact, recorded review.
+  attested = false,
+): string[] {
+  return contentErrors(
+    content,
+    day,
+    rubric,
+    now,
+    attested ? "attested" : "manual",
+  );
+}
+
+export function validatePrivateContent(
+  content: Content,
+  day: string,
+  rubric: Rubric,
+  now = new Date(),
+): string[] {
+  return contentErrors(content, day, rubric, now, "private");
+}
+
+function contentErrors(
+  content: Content,
+  day: string,
+  rubric: Rubric,
+  now: Date,
+  mode: "manual" | "private" | "attested",
 ): string[] {
   const parsed = contentSchema.safeParse(content);
   if (!parsed.success)
@@ -238,13 +274,13 @@ export function validateContent(
     errors.push(
       "Complète le sujet, la question, la réponse, l’explication et le plan de scène.",
     );
-  if (c.rights !== "cleared")
+  if (c.rights === "denied" || (mode === "manual" && c.rights !== "cleared"))
     errors.push("Confirme les droits de la voix, des images et de la musique.");
   if (c.rightsUntil && c.rightsUntil < day)
     errors.push("Droits expirés à la date retenue.");
   checkText(c, errors);
   const copy = normalized(publicText(c));
-  if (/\bsimulation locale\b/.test(copy))
+  if (mode !== "private" && /\bsimulation locale\b/.test(copy))
     errors.push("Cette simulation locale ne peut pas être diffusée.");
   if (/\bt(?:u)? as vu le piege\b/.test(copy + " " + normalized(c.scene)))
     errors.push(
@@ -262,7 +298,7 @@ export function validateContent(
     errors.push("Ajoute une source officielle vérifiée pour ce cas.");
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Paris",
-  }).format(new Date());
+  }).format(now);
   c.sources.forEach((s, i) => {
     const label = "Source " + (i + 1) + " · ";
     if (!officialSource(s.url))
@@ -270,8 +306,10 @@ export function validateContent(
         label + "Lien HTTPS direct vers un document officiel français requis.",
       );
     if (
-      s.status !== "verified" ||
-      ![s.article, s.excerpt, s.context, s.reviewer].every(readable)
+      s.status === "disputed" ||
+      (mode === "manual" &&
+        (s.status !== "verified" || !readable(s.reviewer))) ||
+      ![s.article, s.excerpt, s.context].every(readable)
     )
       errors.push(
         label +
@@ -290,7 +328,10 @@ export function validateContent(
           "Recontrôle les dates de consultation, d’effet et de validité pour ce jour.",
       );
   });
-  errors.push(...evidenceErrors(c, rubric));
+  errors.push(
+    ...evidenceErrors(c, rubric),
+    ...evidenceDetailsErrors(c, day, rubric),
+  );
   return [...new Set(errors)];
 }
 
@@ -300,6 +341,10 @@ export function evidenceErrors(c: Content, rubric: Rubric) {
   const copy = normalized(publicText(c));
   const verbatim = c.sources.map((s) => s.excerpt).join("\n");
   const evidence = normalized(verbatim);
+  // Accept French non-breaking group separators without joining figures
+  // across lines or independently sourced excerpts.
+  const ungroup = (s: string) =>
+    s.replace(/(\d)[ \u00a0\u202f](?=\d{3}\b)/g, "$1");
   if (c.sources.length) {
     for (const rule of [sanction, penalite, elimination]) {
       if (rule.test(copy) && !rule.test(evidence))
@@ -319,7 +364,7 @@ export function evidenceErrors(c: Content, rubric: Rubric) {
     };
     const quantities = (text: string) =>
       [
-        ...text
+        ...ungroup(text)
           .toLowerCase()
           .matchAll(
             /\b(\d+(?:[,.]\d+)?)\s*(euros?\b|€|points?\b|km\s*\/\s*h\b|minutes?\b|min\b|heures?\b|h\b|ans?\b|%)/gu,
@@ -336,7 +381,9 @@ export function evidenceErrors(c: Content, rubric: Rubric) {
   }
   if (rubric === "chiffre") {
     const numbers = (s: string): string[] =>
-      s.replaceAll(",", ".").match(/\d+(?:\.\d+)?/g) ?? [];
+      ungroup(s)
+        .replaceAll(",", ".")
+        .match(/\d+(?:\.\d+)?/g) ?? [];
     const value = numbers(c.answer)[0];
     if (!value || !numbers(verbatim).includes(value))
       errors.push(

@@ -1,3 +1,4 @@
+import { reconcileInstallation } from "@/lib/push/preferences";
 import { z } from "zod";
 import { configured, sameOrigin, sessionClient } from "@/lib/server";
 import { internalPath, privateHeaders } from "../config";
@@ -116,9 +117,11 @@ export async function POST(request: Request) {
     });
     if (result.error) return problem(result.error);
     if (!result.data.session) return success();
+    await reconcileInstallation(result.data.session.user.id);
   } else {
     const result = await db.auth.signInWithPassword(credentials);
     if (result.error) return problem(result.error);
+    if (result.data.user) await reconcileInstallation(result.data.user.id);
   }
   await endRecovery();
   return success(next);

@@ -3,6 +3,10 @@ import { reconcileMake } from "../lib/studio/make-reconcile";
 import { processJob, sweepUncommitted, takeJob } from "./jobs";
 import { runTiktok } from "./tiktok";
 
+import { weeklyTick } from "./weekly";
+import { heartbeat } from "./health";
+import { libraryTick } from "./library";
+
 const once = process.argv.includes("--once");
 const controller = new AbortController();
 const { signal } = controller;
@@ -16,6 +20,7 @@ async function maintenance() {
   do {
     if (Date.now() >= next) {
       next = Date.now() + 60_000;
+      await heartbeat(new Date()).catch(() => failure("PACO_HEALTH"));
       await reconcileMake().catch(() => failure("PACO_RECONCILE"));
       await sweepUncommitted().catch(() => failure("PACO_CLEANUP"));
     }
@@ -41,7 +46,7 @@ async function render() {
         );
         console.info("PACO_RENDER", job.id, state);
         if (once && state !== "done") process.exitCode = 1;
-      } else if (!once)
+      } else if (!(await libraryTick(signal)) && !once)
         await sleep(2000, undefined, { signal }).catch(() => {});
     } catch {
       failure("PACO_WORKER");
@@ -50,7 +55,14 @@ async function render() {
   } while (!once && !signal.aborted);
 }
 
-Promise.all([maintenance(), render()]).catch(() => {
+// Rédaction hors transaction et indépendante du rendu. Aucun départ social.
+async function editorial() {
+  do {
+    await weeklyTick().catch(() => failure("PACO_WEEK"));
+    if (!once) await sleep(15000, undefined, { signal }).catch(() => {});
+  } while (!once && !signal.aborted);
+}
+Promise.all([maintenance(), render(), editorial()]).catch(() => {
   failure("PACO_STOP");
   controller.abort();
 });

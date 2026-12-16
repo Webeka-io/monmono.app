@@ -1,0 +1,11 @@
+services:
+  paco:
+    environment:
+      PACO_KIT_V2_DIR: /mnt/Paco-v2
+    volumes:
+      - type: bind
+        source: ${PACO_HOST_KIT_V2:?chemin du dossier Paco-v2 requis}
+        target: /mnt/Paco-v2
+        read_only: true
+        bind:
+          create_host_path: false

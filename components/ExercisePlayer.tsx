@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import Image from "next/image";
+import { Install } from "./Install";
 import { type Exercise, skills } from "@/lib/catalog";
 import { guestKey, guestLifetime } from "@/lib/guest";
 import { type Answer } from "@/lib/model";
@@ -256,6 +257,7 @@ export function ExercisePlayer({
               </button>
             )}
           </div>
+          {correct && !onAnswer && !connected && <Install guest />}
           {onAnswer && (
             <p role="status">
               {saving ? (

@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { LessonVideo } from "./videos/Videos";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -251,6 +252,7 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
           )}
         </section>
         <aside className="stack">
+          <LessonVideo />
           <NextLessonCard />
           {rights.exam && (stage === "exam" || stage === "retry" || exam) && (
             <section className="panel stack">

@@ -10,12 +10,30 @@ Installer les dépendances avec pnpm et les outils du [worker](./studio-worker.m
 export PACO_KIT_DIR=/chemin/prive/Studio-Paco/kit
 export SUPABASE_ENV=local PACO_PUBLISH_ENABLED=false PACO_TIKTOK_ENABLED=false
 export OUTPUT_DIR="$(mktemp -d)"
-pnpm exec tsx --test tests/studio-engine.test.ts
+pnpm exec tsx --test tests/studio-engine.test.ts tests/studio-voice.test.ts
 pnpm exec tsx worker/engine/examples.ts "$OUTPUT_DIR"
 pnpm exec tsx tests/studio-engine.verify.ts "$OUTPUT_DIR"
 ```
 
 Le script fabrique un Défi sur le ballon et un Chiffre sur l’épreuve pratique. Il ne se connecte ni à la base ni à un fournisseur. La narration française d’essai vient d’eSpeak NG. La signature conserve la voix du fichier officiel. Chaque démonstration porte un bandeau de test et le commentaire MP4 `PACO_TEST_ONLY`. Ces vidéos sont exclues de la diffusion. Le contrôle automatisé vérifie notamment les deux pistes, le nombre d’images, les repères vocaux, le délai de réflexion et la présence unique du site dans les deux fichiers de sous-titres. Examiner aussi les mouvements de la bouche, les gestes, les indices et les accents à vitesse normale et image par image. Vérifier le son sur téléphone avec la vraie voix avant validation.
+
+### Sept vidéos et trente essais pour l’app
+
+Avec les mêmes exports de variables, lancer les vérifications suivantes sur un poste privé. Prévoir plusieurs gigaoctets disponibles. Les commandes de rendu ci-dessous utilisent les textes de simulation, sans demande de synthèse payante ni session administrateur.
+
+```sh
+export PACO_RENDER_OFFLINE=true
+export WEEK_DIR="$(mktemp -d)" APP_DIR="$(mktemp -d)"
+pnpm exec tsx worker/engine/week.ts "$WEEK_DIR" 2026-12-16
+pnpm exec tsx tests/studio-library.verify.ts "$APP_DIR" --render
+pnpm exec tsx tests/studio-playback.verify.ts "$WEEK_DIR" "$APP_DIR"
+```
+
+Le premier programme crée sept MP4 numérotés et leurs fichiers JPEG, SRT, WebVTT, chronologie et contrôle. Le deuxième traite les pilotes 10, 13, 14 et 29 en premier. Ajouter des ID complets après `--render` pour limiter les essais. Les dossiers terminés sont revérifiés sans écrasement. Retirer `--render` pour un contrôle seul. Chaque dossier de l’app contient le master `episode.mp4`, le dossier éditorial d’essai, l’affiche, le relevé des plans, les sous-titres et le résultat technique. Les douze défis comprennent également deux MP4 et leurs WebVTT. Pour examiner ces essais dans une base de démonstration locale migrée avec stockage local activé, lancer `pnpm studio:library demo "$APP_DIR"`. La commande sans chemin génère les démonstrations directement via le worker.
+
+La troisième commande parcourt les trois rubriques sociales puis les quatre pilotes en entier, avec le son activé puis coupé et les sous-titres affichés, dans Chromium. Fixer `CHROMIUM_PATH` si nécessaire. Le rapport indique les images sautées par le navigateur, avec des compteurs cumulés sur les deux lectures de chaque fichier. Cette mesure est distincte du décodage intégral par FFmpeg. Elle ne constitue ni une écoute humaine ni une approbation.
+
+Exécuter aussi `"${PACO_PYTHON:-python3}" -B tests/studio-scenes.verify.py` pour contrôler les poses de bouche, la pause et la reprise de l’animation, les variations des scènes et la réutilisation des plans. Le kit monté permet de vérifier les scènes avec la police officielle.
 
 ## Paramètres de montage
 
@@ -26,8 +44,36 @@ Le script fabrique un Défi sur le ballon et un Chiffre sur l’épreuve pratiqu
 
 ## Voix, synchronisation et isolation
 
-La voix de production est **Mon Mono - Paco**. Le worker contrôle `ELEVENLABS_VOICE_ID=2obo5BDZJao0uNveDo1G`, exige `ELEVENLABS_API_KEY` et appelle le modèle français `eleven_multilingual_v2` avec horodatage. L’absence de clé, de budget, d’alignement exploitable ou de quota interrompt le rendu. Le cache privé `PACO_CACHE_DIR` contient les prises et leurs repères. Sa clé SHA-256 couvre la phrase, la voix, le modèle, les options, le format et la version du kit. Modifier un plan seul réutilise donc les voix. Sans volume de cache, les prises sont temporaires. Les tests simulent les réponses du fournisseur, y compris le refus de quota.
+La voix de production est **Mon Mono - Paco**. Le worker contrôle `ELEVENLABS_VOICE_ID=2obo5BDZJao0uNveDo1G`, exige `ELEVENLABS_API_KEY` et appelle le modèle français `eleven_multilingual_v2` avec horodatage. L’absence de clé, de budget, d’alignement exploitable ou de quota interrompt le rendu. Le cache privé persistant `PACO_CACHE_DIR` est obligatoire en production, sur un chemin absolu hors dépôt. Sa clé SHA-256 couvre la phrase, la voix, le modèle, les options, le format et la version du kit. Modifier un plan seul réutilise donc les voix.
+
+Avant chaque nouvelle prise, le worker réserve les caractères et leur coût en euros, selon `PACO_COST_PER_CHARACTER`, `PACO_DAILY_BUDGET`, `PACO_MONTHLY_BUDGET` et `PACO_ELEVENLABS_CHARACTER_LIMIT`. Le fournisseur peut renvoyer le nombre de caractères facturés. Après vérification des repères et écriture atomique de la prise, le worker rapproche ce nombre du tarif configuré. Un coût non communiqué reste inconnu. Si le résultat d’un appel est incertain, confronter le journal du fournisseur, la réservation et le volume de cache avant toute intervention. Conserver les réservations et le cache lors d’un redémarrage. Les tests simulent les réponses du fournisseur, y compris le refus de quota.
 
 Le moteur vérifie l’empreinte du manifeste et les fichiers du kit privé. Le seul code compilé du kit est le module facial dont les octets sont vérifiés séparément. Les scripts de montage historiques et les prises de référence ne sont pas exécutés ou intégrés. Les secrets Node ne sont pas transmis à Python. Monter les sources privées en lecture seule et vérifier leurs licences.
 
 Le son travaille à 48 kHz, soit 1 600 échantillons par image à 30 images/s. La fin de la question du Défi est alignée sur une image par un ajustement initial de moins d’une image. Les 192 000 échantillons suivants gardent la scène visible avec le compte à rebours. La réaction commence juste après. Les repères phonétiques de test ou les caractères horodatés du fournisseur pilotent les lèvres. Les gestes suivent le temps local de chaque prise. Les 138 images et le son de `Mon-Mono-Outro-v2.mp4` sont ajoutés une seule fois après la relance. La durée totale varie avec la voix et le script.
+
+## Vidéothèque élèves
+
+Le moteur `worker/engine/library.ts` vérifie les sources du dossier avant les prises officielles. Il sélectionne les scènes dessinées de `classroom.py` par ID. Le dossier pilote les répliques, les gestes et les chapitres. Les positions des véhicules, les repères et les trajectoires relèvent des scènes programmées. Comparer les indications du dossier aux images visibles avant de valider une vidéo ou une correction. La version verticale se lit entière sur ordinateur comme sur téléphone.
+
+Pour les corrections en production, `PACO_CACHE_DIR/images-v1` conserve séparément les plans animés sans perte. La clé inclut le moteur, les ressources, la réplique, son horloge locale et ses repères. Une correction qui décale le début d’un plan sans en changer le contenu réutilise ses images. Le moteur vérifie l’empreinte avant réemploi, recalcule les repères absolus et réencode le master. Le relevé `reusedShots` indique combien de plans ont été repris. Prévoir de la place supplémentaire sur le volume privé et surveiller sa capacité. Un essai local de 25 secondes avec ce cache a occupé environ 170 Mio pour les images. S’il reste moins d’un gigaoctet au début d’un nouveau plan, le moteur renonce à le mettre en cache. Les prises audio sont conservées indépendamment.
+
+Le kit d’origine et la mise à jour des poses restent en lecture seule, hors dépôt et hors répertoire web. Les empreintes SHA-256 du code se trouvent dans `lib/studio/kit.ts`.
+
+| Fichier contrôlé                  | SHA-256 attendu                                                    |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `PACO_KIT_DIR/manifeste.json`     | `26165da82057a5548006e0782f6de2e2b156f1f7dfd07b7f5daddddc3184587c` |
+| `PACO_KIT_V2_DIR/empreintes.json` | `b3f4d06b3577bbf5ee0e34931b6c5a777d12d682b94bb9afc5688c9b5a283ed3` |
+
+Par défaut, le second dossier est `Paco-v2/` à côté de `kit/`. Chaque fichier répertorié est contrôlé. Les trois PNG de Paco doivent être identifiables par les noms conseil, volant et complice. Cette archive est indispensable à la synthèse officielle de la vidéothèque. Si elle est absente et que `PACO_KIT_V2_DIR` est vide, seul l’essai local peut employer les trois poses du kit initial. Le relevé technique indique alors `appRig: null`. Une empreinte incorrecte bloque aussi les essais. Le module facial historique vérifié est adapté en mémoire pour éviter l’ombrage des plis de joue dans l’app. Contrôler le calage sur les trois illustrations mises à jour dès leur installation.
+
+| Format de l’app  | Plage du master, signature incluse |
+| ---------------- | ---------------------------------- |
+| Défi             | 20 à 40 s                          |
+| Leçon            | 60 à 180 s                         |
+| Erreur classique | 30 à 60 s                          |
+| Objectif examen  | 45 à 90 s                          |
+
+Ces limites sont propres à l’app. Les fichiers restent sous 95 Mo, en H.264 progressif à 30 images/s, 1080 × 1920, piste AAC-LC stéréo à 48 kHz et débit audio moyen de 96 à 144 kbit/s. Les chapitres commencent à l’image où change le titre d’étape. Pour le défi, le moteur réencode séparément les images et les échantillons avant et après le décompte, avec l’origine des sous-titres recalée. La question contient uniquement la situation et la réplique initiale. La correction commence à « Minute, je balise ! ». Le master linéaire et sa minuterie restent réservés à la revue.
+
+Le contrôle technique décode les pistes, mesure le niveau sonore, vérifie les repères des voix, les intervalles des sous-titres et la correspondance avec le texte attendu. Il examine l’affiche et plusieurs images par plan, dont les transitions. Les 138 dernières images sont comparées à la signature du kit en luminance réduite. Les empreintes couvrent le MP4, l’affiche, les sous-titres et la chronologie. Ces mesures ne déterminent ni la justesse pédagogique d’une scène ni les droits d’utilisation des ressources. La relecture humaine reste indispensable.

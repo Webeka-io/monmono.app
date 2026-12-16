@@ -120,3 +120,15 @@ test("Make · URL signée HTTPS liée au bucket, au projet et au fichier exact",
   assert.ok(validExternalId("facebook", "1431622363375808"));
   assert.ok(!validExternalId("instagram", "https://example.test/1"));
 });
+
+test("Make accepte uniquement les deux origines Mon Mono, sans alias de preview", async () => {
+  const { makeOrigin } = await import("../lib/studio/make-http");
+  for (const origin of ["https://monmono.app", "https://www.monmono.app"])
+    assert.ok(makeOrigin(new Request(origin)));
+  for (const origin of [
+    "http://www.monmono.app",
+    "https://monmonoapp.vercel.app",
+    "https://www.monmono.app.invalid",
+  ])
+    assert.equal(makeOrigin(new Request(origin)), false);
+});

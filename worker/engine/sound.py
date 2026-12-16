@@ -9,11 +9,13 @@ import numpy as np
 
 RATE = 48000
 TICK = RATE // 30
+CAPTION_WIDTH = 52
 
 
 def decode(path, channels=1, payload=None):
     data = subprocess.run(
         ['ffmpeg', '-v', 'error', '-nostdin', '-xerror', '-threads', '1',
+         *(['-protocol_whitelist','pipe','-f','mp3'] if payload else ['-protocol_whitelist','file']),
          '-i', str(path), '-vn', '-ac', str(channels), '-ar', str(RATE), '-f', 's16le', '-'],
         input=payload, stdout=subprocess.PIPE, check=True).stdout
     return np.frombuffer(data, dtype='<i2').astype('f') / 32768
@@ -38,10 +40,10 @@ def local_voice():
     rate = speech.espeak_Initialize(2, 0, path, 0x8003)
     if rate < 1 or speech.espeak_SetVoiceByName(b'fr') != 0:
         raise ValueError('espeak_fr')
-    speech.espeak_SetParameter(1, 163, 0)
     speech.espeak_SetParameter(3, 49, 0)
 
-    def synth(text):
+    def synth(text,speed):
+        speech.espeak_SetParameter(1, speed, 0)
         chunks, marks = [], []
 
         @C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, C.POINTER(Phoneme))
@@ -65,14 +67,16 @@ def local_voice():
     return synth
 
 
-def recording(section, demo):
+def recording(section, demo, speed):
     if demo:
-        audio, marks = demo(section['text'])
+        audio, marks = demo(section['text'], speed)
     else:
         take = json.loads(Path(section['audio']).read_text())
         audio = decode('pipe:0', payload=base64.b64decode(take['audio_base64'], validate=True))
         align = take['alignment']
         marks = list(zip(align['character_start_times_seconds'], align['characters']))
+        if align['character_end_times_seconds'][-1] > len(audio)/RATE + .05:
+            raise ValueError('voice_alignment')
     voiced = np.where(np.abs(audio) > 0.006)[0]
     if len(voiced) < 120 or len(audio) > RATE*30:
         raise ValueError('voice_duration')
@@ -80,7 +84,7 @@ def recording(section, demo):
     start, end = int(voiced[0]), int(voiced[-1]) + 1
     audio = audio[start:end]
     audio = .84 * np.tanh(audio * (.15 / max(.002, np.sqrt(np.mean(audio**2)))))
-    return audio, [[round(t-start/RATE, 4), p] for t,p in marks if start/RATE-.07 <= t < end/RATE]
+    return audio, [[round(min((end-start)/RATE,max(0,t-start/RATE)), 4), p] for t,p in marks]
 
 
 def timestamp(ms):
@@ -90,7 +94,7 @@ def timestamp(ms):
 def beats(shot):
     """Split long captions at word starts, following the take's alignment."""
     text = shot['text']
-    if len(text) <= 62:
+    if len(text) <= CAPTION_WIDTH:
         return [(shot['sample'], text)]
     result = []
     offset = 0
@@ -100,8 +104,10 @@ def beats(shot):
     literal = ''.join(token for _,token in marks) == text
     while offset < len(text):
         remaining = len(text)-offset
-        width = round(remaining / ((remaining+55)//56))
-        end = len(text) if remaining <= 62 else text.rfind(' ',offset+1,offset+width+1)
+        width = round(remaining / ((remaining+47)//48))
+        end = len(text) if remaining <= CAPTION_WIDTH else text.rfind(' ',offset+1,offset+width+1)
+        if end!=-1 and text[end:].strip() in ['?','!','.',':']:
+            end=len(text)
         if end == -1:
             end = text.find(' ',offset)
             if end == -1:
@@ -146,8 +152,8 @@ def assemble(plan, kit, timeline, folder):
     demo = local_voice() if plan['offline'] else None
     shots, takes = [], []
     now = 0
-    for part in plan['parts']:
-        audio, marks = recording(part, demo)
+    for index,part in enumerate(plan['parts']):
+        audio, marks = recording(part, demo, plan.get('speed',163))
         if not marks:
             raise ValueError('voice_alignment')
         length = len(audio)
@@ -161,7 +167,8 @@ def assemble(plan, kit, timeline, folder):
         end = now
         if not wait:
             now += (-now) % TICK + 4*TICK
-        shots.append(dict(kind=part['kind'], text=part['text'], marks=marks,
+        shots.append(dict(kind=part['kind'], text=part['text'], gesture=part.get('gesture'), marks=marks, index=index,
+                          chapter=part.get('chapter'),
                           sample=start,endSample=end, first=first//TICK, last=now//TICK))
         takes.append((start,audio))
         if wait:
@@ -169,7 +176,7 @@ def assemble(plan, kit, timeline, folder):
             shots.append(dict(kind='countdown',text=part['text'], marks=[],hold=beats(shots[-1])[-1][1],
                               sample=now,endSample=now+duration,first=now//TICK,last=(now+duration)//TICK))
             now += duration
-        if now > RATE*85:
+        if now > RATE*(175 if plan.get('lesson') else 85):
             raise ValueError('episode_duration')
     captions(shots, timeline, now, folder)
     assets = timeline['assets']
@@ -190,6 +197,22 @@ def assemble(plan, kit, timeline, folder):
             clip = score[:now-s]
             track[s:s+len(clip)] += .48 * clip * np.repeat(duck,48)[s:s+len(clip),None]
     for shot in shots:
+        # Low mechanical sound for the two clutch demonstrations only.
+        # The same normalized clock controls the rotating shafts and loss of power.
+        lesson=plan.get('lesson')
+        if lesson in (2,3) and shot['gesture'] in ('route','repere'):
+            begin=shot['first']*TICK
+            n=shot['last']*TICK-begin
+            u=np.arange(n)/n
+            stall=lesson==3 and shot['index']<4
+            progress=np.clip(u*(2.7 if stall else 1),0,1)
+            pitch=84-48*progress if stall else 84-10*progress+16*progress**2
+            phase=np.cumsum(pitch)*(2*np.pi/RATE)
+            gain=np.minimum(np.minimum(u,1-u)*30,1)
+            if stall:
+                gain*=np.clip((.38-u)*14,0,1)
+            engine=(np.sin(phase)+.35*np.sin(phase*2)+.18*np.sin(phase*4))*.025*gain
+            track[begin:begin+n]+=engine[:,None]
         ticks = shot['kind']=='countdown'
         for i in range(4 if ticks else 1):
             pos = shot['first']*TICK+i*RATE

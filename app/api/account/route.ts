@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { detachInstallation } from "@/lib/push/preferences";
 import { post, reply } from "@/lib/student-server";
 import { admin, reauthenticate, sessionClient } from "@/lib/server";
 import { cancelBeforeDelete } from "@/lib/access";
@@ -41,6 +42,7 @@ export async function POST(req: Request) {
   } catch {
     return reply({}, 409);
   }
+  await detachInstallation().catch(() => {});
   const { error } = await admin().auth.admin.deleteUser(userId);
   if (error) return reply({}, 503);
   await (await sessionClient(true)).auth.signOut({ scope: "local" });

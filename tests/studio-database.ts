@@ -51,6 +51,23 @@ export async function createStudioDatabase(t: {
     await sql.query(
       readFileSync("supabase/migrations/20261216000100_studio.sql", "utf8"),
     );
+    await sql.query(
+      readFileSync("supabase/migrations/20261216000400_weekly.sql", "utf8"),
+    );
+    await sql.query(
+      readFileSync(
+        "supabase/migrations/20261216000410_studio_budget.sql",
+        "utf8",
+      ),
+    );
+    for (const name of [
+      "000500_library",
+      "000550_video_progress",
+      "000620_studio_modes",
+    ])
+      await sql.query(
+        readFileSync("supabase/migrations/20261216" + name + ".sql", "utf8"),
+      );
   } finally {
     await sql.end();
     await control.query("select pg_advisory_unlock(9240027,123)");

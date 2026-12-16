@@ -1,4 +1,6 @@
 import { identity } from "@/lib/server";
+import { exportPreferences } from "@/lib/push/preferences";
+import { readVideoProgress } from "@/lib/video-access";
 import { reply } from "@/lib/student-server";
 import { privateHeaders } from "@/app/auth/config";
 import type { Database } from "@/lib/database.types";
@@ -51,13 +53,16 @@ export async function GET() {
     }
     out[table] = entries;
   }
+  let reminders, videoProgress;
   try {
+    reminders = await exportPreferences(userId);
+    videoProgress = await readVideoProgress(userId);
     out.practice_sessions?.push(...(await pendingOrals(userId)));
   } catch {
     return reply({}, 503);
   }
   return Response.json(
-    { userId, email, ...out },
+    { userId, email, ...out, reminders, videoProgress },
     {
       headers: {
         ...privateHeaders,

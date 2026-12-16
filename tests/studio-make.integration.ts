@@ -310,8 +310,12 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
             [winner.youtube.delivery_id],
           ),
         );
+        const tooLate = await simulate(form(day), {
+          now: () => new Date("2030-01-15T17:30:00Z"),
+        });
+        assert.equal(tooLate.reason, "outside_schedule");
         const retry = await simulate(form(day), {
-          now: () => new Date("2030-01-15T19:00:00Z"),
+          now: () => new Date("2030-01-15T17:20:00Z"),
         });
         assert.equal(retry.youtube.action, "send");
         assert.equal(retry.instagram.action, "skip");

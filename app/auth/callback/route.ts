@@ -1,3 +1,4 @@
+import { reconcileInstallation } from "@/lib/push/preferences";
 import { type NextRequest } from "next/server";
 import { configured, sessionClient } from "@/lib/server";
 import { internalPath, privateHeaders } from "../config";
@@ -26,6 +27,7 @@ export async function GET(request: NextRequest) {
       flowId,
     });
     if (!error && data.user) {
+      await reconcileInstallation(data.user.id);
       if ("redirectType" in data && data.redirectType === "recovery") {
         await beginRecovery(data.user.id);
         return redirect("/auth/nouveau");

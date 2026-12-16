@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Download, LogOut, ShieldCheck } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { ProfileFields } from "@/components/ProfileFields";
+import { Reminders } from "@/components/Reminders";
+import { forgetPush } from "@/lib/pwa-client";
 import { Memory } from "@/components/Memory";
 import { skillList } from "@/lib/catalog";
 const aiLabels = [
@@ -99,8 +101,10 @@ function Account() {
         }),
       });
       if (res.ok) {
-        if (action === "delete") location.replace("/");
-        else if (action === "forget-practice") {
+        if (action === "delete") {
+          forgetPush();
+          location.replace("/");
+        } else if (action === "forget-practice") {
           location.replace("/app/parametres?historique=efface");
         } else
           setMessage(
@@ -299,6 +303,10 @@ export default function Settings() {
         </button>
         {saved && <p role="status">Préférences enregistrées.</p>}
       </form>
+      <Reminders
+        exam={data.profile.exam}
+        nextLesson={data.profile.nextLesson}
+      />
       <section className="panel stack">
         <h2>
           Offre{" "}

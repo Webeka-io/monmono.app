@@ -38,7 +38,7 @@ async function run(
       ],
       {
         env: { PATH: process.env.PATH, NODE_ENV: process.env.NODE_ENV },
-        maxBuffer: 4_000_000,
+        maxBuffer: 6_000_000,
         timeout: 600_000,
         signal,
         killSignal: "SIGKILL",
@@ -76,7 +76,7 @@ type Track = {
   side_data_list?: { rotation?: number }[];
 };
 
-async function info(file: string, signal: AbortSignal) {
+async function info(file: string, signal: AbortSignal, library = false) {
   const fileStat = await stat(file);
   verify(
     fileStat.isFile() && fileStat.size > 0 && fileStat.size <= 95_000_000,
@@ -111,12 +111,16 @@ async function info(file: string, signal: AbortSignal) {
       !video.side_data_list?.some((s) => s.rotation),
     "Vidéo verticale 9:16 sans rotation, pixels carrés, de 270 à 2160 px de large requise.",
   );
+  const min = library ? 0.35 : 3,
+    max = library ? 180 : 90;
   verify(
-    +format.duration >= 3 &&
-      +format.duration <= 90 &&
-      +video.duration >= 3 &&
-      +video.duration <= 90,
-    "Durée hors plage 3–90 s.",
+    +format.duration >= min &&
+      +format.duration <= max &&
+      +video.duration >= min &&
+      +video.duration <= max,
+    library
+      ? "Durée de séquence pédagogique hors plage."
+      : "Durée hors plage 3–90 s.",
   );
   const start = +video.start_time - +audio.start_time;
   const end = start + +video.duration - +audio.duration;
@@ -160,14 +164,19 @@ function boxes(b: Buffer, start = 0, end = b.length, depth = 0) {
   return types;
 }
 
-export async function inspectExport(file: string, signal: AbortSignal) {
+export async function inspectExport(
+  file: string,
+  signal: AbortSignal,
+  library = false,
+) {
   const {
     video: v,
     audio: a,
     duration,
     startDeltaMs,
     endDeltaMs,
-  } = await info(file, signal);
+    marked,
+  } = await info(file, signal, library);
   verify(
     v.width === 1080 &&
       v.height === 1920 &&
@@ -183,8 +192,8 @@ export async function inspectExport(file: string, signal: AbortSignal) {
       a.profile === "LC" &&
       a.channels === 2 &&
       +a.sample_rate === 48000 &&
-      +a.bit_rate >= 115200 &&
-      +a.bit_rate <= 128000,
+      +a.bit_rate >= (library ? 96000 : 115200) &&
+      +a.bit_rate <= (library ? 144000 : 128000),
     "AAC-LC stéréo 48 kHz, cible 128 kbit/s requise. Vérifie le niveau sonore.",
   );
   const b = await readFile(file);
@@ -226,6 +235,7 @@ export async function inspectExport(file: string, signal: AbortSignal) {
     "Cadence 30 i/s constante requise dès 0.",
   );
   let peak = 0,
+    lastIDR = 0,
     sum = 0,
     keys = 0;
   verify(packets[0]?.flags.includes("K"), "Première image non clé.");
@@ -233,6 +243,8 @@ export async function inspectExport(file: string, signal: AbortSignal) {
     sum += +p.size;
     if (i >= 30) sum -= +packets[i - 30].size;
     peak = Math.max(peak, sum * 8);
+    if (library)
+      verify(i - lastIDR <= 120, "Accès direct aux chapitres impossible.");
     if (!p.flags.includes("K")) continue;
     keys++;
     let idr = false;
@@ -243,15 +255,46 @@ export async function inspectExport(file: string, signal: AbortSignal) {
       if ((b[j + 4] & 31) === 5) idr = true;
       j += 4 + size;
     }
-    verify(idr, "Image clé sans IDR, GOP fermé non confirmé.");
+    // App clips are seekable by chapter. The encoder can insert an extra
+    // intra frame directly after a cut. Social exports still require all IDR.
+    if (idr) lastIDR = i;
+    if (!library || !i)
+      verify(idr, "Image clé sans IDR, GOP fermé non confirmé.");
   }
   verify(peak <= 5000000, "Débit vidéo supérieur à 5 Mbit/s sur une seconde.");
-  await run(
+  const levels = await run(
     "ffmpeg",
-    ["-i", file, "-map", "0:v:0", "-map", "0:a:0", "-f", "null", "-"],
+    [
+      "-i",
+      file,
+      "-map",
+      "0:v:0",
+      "-f",
+      "null",
+      "-",
+      "-map",
+      "0:a:0",
+      "-ac",
+      "1",
+      "-ar",
+      "12000",
+      "-f",
+      "s16le",
+      "-",
+    ],
     signal,
   );
+  let energy = 0;
+  for (let offset = 0; offset < levels.length; offset += 2)
+    energy += Math.pow(levels.readInt16LE(offset) / 32768, 2);
+  const rmsDb = 10 * Math.log10(energy / (levels.length / 2));
+  verify(
+    rmsDb > -48 && Math.abs(levels.length / 24000 - duration) < 0.06,
+    "Piste audio muette ou incomplète.",
+  );
   return {
+    rmsDb: Math.round(rmsDb * 10) / 10,
+    marked,
     duration,
     frames: times.length,
     keyframes: keys,
@@ -262,6 +305,91 @@ export async function inspectExport(file: string, signal: AbortSignal) {
     endDeltaMs,
     sha256: createHash("sha256").update(b).digest("hex"),
   };
+}
+
+// Exact frame and sample ranges. Re-encode independent clips so a question
+// never carries a hidden answer GOP, edit list or AAC pre-roll from the replay.
+export async function extractClip(
+  input: string,
+  output: string,
+  first: number,
+  last: number,
+  offline: boolean,
+  signal: AbortSignal,
+) {
+  verify(
+    Number.isSafeInteger(first) &&
+      Number.isSafeInteger(last) &&
+      first >= 0 &&
+      last > first,
+    "Bornes de séquence invalides.",
+  );
+  await run(
+    "ffmpeg",
+    [
+      "-i",
+      input,
+      "-map",
+      "0:v:0",
+      "-map",
+      "0:a:0",
+      "-vf",
+      `trim=start_frame=${first}:end_frame=${last},setpts=PTS-STARTPTS,fps=30`,
+      "-af",
+      `atrim=start_sample=${first * 1600}:end_sample=${last * 1600},asetpts=PTS-STARTPTS`,
+      "-map_metadata",
+      "-1",
+      "-map_chapters",
+      "-1",
+      ...(offline ? ["-metadata", "comment=PACO_TEST_ONLY"] : []),
+      "-c:v",
+      "libx264",
+      "-r",
+      "30",
+      "-fps_mode",
+      "cfr",
+      "-profile:v",
+      "high",
+      "-level:v",
+      "4.1",
+      "-preset",
+      "veryfast",
+      "-threads",
+      "3",
+      "-crf",
+      "17",
+      "-bf",
+      "0",
+      "-g",
+      "60",
+      "-flags",
+      "+cgop",
+      "-x264-params",
+      "open-gop=0:force-cfr=1",
+      "-maxrate",
+      "4000k",
+      "-bufsize",
+      "630k",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "126k",
+      "-bsf:a",
+      "noise=drop='eq(n,0)'",
+      "-use_editlist",
+      "0",
+      "-movflags",
+      "+faststart",
+      output,
+    ],
+    signal,
+  );
+  const report = await inspectExport(output, signal, true);
+  verify(
+    report.frames === last - first && report.marked === offline,
+    "Séquence ou marquage incomplet.",
+  );
+  return report;
 }
 
 // Masters, coupes historiques, défi public et signature seule, même sans kit monté.

@@ -478,6 +478,25 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      push_account: { Args: { p_device: string; p_user: string }; Returns: boolean }
+      push_detach: { Args: { p_device: string }; Returns: undefined }
+      push_preferences: {
+        Args: { p_user: string; p_action: string; p_input: Json }
+        Returns: Json
+      }
+      push_facts: { Args: { p_user: string; p_now: string }; Returns: Json }
+      push_due: {
+        Args: { p_now: string; p_dry: boolean; p_allow?: string[] }
+        Returns: Json
+      }
+      push_delivery: {
+        Args: { p_user: string; p_action: string; p_input: Json; p_now: string }
+        Returns: Json
+      }
+      push_diagnostic: {
+        Args: { p_mode: string; p_counters: Json }
+        Returns: undefined
+      }
       finish_quota: {
         Args: {
           p_duration_ms?: number

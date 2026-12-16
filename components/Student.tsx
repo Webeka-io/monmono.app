@@ -2,7 +2,15 @@
 import { useEffect, createContext, useState, useContext, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { House, MessagesSquare, Flag, Route, UserRound } from "lucide-react";
+import {
+  House,
+  MessagesSquare,
+  Flag,
+  Route,
+  UserRound,
+  Clapperboard,
+} from "lucide-react";
+import { ReminderProvider } from "./Reminders";
 import { Brand } from "./Brand";
 import type { bootstrap } from "@/lib/student-server";
 import {
@@ -33,6 +41,7 @@ const tabs = [
   ["/app", "Accueil", House],
   ["/app/paco", "Paco", MessagesSquare],
   ["/app/entrainement", "Entraînement", Flag],
+  ["/app/videos", "Mes vidéos", Clapperboard],
   ["/app/progression", "Ma progression", Route],
 ] as const;
 function Navigation() {
@@ -47,6 +56,7 @@ function Navigation() {
             <Link
               key={url}
               href={url}
+              aria-label={label}
               aria-current={
                 path === url || (url !== "/app" && path.startsWith(url + "/"))
                   ? "page"
@@ -54,7 +64,16 @@ function Navigation() {
               }
             >
               <Icon aria-hidden size={21} />
-              {label}
+              {url === "/app/entrainement" ? (
+                <>
+                  <span className="nav-full">{label}</span>
+                  <span className="nav-small" aria-hidden>
+                    Défis
+                  </span>
+                </>
+              ) : (
+                <span>{label}</span>
+              )}
             </Link>
           ))}
         </nav>
@@ -166,6 +185,23 @@ export function StudentProvider({
   welcome?: boolean;
 }) {
   const [current, set] = useState(initial);
+  const [offer, invite] = useState(false);
+  // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
+  useEffect(() => {
+    if (welcome) return;
+    try {
+      const pending = sessionStorage.getItem("monmono-import-offer");
+      if (pending === initial.userId) {
+        const timer = window.setTimeout(() => {
+          sessionStorage.removeItem("monmono-import-offer");
+          invite(true);
+        }, 0);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      /* Le stockage navigateur est facultatif. */
+    }
+  }, [welcome, initial.userId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -233,7 +269,14 @@ export function StudentProvider({
         body: JSON.stringify(answer),
       });
       if (!response.ok) return false;
-      const row: Attempt = await response.json();
+      const row: Attempt & { offerReminders?: true } = await response.json();
+      if (row.correct && row.offerReminders === true) {
+        if (welcome) {
+          try {
+            sessionStorage.setItem("monmono-import-offer", initial.userId);
+          } catch {}
+        } else invite(true);
+      }
       set((c) => ({
         ...c,
         attempts: [row, ...c.attempts.filter((x) => x.id !== row.id)].slice(
@@ -266,7 +309,13 @@ export function StudentProvider({
             </p>
           )}
           <Invitation />
-          {children}
+          {welcome ? (
+            children
+          ) : (
+            <ReminderProvider userId={current.userId} offer={offer}>
+              {children}
+            </ReminderProvider>
+          )}
         </main>
       </div>
     </Context.Provider>

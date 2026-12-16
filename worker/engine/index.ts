@@ -6,46 +6,57 @@ import { createInterface } from "node:readline";
 import { z } from "zod";
 import { normalized } from "../../lib/studio/content";
 import { scenes } from "../../lib/studio/planning";
+import { manifestHash, v2Hash } from "../../lib/studio/kit";
 import type { Content, Rubric } from "../../lib/studio/types";
 
-const voiceId = "2obo5BDZJao0uNveDo1G";
-const manifestHash =
-  "26165da82057a5548006e0782f6de2e2b156f1f7dfd07b7f5daddddc3184587c";
+export const voiceId = "2obo5BDZJao0uNveDo1G";
+const voiceModel = "eleven_multilingual_v2";
+export { manifestHash };
 const hash = (data: Buffer | string) =>
   createHash("sha256").update(data).digest("hex");
-type Options = {
-  rubric: Rubric;
-  content: Content;
+export type RenderOptions = {
   dir: string;
   signal: AbortSignal;
   offline: boolean;
   onProgress?: (pct: number) => Promise<void>;
-  charge?: (characters: number) => Promise<void>;
+  charge?: (
+    characters: number,
+    key: string,
+  ) => Promise<void | ((actualCharacters?: number) => Promise<void>)>;
 };
+type Options = RenderOptions & { rubric: Rubric; content: Content };
 type Phrase = {
   kind: "question" | "reaction" | "answer" | "advice" | "close";
   text: string;
+  gesture?: string;
   audio?: string;
 };
 
-async function verifyKit() {
+export async function verifyKit() {
   const root = process.env.PACO_KIT_DIR;
   if (!root || !isAbsolute(root))
     throw Error("PACO_KIT_DIR doit pointer vers le kit privé.");
-  const kit = await realpath(root);
-  const bytes = await readFile(join(kit, "manifeste.json"));
-  if (hash(bytes) !== manifestHash) throw Error("Kit de production inconnu.");
+  const missing = (kitFile: string): never => {
+    throw Object.assign(
+      Error("Ressource du kit absente ou altérée · " + kitFile),
+      { kitFile },
+    );
+  };
+  const kit = await realpath(root).catch(() => missing("manifeste.json"));
+  const checkFile = async (relative: string, expected: string) => {
+    const path = await realpath(join(kit, relative)).catch(() =>
+      missing(relative),
+    );
+    if (!path.startsWith(kit + sep)) missing(relative);
+    const file = await readFile(path).catch(() => missing(relative));
+    if (hash(file) !== expected) missing(relative);
+    return file;
+  };
+  const bytes = await checkFile("manifeste.json", manifestHash);
   const files: { path: string; sha256: string }[] = JSON.parse(
     bytes.toString(),
   ).files;
-  for (const entry of files) {
-    const path = await realpath(join(kit, entry.path));
-    if (
-      !path.startsWith(kit + sep) ||
-      hash(await readFile(path)) !== entry.sha256
-    )
-      throw Error("Ressource du kit absente ou altérée.");
-  }
+  for (const entry of files) await checkFile(entry.path, entry.sha256);
   return kit;
 }
 
@@ -75,16 +86,52 @@ export function planEpisode(rubric: Rubric, c: Content) {
     throw Error(
       "Mets la transcription à jour avec la réponse et l’explication.",
     );
-  const lines = body.split(/(?<=[.!?…])\s+/u).filter(Boolean);
-  const last =
-    lines.length > 1 && lines.at(-1)?.endsWith("?")
-      ? lines.pop()!
-      : "Et toi, tu l’avais repéré ?";
-  const parts: Phrase[] = [phrase("question", q)];
-  if (rubric === "defi") parts.push(phrase("reaction", trigger));
-  if (!lines.length) throw Error("Transcription sans réponse.");
-  lines.forEach((text, i) => parts.push(phrase(i ? "advice" : "answer", text)));
-  parts.push(phrase("close", last));
+  const parts: Phrase[] = [];
+  if (c.direction) {
+    const expected =
+      rubric === "defi"
+        ? "question reaction answer advice close"
+        : "question answer advice close";
+    const beats = c.direction.beats;
+    if (
+      beats.map((b) => b.kind).join(" ") !== expected ||
+      beats[0].text !== q ||
+      beats.at(-3)?.text !== c.answer ||
+      beats.at(-2)?.text !== c.explanation ||
+      (rubric === "defi" && beats[1].text !== trigger) ||
+      !beats.at(-1)?.text.endsWith("?") ||
+      normalize(beats.map((b) => b.text).join(" ")) !== script
+    )
+      throw Error("Aligne les plans sur les répliques et la transcription.");
+    for (const { kind, text, gesture } of beats) {
+      const poses =
+        kind === "close"
+          ? ["complice"]
+          : kind === "reaction"
+            ? ["volant"]
+            : kind === "advice" || (kind === "answer" && rubric === "chiffre")
+              ? ["repere"]
+              : rubric === "defi"
+                ? ["route"]
+                : ["conseil", "complice"];
+      if (!poses.includes(gesture))
+        throw Error("Geste incompatible avec le plan.");
+      parts.push({ ...phrase(kind, text), gesture });
+    }
+  } else {
+    const lines = body.split(/(?<=[.!?…])\s+/u).filter(Boolean);
+    const last =
+      lines.length > 1 && lines.at(-1)?.endsWith("?")
+        ? lines.pop()!
+        : "Et toi, tu l’avais repéré ?";
+    parts.push(phrase("question", q));
+    if (rubric === "defi") parts.push(phrase("reaction", trigger));
+    if (!lines.length) throw Error("Transcription sans réponse.");
+    lines.forEach((text, i) =>
+      parts.push(phrase(i ? "advice" : "answer", text)),
+    );
+    parts.push(phrase("close", last));
+  }
   const copy = parts.map((p) => p.text).join(" ");
   if (
     parts.length > 24 ||
@@ -124,7 +171,9 @@ export function planEpisode(rubric: Rubric, c: Content) {
       "Choisis un plan contrôlé (ballon, passage piéton, stop ou angle mort).",
     );
   const source = c.sources[0];
-  const figure = c.answer.match(/\d+(?:[,.]\d+)?(?:\s*%)?/)?.[0];
+  const metrics = rubric === "chiffre" ? source?.figure : undefined;
+  const figure =
+    metrics?.value ?? c.answer.match(/\d+(?:[,.]\d+)?(?:\s*%)?/)?.[0];
   if (rubric === "chiffre" && !figure)
     throw Error("Indique le chiffre en chiffres dans la réponse.");
   return {
@@ -132,14 +181,17 @@ export function planEpisode(rubric: Rubric, c: Content) {
     parts,
     scene,
     figure,
+    article: source?.article,
     topic: c.topic,
     music: !/^(?:non|off|sans musique)$/iu.test(c.music.trim()),
     reference: source
-      ? [source.article, source.checkedOn?.slice(0, 4)]
+      ? [source.article, metrics?.year ?? source.checkedOn?.slice(0, 4)]
           .filter(Boolean)
           .join(" · ")
       : "",
-    scope: source?.context || c.objective,
+    scope: metrics
+      ? [metrics.unit, metrics.scope].join(" · ")
+      : source?.context || c.objective,
     poster: c.thumbnail,
   };
 }
@@ -159,7 +211,10 @@ const takeSchema = z.object({
         a.character_start_times_seconds.every(
           (n, i) =>
             n <= a.character_end_times_seconds[i] &&
-            (!i || n >= a.character_start_times_seconds[i - 1]),
+            (!i ||
+              (n >= a.character_start_times_seconds[i - 1] &&
+                a.character_end_times_seconds[i] >=
+                  a.character_end_times_seconds[i - 1])),
         ),
     ),
 });
@@ -167,7 +222,7 @@ const takeSchema = z.object({
 function settings(text: string) {
   return {
     text,
-    model_id: "eleven_multilingual_v2",
+    model_id: voiceModel,
     language_code: "fr",
     voice_settings: {
       stability: 0.46,
@@ -182,6 +237,84 @@ export function audioKey(text: string) {
     JSON.stringify([manifestHash, voiceId, "mp3_44100_128", settings(text)]),
   );
 }
+
+const privateVoice = z.object({
+  voice_id: z.literal(voiceId),
+  is_owner: z.literal(true),
+  sharing: z
+    .object({
+      status: z.literal("disabled"),
+      rate: z.literal(0).nullish(),
+      fiat_rate: z.literal(0).nullish(),
+    })
+    .nullable(),
+});
+const atMostOne = z.number().positive().max(1);
+const voiceRates = z.object({
+  model_id: z.literal(voiceModel),
+  can_do_text_to_speech: z.literal(true),
+  token_cost_factor: atMostOne.optional(),
+  model_rates: z.object({
+    character_cost_multiplier: atMostOne,
+    cost_discount_multiplier: atMostOne.optional(),
+  }),
+});
+const includedPlan = z.object({
+  status: z.enum(["active", "trialing", "free"]),
+  character_count: z.int().nonnegative(),
+  character_limit: z.int().positive(),
+  // The workspace can be eligible for overage without enabling it.
+  // Only max_credit_limit_extension=0 explicitly disables usage-based billing.
+  max_credit_limit_extension: z.literal(0),
+  max_character_limit_extension: z.literal(0).nullish(),
+  allowed_to_extend_character_limit: z.literal(false).optional(),
+  current_overage: z.object({ amount: z.string().regex(/^0+(?:\.0+)?$/) }),
+});
+
+export async function checkVoiceCredits(
+  key: string,
+  characters: number,
+  signal: AbortSignal,
+  send: typeof fetch = fetch,
+) {
+  if (!key || !Number.isSafeInteger(characters) || characters < 1)
+    throw Error("ElevenLabs indisponible · demande de crédits invalide.");
+  const read = async (path: string): Promise<unknown> => {
+    signal.throwIfAborted();
+    try {
+      const response = await send("https://api.elevenlabs.io/v1/" + path, {
+        method: "GET",
+        headers: { "xi-api-key": key },
+        signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
+        cache: "no-store",
+        redirect: "error",
+      });
+      if (!response.ok || response.redirected) throw Error();
+      return await response.json();
+    } catch {
+      signal.throwIfAborted();
+      throw Error("ElevenLabs indisponible · contrôle du forfait impossible.");
+    }
+  };
+  if (!privateVoice.safeParse(await read("voices/" + voiceId)).success)
+    throw Error(
+      "ElevenLabs indisponible · voix privée sans surcoût non confirmée.",
+    );
+  const models = await read("models");
+  const rates = Array.isArray(models)
+    ? models.filter((model) => model?.model_id === voiceModel)
+    : [];
+  if (rates.length !== 1 || !voiceRates.safeParse(rates[0]).success)
+    throw Error("ElevenLabs indisponible · tarif du modèle non confirmé.");
+  const plan = includedPlan.safeParse(await read("user/subscription"));
+  if (!plan.success)
+    throw Error(
+      "ElevenLabs indisponible · forfait sans dépassement non confirmé.",
+    );
+  if (plan.data.character_limit - plan.data.character_count < characters)
+    throw Error("ElevenLabs indisponible · crédits inclus insuffisants.");
+}
+
 export async function prepareVoice(
   part: Phrase,
   options: Pick<Options, "signal" | "charge">,
@@ -199,14 +332,17 @@ export async function prepareVoice(
   const file = join(cache, audioKey(part.text) + ".json");
   try {
     const bytes = await readFile(file, "utf8");
-    takeSchema.parse(JSON.parse(bytes));
+    const take = takeSchema.parse(JSON.parse(bytes));
+    if (take.alignment.characters.join("") !== part.text) throw Error();
     return file;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== "ENOENT")
       throw Error("Prise audio en cache invalide.");
   }
   options.signal.throwIfAborted();
-  await options.charge(part.text.length);
+  await checkVoiceCredits(key, part.text.length, options.signal, send);
+  options.signal.throwIfAborted();
+  const settle = await options.charge(part.text.length, audioKey(part.text));
   options.signal.throwIfAborted();
   const response = await send(
     "https://api.elevenlabs.io/v1/text-to-speech/" +
@@ -228,43 +364,91 @@ export async function prepareVoice(
         "). Vérifie la voix et le quota.",
     );
   const take = takeSchema.safeParse(await response.json());
-  if (!take.success) throw Error("Prise sans alignement exploitable.");
+  if (!take.success || take.data.alignment.characters.join("") !== part.text)
+    throw Error("Prise sans alignement exploitable.");
   const temp = join(cache, randomUUID() + ".partial");
   await writeFile(temp, JSON.stringify(take.data), { flag: "wx", mode: 0o600 });
   await rename(temp, file);
+  const usage = response.headers.get("character-cost");
+  if (settle)
+    await settle(usage && /^\d{1,7}$/.test(usage) ? Number(usage) : undefined);
   return file;
 }
 
 export async function renderEpisode(options: Options) {
-  const { dir, rubric, content, signal, onProgress, offline } = options;
+  const { rubric, content, signal, offline } = options;
+  signal.throwIfAborted();
+  if (!offline && /\bsimulation locale\b/.test(normalized(content.visuals)))
+    throw Error(
+      "Une simulation locale ne peut pas employer la voix officielle.",
+    );
+  const plan = planEpisode(rubric, content);
+  return renderPlan(options, plan);
+}
+
+export async function renderPlan(
+  options: RenderOptions,
+  plan: {
+    parts: Phrase[];
+    poster: string;
+    rubric: string;
+    scene: string | null;
+    music: boolean;
+    lesson?: number;
+    poses?: Record<string, string>;
+    speed?: number;
+  },
+) {
+  const { dir, signal, onProgress, offline } = options;
   signal.throwIfAborted();
   if (
     offline &&
     (process.env.SUPABASE_ENV !== "local" ||
       process.env.VERCEL ||
       process.env.VERCEL_ENV ||
-      process.env.PACO_PUBLISH_ENABLED === "true")
+      process.env.PACO_PUBLISH_ENABLED === "true" ||
+      process.env.PACO_TIKTOK_ENABLED === "true")
   )
     throw Error("Rendu test réservé au poste local.");
-  if (!offline && /\bsimulation locale\b/.test(normalized(content.visuals)))
-    throw Error(
-      "Une simulation locale ne peut pas employer la voix officielle.",
-    );
-  const plan = planEpisode(rubric, content);
+  if (plan.poster.trim().length > 52)
+    throw Error("Raccourcis le titre de la miniature à 52 caractères.");
   const kit = await verifyKit();
   const folder = resolve(dir);
-  const cache = resolve(process.env.PACO_CACHE_DIR || join(folder, "voices"));
   await mkdir(folder, { recursive: true, mode: 0o700 });
+  let frameCache: string | undefined;
   if (!offline) {
+    const cache = process.env.PACO_CACHE_DIR;
+    if (
+      !cache ||
+      !isAbsolute(cache) ||
+      resolve(cache) === process.cwd() ||
+      resolve(cache).startsWith(process.cwd() + sep)
+    )
+      throw Error("PACO_CACHE_DIR privé et persistant requis.");
     await mkdir(cache, { recursive: true, mode: 0o700 });
+    const root = await realpath(cache);
+    if (root === process.cwd() || root.startsWith(process.cwd() + sep))
+      throw Error("PACO_CACHE_DIR privé et persistant requis.");
+    if (plan.lesson) {
+      frameCache = join(root, "images-v1");
+      await mkdir(frameCache, { recursive: true, mode: 0o700 });
+      if ((await realpath(frameCache)) !== frameCache)
+        throw Error("PACO_CACHE_DIR doit contenir le cache d’images privé.");
+    }
     for (const [i, part] of plan.parts.entries()) {
-      part.audio = await prepareVoice(part, options, cache);
+      part.audio = await prepareVoice(part, options, root);
       await onProgress?.(Math.round((20 * (i + 1)) / plan.parts.length));
     }
   }
   await writeFile(
     join(folder, "plan.json"),
-    JSON.stringify({ ...plan, offline, manifestHash }),
+    JSON.stringify({
+      ...plan,
+      offline,
+      manifestHash,
+      frameCache,
+      rigHash: plan.poses ? v2Hash : undefined,
+    }),
     { mode: 0o600, flag: "wx" },
   );
   signal.throwIfAborted();
@@ -302,7 +486,9 @@ export async function renderEpisode(options: Options) {
       throw Error(
         /episode_duration/.test(code)
           ? "Épisode trop long. Raccourcis les répliques."
-          : "Rendu interrompu. Vérifie les dépendances Python, le kit et le texte.",
+          : /illegible_text/.test(code)
+            ? "Texte illisible sur mobile. Raccourcis les répliques ou le cartouche de référence."
+            : "Rendu interrompu. Vérifie les dépendances Python, le kit et le texte.",
       );
   } catch (e) {
     child.kill();
