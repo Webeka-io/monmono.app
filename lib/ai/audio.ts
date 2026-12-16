@@ -1,3 +1,4 @@
+import { asIssue, ProviderIssue } from "./issues";
 import { z } from "zod";
 import {
   BufferSource,
@@ -14,24 +15,34 @@ export const audioSettings = z.object({
 });
 export type AudioLimits = z.infer<typeof audioSettings>;
 
-export function audioConfig() {
+export function audioConfig(
+  env: Record<string, string | undefined> = process.env,
+  now = Date.now(),
+) {
   const limits = audioSettings.safeParse({
-    seconds: process.env.PACO_AUDIO_SECONDS || 90,
-    bytes: process.env.PACO_AUDIO_BYTES || 4_000_000,
+    seconds: env.PACO_AUDIO_SECONDS || 90,
+    bytes: env.PACO_AUDIO_BYTES || 4_000_000,
   });
   const access = z
     .object({
       apiKey: z.string().trim().min(1),
       model: z.enum([
+        "gpt-transcribe",
         "gpt-4o-mini-transcribe",
         "gpt-4o-transcribe",
         "whisper-1",
       ]),
     })
     .safeParse({
-      model: process.env.PACO_TRANSCRIPTION_MODEL,
-      apiKey: process.env.OPENAI_API_KEY,
+      model: env.PACO_TRANSCRIPTION_MODEL,
+      apiKey: env.OPENAI_API_KEY,
     });
+  if (
+    access.success &&
+    access.data.model !== "gpt-transcribe" &&
+    now >= Date.parse("2027-02-26T00:00:00Z")
+  )
+    return null;
   return limits.success && access.success
     ? { limits: limits.data, ...access.data }
     : null;
@@ -90,18 +101,40 @@ export async function transcribe(
   const form = new FormData();
   form.set("file", audio.data, "audio." + audio.ext);
   form.set("model", config.model);
-  form.set("language", "fr");
-  form.set("response_format", "json");
-  const result = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + config.apiKey },
-    body: form,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
-    cache: "no-store",
-    redirect: "error",
-  });
-  if (!result.ok) throw new Error("provider_error");
-  return z
-    .object({ text: z.string().trim().min(1).max(5000) })
-    .parse(await result.json()).text;
+  if (config.model === "gpt-transcribe") {
+    form.append("languages[]", "fr");
+  } else {
+    form.set("language", "fr");
+    form.set("response_format", "json");
+  }
+  try {
+    const result = await fetch(
+      "https://api.openai.com/v1/audio/transcriptions",
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer " + config.apiKey },
+        body: form,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
+        cache: "no-store",
+        redirect: "error",
+      },
+    );
+    const body: unknown = await result.json().catch(() => null);
+    if (!result.ok) {
+      const details = z
+        .object({ error: z.object({ code: z.string() }) })
+        .safeParse(body);
+      throw asIssue({
+        statusCode: result.status,
+        message: details.data?.error.code,
+      });
+    }
+    const transcript = z
+      .object({ text: z.string().trim().min(1).max(5000) })
+      .safeParse(body);
+    if (!transcript.success) throw new ProviderIssue("invalid_output");
+    return transcript.data.text;
+  } catch (error) {
+    throw asIssue(error);
+  }
 }

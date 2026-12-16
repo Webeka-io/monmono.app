@@ -1,0 +1,334 @@
+import Link from "next/link";
+import type { OralView } from "@/lib/v2/oral";
+import styles from "./oral.module.css";
+import { useState } from "react";
+import {
+  ArrowRight,
+  CircleHelp,
+  Dices,
+  Hash,
+  Lightbulb,
+  RotateCcw,
+  Shapes,
+  Sparkles,
+} from "lucide-react";
+import { useStudent } from "@/components/Student";
+import { Voice } from "@/components/Voice";
+import { themes, type Theme, type Start } from "@/lib/v2/oral-contract";
+import type { Choice, MenuData, Moves } from "./types";
+const selections = [
+  ["random", "Tirer une série", Dices],
+  ["series", "Choisir un numéro", Hash],
+  ["topic", "Entraînement libre", Shapes],
+  ["mistakes", "Mes erreurs", RotateCcw],
+] as const;
+
+export function Menu({
+  menu,
+  notion,
+  start,
+  resume,
+}: {
+  menu: MenuData;
+  notion: string;
+  start: (choice: Choice) => void;
+  resume: (id: string) => void;
+}) {
+  const [selection, choose] = useState<Start["selection"]>(
+    notion ? "mistakes" : "random",
+  );
+  const [numero, setNumber] = useState("");
+  const [theme, setTheme] = useState(menu.themes[0]);
+  const [review, setReview] = useState(
+    menu.reviews.find((r) => r.id === notion)?.id || "",
+  );
+  const [exam, setExam] = useState(false);
+  const series = selection === "series" || selection === "random";
+  const invalid =
+    selection === "series" &&
+    (!numero || !menu.numbers.includes(numero.padStart(2, "0")));
+  const noErrors = selection === "mistakes" && !menu.reviews.length;
+  if (!menu.numbers.length)
+    return (
+      <p className="panel">
+        Les séries sont en cours de vérification. Reviens un peu plus tard.
+      </p>
+    );
+  return (
+    <>
+      {menu.sessions.length > 0 && (
+        <div className="stack">
+          <button
+            className="secondary"
+            onClick={() => resume(menu.sessions[0].id)}
+          >
+            <RotateCcw aria-hidden size={18} /> Reprendre ma dernière session
+          </button>
+          {menu.sessions.length > 1 && (
+            <details>
+              <summary>Autres sessions en cours</summary>
+              {menu.sessions.slice(1).map((s) => (
+                <button
+                  key={s.id}
+                  className="choice"
+                  onClick={() => resume(s.id)}
+                >
+                  Reprendre celle du{" "}
+                  {new Date(s.updatedAt).toLocaleString("fr-FR", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </button>
+              ))}
+            </details>
+          )}
+        </div>
+      )}
+      <section className="panel stack">
+        <span className="eyebrow">À l’arrêt uniquement</span>
+        <h2>Comment veux-tu t’entraîner ?</h2>
+        <div className={styles.grid}>
+          {selections.map(([key, label, Icon]) => (
+            <button
+              key={key}
+              className="choice"
+              aria-pressed={key === selection}
+              onClick={() => choose(key)}
+            >
+              <Icon aria-hidden size={20} />
+              {label}
+            </button>
+          ))}
+        </div>
+        {selection === "series" && (
+          <>
+            <label>
+              Numéro de série
+              <input
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={2}
+                placeholder="De 01 à 99 ou 00"
+                value={numero}
+                onChange={(event) =>
+                  setNumber(event.target.value.replace(/\D/g, ""))
+                }
+              />
+            </label>
+            {numero && invalid && (
+              <p role="status">
+                Cette série n’est pas disponible pour l’instant.
+              </p>
+            )}
+            <details>
+              <summary>Numéros disponibles</summary>
+              <p>{menu.numbers.join(" · ")}</p>
+            </details>
+          </>
+        )}
+        {selection === "topic" && (
+          <label>
+            Thème de la question
+            <select
+              value={theme}
+              onChange={(event) => setTheme(event.target.value as Theme)}
+            >
+              {menu.themes.map((t) => (
+                <option key={t} value={t}>
+                  {themes[t]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {selection === "mistakes" &&
+          (noErrors ? (
+            <p>Aucune erreur à reprendre pour le moment.</p>
+          ) : (
+            <label>
+              Notion à retravailler
+              <select
+                value={review}
+                onChange={(event) => setReview(event.target.value)}
+              >
+                <option value="">Tirer une question parmi mes erreurs</option>
+                {menu.reviews.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        {series && (
+          <>
+            <p>Un geste à montrer, puis deux questions.</p>
+            <label>
+              <input
+                type="checkbox"
+                checked={exam}
+                onChange={(event) => setExam(event.target.checked)}
+              />{" "}
+              Examen blanc
+            </label>
+            <p className="muted">
+              {exam
+                ? "Sans indice, avec les corrigés à la fin."
+                : "En révision, tu as des indices et un corrigé à chaque étape."}
+            </p>
+          </>
+        )}
+        {!noErrors && (
+          <button
+            className="primary"
+            disabled={invalid}
+            onClick={() =>
+              start({
+                selection,
+                mode: series && exam ? "exam" : "revision",
+                numero: selection === "series" ? numero : undefined,
+                theme: selection === "topic" ? theme : undefined,
+                notion: selection === "mistakes" && review ? review : undefined,
+              })
+            }
+          >
+            Commencer <ArrowRight aria-hidden size={20} />
+          </button>
+        )}
+      </section>
+      <p className="muted">
+        Mon Mono reprend les thèmes de la banque de 2024. Le numéro ne prédit
+        pas le choix de l’inspecteur. Tu peux tout réviser sans IA.
+      </p>
+    </>
+  );
+}
+
+export function Question({
+  session,
+  ai,
+  draft,
+  edit,
+  move,
+}: {
+  session: OralView;
+  ai: boolean;
+  draft: string;
+  edit: (text: string) => void;
+  move: (action: Moves) => void;
+}) {
+  const gesture = session.step === "verification";
+  const exam = session.mode === "exam";
+  const { data } = useStudent();
+  return (
+    <>
+      {gesture && (
+        <p className={styles.tip}>
+          À l’arrêt avec ton moniteur. Explique comment tu t’y prendrais. Seul
+          ton moniteur peut vérifier ton geste.
+        </p>
+      )}
+      {session.context && <p className="muted">{session.context}</p>}
+      <h2>{session.question}</h2>
+      {session.step === "secours" && (
+        <p className="muted">
+          Exercice théorique. En cas d’urgence réelle, mets-toi en sécurité et{" "}
+          <a href="tel:112">appelle le 112</a> immédiatement en France ou dans
+          l’Union européenne.
+        </p>
+      )}
+      {session.canHelp && (
+        <>
+          <div className="row spread">
+            {session.rephrase ? (
+              <p className={styles.tip}>{session.rephrase}</p>
+            ) : (
+              <button
+                className="link"
+                onClick={() => move({ action: "rephrase" })}
+              >
+                <CircleHelp aria-hidden size={18} />
+                Reformule
+              </button>
+            )}
+            {session.hint ? (
+              <p className={styles.tip}>{session.hint}</p>
+            ) : (
+              <button className="link" onClick={() => move({ action: "hint" })}>
+                <Lightbulb aria-hidden size={18} />
+                Un indice
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      <label>
+        {gesture ? "Ce que je chercherais" : "Ma réponse"}
+        <textarea
+          rows={3}
+          maxLength={1200}
+          value={draft}
+          placeholder="Tu peux aussi répondre de tête."
+          onChange={(event) => edit(event.target.value)}
+        />
+      </label>
+      {!gesture && <Voice onText={(text) => edit(text)} />}
+      <p className="muted">
+        Ton texte s’efface à la sortie. Ta progression reste enregistrée.
+      </p>
+      {draft.length > 1200 && (
+        <p role="alert">
+          Raccourcis ta réponse à 1 200 caractères pour demander une correction
+          à Paco.
+        </p>
+      )}
+      {!gesture && ai && (
+        <>
+          <button
+            className="primary"
+            disabled={!draft.trim() || draft.length > 1200}
+            onClick={() =>
+              move({ action: "answer", kind: "ai", answer: draft.trim() })
+            }
+          >
+            <Sparkles size={18} aria-hidden />
+            {exam ? "Valider avec Paco" : "Faire corriger par Paco"}
+          </button>
+          <p className="muted">
+            Paco envoie cette réponse à l’IA pour la comparer aux critères. Cela
+            utilise une analyse de ton quota.
+          </p>
+        </>
+      )}
+      {!gesture && !ai && (
+        <small>
+          {data.profile.ai ? (
+            "La correction IA est indisponible."
+          ) : (
+            <Link href="/app/parametres">Gérer l’accord IA</Link>
+          )}
+        </small>
+      )}
+      <button
+        className={gesture || !ai ? "primary" : "secondary"}
+        onClick={() => move({ action: "answer", kind: "mental" })}
+      >
+        {gesture
+          ? exam
+            ? "J’ai préparé mon geste"
+            : "Voir le repère"
+          : exam
+            ? "Valider sans IA"
+            : "Me corriger sans IA"}
+      </button>
+      {!gesture && (
+        <button
+          className="link"
+          onClick={() => move({ action: "answer", kind: "unknown" })}
+        >
+          Je ne sais pas
+        </button>
+      )}
+    </>
+  );
+}

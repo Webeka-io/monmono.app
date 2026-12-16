@@ -7,9 +7,14 @@ import { ArrowRight, CalendarCheck, Check, Send } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { Voice } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
+import {
+  observedPoint,
+  previousSuccess,
+  lessonReminder,
+} from "@/lib/v2/coaching";
 import { activeGoal, detectSkill, priority } from "@/lib/coach";
 import { skills, skillList, type Skill } from "@/lib/catalog";
-import type { ChatEvent, guard } from "@/lib/ai/safety";
+import { type ChatEvent, guard } from "@/lib/ai/safety";
 
 type ChatMessage = {
   id: string;
@@ -56,6 +61,10 @@ function Preparation() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const goal = activeGoal(data);
+  const previous = previousSuccess(data);
+  const reminder = lessonReminder(data, today());
+  const [optimistic,setOptimistic]=useState<boolean|null>(null);
+  const date = data.profile.nextLesson;
   const next = plan === "free" ? goal : priority(data, attempts, today());
   return (
     <section id="preparation" className="panel stack tw:scroll-mt-24">
@@ -64,11 +73,52 @@ function Preparation() {
         <h2>Préparer ma leçon</h2>
       </div>
       <p>{next?.goal || "Choisis une situation à revoir avec ton moniteur."}</p>
+      {plan !== "free" && next && (
+        <>
+          {date && date >= today() && (
+            <small className="muted">
+              {reminder || "Leçon du " + frenchDate(date)}
+            </small>
+          )}
+          <div className="quote">
+            <b>Le point à observer</b>
+            <p>{observedPoint(next.skill)}</p>
+          </div>
+          {previous && (
+            <div>
+              <b>Ta réussite du {frenchDate(previous.date)}</b>
+              <p>{previous.text}</p>
+            </div>
+          )}
+        </>
+      )}
       <span className="eyebrow">À demander au moniteur</span>
       <strong>
         {next?.question ||
           "Que puis-je observer à la prochaine leçon pour repérer mes progrès ?"}
       </strong>
+      {plan !== "free" && date && date >= today() && (
+        <label>
+          <input
+            type="checkbox"
+            checked={optimistic??(data.lessonReminder === date)}
+            disabled={pending}
+            onChange={async (e) => {
+              setOptimistic(e.target.checked);
+              setPending(true);
+              setError(
+                !(await save({
+                  ...data,
+                  lessonReminder: e.target.checked ? date : undefined,
+                })),
+              );
+              setOptimistic(null);
+              setPending(false);
+            }}
+          />
+          Me le rappeler sur l’accueil la veille et le jour de la leçon
+        </label>
+      )}
       {data.prepared && (
         <p role="status">
           <Check size={16} /> Préparation notée le {frenchDate(data.prepared)}.
@@ -157,6 +207,13 @@ function Conversation() {
   async function ask(turn: Turn) {
     if (sending.current || !turn.text.trim()) return;
     const { id, text } = turn;
+    // Suspend interaction even if the device has gone offline. The server
+    // repeats this check for every client before contacting a provider.
+    const caution = guard(text);
+    if (caution?.stop || caution?.rejected) {
+      setNotice(caution);
+      return;
+    }
     const controller = new AbortController();
     sending.current = controller;
     setPending(true);
@@ -281,6 +338,28 @@ function Conversation() {
             />
           ))}
         </div>
+      )}
+      {!stop && (
+        <details>
+          <summary>Réponses sans IA</summary>
+          <div className="stack">
+            {[
+              "Combien de points pour les questions ?",
+              "Combien pour réussir le permis ?",
+              "Combien d’heures ai-je déclaré ?",
+            ].map((q) => (
+              <button
+                type="button"
+                className="link"
+                key={q}
+                disabled={pending}
+                onClick={() => setNotice(guard(q, undefined, Date.now(), data))}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </details>
       )}
       {notice && (
         <p role="status">

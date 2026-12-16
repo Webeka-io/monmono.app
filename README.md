@@ -4,6 +4,13 @@ Application mobile en français pour préparer le permis B. La page publique res
 
 Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, Supabase Auth et Postgres. Les médias, les polices et leurs licences sont dans `public/monmono/`. Aucun modèle ni paiement n’est nécessaire pour le parcours pilote de Lucas.
 
+## Parcours du permis B
+
+- [Accueil, priorité et progression](docs/coaching-v2.md) avec préparation et débrief de la prochaine leçon.
+- [Programme, manœuvres, erreurs et jour J](docs/programme-v2.md) et [révision de l’oral](docs/oral.md) avec ou sans IA.
+- [Catalogue, sources, relecture et échéances](docs/catalogue-v2.md). Lancer `pnpm audit:v2` pour identifier les fiches retirées. Les 32 objectifs et leurs identifiants sont propres à Mon Mono.
+- [Procédure de recette Preview](docs/preview-v2.md) pour contrôler les fournisseurs avec une base distincte et un compte jetable.
+
 ## Démarrer en local
 
 Utiliser Node 24, pnpm 11.25.0 et le dépôt courant. Utiliser uniquement des comptes fictifs sur la machine de développement.
@@ -39,13 +46,13 @@ Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). 
 | Comptes | `APP_URL`, `SUPABASE_ENV`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` côté serveur |
 | Preview | `SUPABASE_ENV=preview` et `SUPABASE_PREVIEW_PROJECT_REF` correspondant au sous-domaine du projet de test |
 | Pilote | `PILOT_ENABLED=true` et droit individuel. `PILOT_ANALYTICS=false` suspend la collecte. La participation demande aussi l’accord de l’élève |
-| IA | `AI_GATEWAY_API_KEY`, `PACO_CHAT_MODEL`, `PACO_ANALYSIS_MODEL` et quotas. [Configuration et tests](docs/ai.md) |
+| IA | Identité OIDC de la Preview ou `AI_GATEWAY_API_KEY`, `PACO_CHAT_MODEL`, `PACO_ANALYSIS_MODEL` et quotas. [Configuration et tests](docs/ai.md) |
 | Vocal | `OPENAI_API_KEY`, `PACO_TRANSCRIPTION_MODEL`, `PACO_AUDIO_SECONDS`, `PACO_AUDIO_BYTES`. Limites initiales de 90 s et 4 Mo |
 | Stripe | `BILLING_ENABLED=false`. Si activé uniquement en test, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` et `STRIPE_WEBHOOK_SECRET`. [Protocole de test](docs/billing.md) |
 
 1. Pour une preview autorisée, sélectionner le dépôt à sa racine dans un projet Vercel Mon Mono, preset Next.js, Node 24 et gestionnaire pnpm épinglé par `packageManager`. Activer Corepack si nécessaire. Installer avec `pnpm install --frozen-lockfile`, compiler avec `pnpm build` et garder le répertoire de sortie par défaut.
-2. Utiliser un **projet Supabase de test indépendant**. Vérifier son identifiant et sa sauvegarde. Appliquer dans l’ordre `supabase/migrations/20260702000100_coach.sql`, puis `20260702000200_billing_sync.sql`. En cas de retour arrière, suspendre les écritures, rétablir la dernière application compatible et conserver les tables. Corriger par migration additive. Une restauration éventuelle se fait dans une autre base avec rapprochement des écritures. [Modèle, génération des types et restauration](docs/database.md).
-3. Définir les variables pour la portée **Preview** uniquement. Utiliser une origine HTTPS stable, sans chemin, pour `APP_URL`. Dans Supabase, activer e-mail, mot de passe et confirmation, régler Site URL et autoriser uniquement le retour de cette origine vers `/auth/callback**`. Vérifier les réglages de messagerie de test et la protection d’accès Vercel. [Détails Auth](docs/auth.md).
+2. Utiliser un **projet Supabase de test indépendant**. Vérifier son identifiant et sa sauvegarde. Appliquer dans l’ordre `supabase/migrations/20260702000100_coach.sql`, `20260702000200_billing_sync.sql`, `20261216000200_practice.sql` et `20261216000300_usage_requests.sql`. Pour une base existante, n’appliquer que les migrations manquantes. La migration Studio reste indépendante. En cas de retour arrière, suspendre les écritures, rétablir la dernière application compatible et conserver les tables. Corriger par migration additive. Une restauration éventuelle se fait dans une autre base avec rapprochement des écritures. [Modèle, génération des types et restauration](docs/database.md).
+3. Définir les variables pour la portée **Preview** uniquement. Pour la recette sur une URL de déploiement Mon Mono générée par Vercel, omettre `APP_URL` afin d’utiliser son origine HTTPS exacte. Sinon, déclarer une origine HTTPS stable sans chemin. Dans Supabase, activer e-mail, mot de passe et confirmation, régler Site URL et autoriser uniquement le retour de cette origine vers `/auth/callback**`. Vérifier les réglages de messagerie de test et la protection d’accès Vercel. [Détails Auth](docs/auth.md).
 4. Reconstruire après changement des variables publiques. Contrôler confirmation, récupération, isolation de deux comptes de test, vidéo et débrief avant toute diffusion. En production, utiliser exclusivement des variables séparées et `SUPABASE_ENV=production`. Seule la page publique y est indexable. La canonique n’implique aucune modification DNS. Garder Stripe désactivé.
 5. Avant toute ouverture, valider [les traitements et l’information des mineurs](docs/privacy.md), les journaux des prestataires, le budget IA, les appareils mobiles réels et [les sources réglementaires](docs/sources.md). Les vérifications documentaires locales ont utilisé des copies des données ouvertes de la DILA. Recontrôler les versions officielles en vigueur et les sanctions avant diffusion.
 
@@ -58,7 +65,7 @@ Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). 
 
 ### Modifier l’interface dans v0.dev
 
-Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier `NextLessonCard` dans `app/app/page.tsx`, `PacoMessage` dans `app/app/paco/page.tsx`, `SkillHistory` dans `app/app/progression/page.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
+Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier l’accueil dans `app/app/CoachingHome.tsx`, `PacoMessage` dans `app/app/paco/page.tsx`, la progression dans `app/app/progression/Progress.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
 
 ### Ajouter un défi vidéo ou un Reel
 

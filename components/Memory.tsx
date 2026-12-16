@@ -11,6 +11,8 @@ import {
   lessonSchema,
   type Lesson,
 } from "@/lib/coach";
+import { objectiveLabel } from "@/lib/v2/objectives";
+import { factLabels, practiceLabels } from "@/lib/v2/coaching";
 import { exercises, skillList, skills, type Skill } from "@/lib/catalog";
 
 export const noteOrigins = {
@@ -162,6 +164,8 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
   const exercise = exercises.find(
     (ex) =>
       ex.id === lesson.exerciseId &&
+      ex.status === "published" &&
+      (!lesson.exerciseVersion || ex.version === lesson.exerciseVersion) &&
       (ex.gearbox === "all" || ex.gearbox === data.profile.gearbox),
   );
 
@@ -179,7 +183,7 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
   }
 
   return (
-    <details>
+    <details id={"lesson-" + lesson.id} className="tw:scroll-mt-28">
       <summary>
         Leçon du {frenchDate(lesson.date)}
         {lesson.minutes && ` · ${lesson.minutes} min`}
@@ -211,6 +215,25 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
           </>
         ) : (
           <>
+            {lesson.objectiveId && (
+              <p className="pill">
+                Priorité · {lesson.objectiveId} ·{" "}
+                {objectiveLabel(lesson.objectiveId)}
+              </p>
+            )}
+            {lesson.observations?.map((fact, i) => (
+              <div key={i}>
+                <small>
+                  {factLabels[fact.kind]} · {fact.objectiveId} ·{" "}
+                  {objectiveLabel(fact.objectiveId)}
+                </small>
+                {fact.practice !== "unknown" && (
+                  <p>{practiceLabels[fact.practice]}</p>
+                )}
+                {fact.confidence && <p>Confiance · {fact.confidence} sur 5</p>}
+                {fact.stress && <p>Stress · {fact.stress} sur 5</p>}
+              </div>
+            ))}
             {follow && target && (
               <div>
                 <strong>Mon retour sur « {target} »</strong>
@@ -230,7 +253,17 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
                 ["Remarque du moniteur que je rapporte", lesson.feedback],
                 ["Objectif que j’ai validé", lesson.goal],
                 ["Ma question pour le moniteur", lesson.question],
-                ["Exercice suggéré par Paco", exercise?.title],
+                [
+                  "Exercice suggéré par Paco",
+                  exercise?.title ||
+                    (lesson.exerciseId
+                      ? "Référence conservée · " +
+                        lesson.exerciseId +
+                        (lesson.exerciseVersion
+                          ? " · version " + lesson.exerciseVersion
+                          : "")
+                      : ""),
+                ],
               ] as const
             ).map(
               ([label, value]) =>
@@ -271,7 +304,7 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
 export function Lessons() {
   const { data } = useStudent();
   return (
-    <section className="panel stack">
+    <section className="panel stack" id="lecons">
       <h2>Historique des leçons</h2>
       {!data.lessons.length && <p>Aucune leçon confirmée pour le moment.</p>}
       {[...data.lessons]

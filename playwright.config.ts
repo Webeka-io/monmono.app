@@ -8,7 +8,9 @@ export default defineConfig({
   expect: { timeout: 12000 },
   use: {
     actionTimeout: 14000,
-    baseURL: "http://127.0.0.1:3000",
+    baseURL:
+      "http://127.0.0.1:" +
+      (process.env.MM_LOCAL_PORT === "3011" ? "3011" : "3000"),
     locale: "fr-FR",
     timezoneId: "Europe/Paris",
     viewport: { width: 390, height: 844 },

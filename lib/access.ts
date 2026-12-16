@@ -82,15 +82,35 @@ export async function cancelBeforeDelete(userId: string) {
   }
 }
 
-export async function reserveUsage(userId: string, plan: Plan, feature: Usage) {
+export class DuplicateUsage extends Error {
+  constructor() {
+    super(
+      "Cette demande est déjà en cours ou terminée. Tu peux continuer sans IA.",
+    );
+  }
+}
+
+export async function reserveUsage(
+  userId: string,
+  plan: Plan,
+  feature: Usage,
+  requestId?: string,
+) {
   const { daily, perMinute } = quotaFor(plan, feature);
   const db = admin();
-  const { data: id, error } = await db.rpc("reserve_quota", {
+  const params = {
     p_user_id: userId,
     p_feature: feature === "transcribe" ? "audio" : feature,
     p_limit: daily,
     p_rate: perMinute,
-  });
+  };
+  const { data: id, error } = requestId
+    ? await db.rpc("reserve_identified_quota", {
+        ...params,
+        p_request_id: requestId,
+      })
+    : await db.rpc("reserve_quota", params);
+  if (error?.code === "PT409") throw new DuplicateUsage();
   if (error)
     throw new AccessError(
       503,
@@ -121,7 +141,7 @@ export async function reserveUsage(userId: string, plan: Plan, feature: Usage) {
       const result = await db.rpc("finish_quota", stats);
       if (!result.error) return;
     }
-    console.error("QUOTA_FINALIZATION", feature, id);
+    console.error("QUOTA_FINALIZATION", feature);
     if (feature === "chat" && success)
       throw new AccessError(503, "Impossible de confirmer ton quota.");
   }
@@ -148,7 +168,7 @@ export async function reserveUsage(userId: string, plan: Plan, feature: Usage) {
       } catch {
         // The reply and the daily quota are already persisted.
       }
-      console.error("CHAT_USAGE_STATS", reservationId);
+      console.error("CHAT_USAGE_STATS");
     },
   };
 }

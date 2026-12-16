@@ -1,4 +1,5 @@
 "use client";
+import { today } from "@/lib/model";
 import { useStudent } from "./Student";
 import Link from "next/link";
 import { type Exercise, skillList, skills, type Skill } from "@/lib/catalog";
@@ -12,7 +13,11 @@ export function ThemePicker() {
         disabled={busy}
         value={data.theme || ""}
         onChange={(e) =>
-          save({ ...data, theme: (e.target.value || null) as Skill | null })
+          save({
+            ...data,
+            themeDate: e.target.value ? today() : undefined,
+            theme: (e.target.value || null) as Skill | null,
+          })
         }
       >
         <option value="">Choix de Paco</option>

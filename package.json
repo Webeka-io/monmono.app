@@ -15,6 +15,8 @@
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test",
     "integration": "tsx --env-file=.env.local --test tests/*.integration.ts",
+    "audit:v2": "node scripts/objectives-v2.mjs --check && tsx scripts/audit-v2.ts",
+    "test:ia:preview": "tsx scripts/test-ia-preview.ts",
     "studio:worker": "tsx --env-file-if-exists=.env.local worker/runner.ts",
     "studio:admin": "tsx --env-file-if-exists=.env.local scripts/studio-admin.ts"
   },
@@ -22,6 +24,7 @@
     "@ai-sdk/gateway": "^4.0.167",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
+    "@vercel/oidc": "3.2.0",
     "ai": "^7.1.5",
     "lucide-react": "^1.92.0",
     "mediabunny": "^1.66.7",

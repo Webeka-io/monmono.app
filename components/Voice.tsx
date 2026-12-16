@@ -41,7 +41,7 @@ function RecordVoice({
   const [pending, setPending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [clip, setClip] = useState<Blob | null>(null);
+  const [clip, setClip] = useState<{ blob: Blob; id: string } | null>(null);
   const playback = useRef<HTMLAudioElement>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -70,10 +70,16 @@ function RecordVoice({
 
   useEffect(() => {
     if (!clip || !playback.current) return;
-    const url = URL.createObjectURL(clip);
+    const url = URL.createObjectURL(clip.blob);
     // The audio element only receives the object URL for its own clip.
-    playback.current.src = url;
-    return () => URL.revokeObjectURL(url);
+    const player = playback.current;
+    player.src = url;
+    return () => {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      URL.revokeObjectURL(url);
+    };
   }, [clip]);
 
   function finish() {
@@ -141,7 +147,11 @@ function RecordVoice({
       };
       recorder.onstop = () => {
         finish();
-        if (parts.length) setClip(new Blob(parts, { type: recorder.mimeType }));
+        if (parts.length)
+          setClip({
+            blob: new Blob(parts, { type: recorder.mimeType }),
+            id: crypto.randomUUID(),
+          });
         else setError("Aucun son enregistré. Réessaie ou écris ton récit.");
       };
       recorder.start(250);
@@ -161,24 +171,25 @@ function RecordVoice({
     setPending(true);
     setError("");
     const form = new FormData();
-    form.set("audio", clip, "vocal");
+    form.set("audio", clip.blob, "vocal");
     const signal = controller.current?.signal;
     try {
       const res = await fetch("/api/transcribe", {
         method: "POST",
-        headers: { "x-student": userId },
+        headers: { "x-student": userId, "x-paco-request": clip.id },
         body: form,
         signal,
       });
       const reply = await res.json();
       if (res.ok && reply.text) {
-        onText(reply.text);
-        setClip(null);
+        if (!signal?.aborted) onText(reply.text);
       } else setError(reply.error || "Transcription indisponible.");
     } catch {
       if (!signal?.aborted)
         setError("Transcription interrompue. Réessaie ou écris ton récit.");
     } finally {
+      form.delete("audio");
+      setClip(null);
       setPending(false);
     }
   }

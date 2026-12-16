@@ -30,7 +30,7 @@ La politique de `lib/billing/policy.ts` est appliquée par les routes avant tout
 | ----------------------- | ----------------: | ---------------------------------------------------- |
 | `PACO_FREE_CHAT_LIMIT`  |                 5 | Questions du compte gratuit par jour                 |
 | `PACO_CHAT_LIMIT`       |                50 | Questions Pilote ou Premium par jour                 |
-| `PACO_ANALYSIS_LIMIT`   |                12 | Analyses de débrief par jour                         |
+| `PACO_ANALYSIS_LIMIT`   |                12 | Débriefs et corrections IA de l’oral par jour        |
 | `PACO_TRANSCRIBE_LIMIT` |                10 | Transcriptions par jour pour Pilote et Premium       |
 | `PACO_RATE_PER_MINUTE`  |                 5 | Appels par fonctionnalité sur 60 secondes glissantes |
 

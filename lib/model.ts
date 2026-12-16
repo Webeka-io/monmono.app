@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { skills, type Skill } from "./catalog";
+import { objectiveIdSchema } from "./v2/coaching";
 import { draftSchema, lessonSchema } from "./coach";
 const skill = z.enum(Object.keys(skills) as Skill[]).nullable();
 const date = z.union([z.iso.date(), z.literal("")]);
@@ -22,6 +23,7 @@ const noteSchema = z.object({
   text: z.string().max(2000),
   skill,
   kind: z.enum(["success", "difficulty", "feeling", "feedback", "goal"]),
+  objectiveId: objectiveIdSchema.nullable().optional(),
   origin: z.enum(["chat", "welcome", "exam"]),
 });
 export type Note = z.infer<typeof noteSchema>;
@@ -29,6 +31,8 @@ export const dataSchema = z
   .object({
     profile: profileSchema,
     prepared: date.optional(),
+    lessonReminder: date.optional(),
+    themeDate: date.optional(),
     notes: z.array(noteSchema).max(500),
     theme: skill,
     draft: draftSchema.nullable(),

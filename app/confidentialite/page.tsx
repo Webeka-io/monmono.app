@@ -61,6 +61,19 @@ export default function PrivacyPage() {
           Paco peut se tromper. Relis ses suggestions avant de les ajouter. Les
           échanges restent dans ton fil même si tu désactives l’IA.
         </p>
+        <p>
+          Tu peux réviser les questions de l’examen et comparer tes réponses
+          toi-même. Si tu as autorisé l’IA et que tu demandes une correction, ta
+          réponse et les critères de cette question sont transmis via la même
+          passerelle. Un geste reste à vérifier en voiture, à l’arrêt avec ton
+          moniteur.
+        </p>
+        <p>
+          Pour reprendre une série, Mon Mono garde les étapes terminées, les
+          aides utilisées, les critères et les résultats. Ton texte libre à
+          l’oral et le son ne font pas partie de cet historique. Tu peux effacer
+          les entraînements et leurs rappels dans les paramètres.
+        </p>
         <h2>Si tu utilises le micro</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et

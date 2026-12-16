@@ -5,47 +5,35 @@ import { z } from "zod";
 import {
   analysisOutput,
   validateAnalysis,
-  reflectionExercises,
+  oralOutput,
+  validateOral,
+  type OralInput,
 } from "./schema";
-import { chatInstructions, redact, systemPrompt } from "./safety";
+import { guard, redact } from "./safety";
 import type { context } from "./context";
+import { resolveGateway } from "./config";
+import { asIssue, ProviderIssue } from "./issues";
+import type { Candidate } from "./revision";
+import { instructions } from "./prompts";
 
+export { gatewaySettings } from "./config";
 type Context = ReturnType<typeof context>;
 
-export function gatewaySettings(feature: "chat" | "analysis") {
-  const config = z
-    .object({
-      apiKey: z.string().trim().min(1),
-      model: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
-    })
-    .safeParse({
-      apiKey: process.env.AI_GATEWAY_API_KEY,
-      model:
-        feature === "chat"
-          ? process.env.PACO_CHAT_MODEL
-          : process.env.PACO_ANALYSIS_MODEL,
-    });
-  return config.success ? config.data : null;
-}
-
-async function options(feature: "chat" | "analysis", signal: AbortSignal) {
-  const config = gatewaySettings(feature);
-  if (!config) throw new Error("missing_config");
+function options(feature: "chat" | "analysis", signal: AbortSignal) {
+  const config = resolveGateway(feature);
   const abortSignal = AbortSignal.any([signal, AbortSignal.timeout(35_000)]);
+  // Undefined apiKey lets the SDK resolve the deployment's own OIDC identity.
+  // An inference response, not the public list of models, determines access.
   const gateway = createGateway({
     apiKey: config.apiKey,
     fetch: (input, init) =>
-      fetch(input, { ...init, signal: abortSignal, cache: "no-store" }),
+      fetch(input, {
+        ...init,
+        signal: abortSignal,
+        cache: "no-store",
+        redirect: "error",
+      }),
   });
-  const info = await gateway.getAvailableModels();
-  if (
-    !info.models.some(
-      (m) =>
-        m.id === config.model && (!m.modelType || m.modelType === "language"),
-    )
-  ) {
-    throw new Error("missing_model");
-  }
   return {
     model: gateway(config.model),
     abortSignal,
@@ -62,15 +50,45 @@ async function options(feature: "chat" | "analysis", signal: AbortSignal) {
   };
 }
 
-export async function chat(ctx: Context, text: string, signal: AbortSignal) {
-  return streamText({
-    ...(await options("chat", signal)),
+export async function chat(
+  ctx: Context,
+  text: string,
+  signal: AbortSignal,
+  catalogue: Candidate[] = [],
+) {
+  const request = options("chat", signal);
+  const result = streamText({
+    ...request,
     streamRetries: 0,
     maxOutputTokens: 450,
-    system: chatInstructions,
-    prompt: JSON.stringify({ contexte: ctx, question: redact(text) }),
-    onError: () => {}, // Errors are handled upstream without logging payloads.
+    system: instructions("chat"),
+    prompt: JSON.stringify({
+      contexte: ctx,
+      question: redact(text),
+      activités: catalogue.map((c) => c.titre),
+    }),
+    onError: () => {}, // The stream consumer handles errors without logging payloads.
   });
+  async function* textStream() {
+    try {
+      for await (const part of result.fullStream) {
+        if (part.type === "error") throw asIssue(part.error);
+        if (part.type === "text-delta") yield part.text;
+      }
+      request.abortSignal.throwIfAborted();
+    } catch (error) {
+      throw asIssue(error);
+    }
+  }
+  return { result, source: textStream() };
+}
+
+function validate<T>(read: () => T) {
+  try {
+    return read();
+  } catch {
+    throw new ProviderIssue("invalid_output");
+  }
 }
 
 export async function analyze(
@@ -78,23 +96,59 @@ export async function analyze(
   text: string,
   clarification: string | undefined,
   signal: AbortSignal,
+  catalogue: Candidate[],
 ) {
-  const story = redact(text) + "\n" + redact(clarification || "");
-  const catalog = reflectionExercises
-    .filter((e) => e.gearbox === "all" || e.gearbox === ctx.gearbox)
-    .map((e) => ({ id: e.id, theme: e.skill, titre: e.title }));
-  const result = await generateText({
-    ...(await options("analysis", signal)),
-    maxOutputTokens: 1100,
-    system:
-      systemPrompt +
-      `
-Extrais uniquement les observations explicites du récit actuel. Pour chaque observation, recopie une citation exacte du récit, avec sa provenance. Les réussites et difficultés exprimées par l'élève ont la source student. Les retours du moniteur ont la source reported et restent séparés. En cas de doute sur la compétence, mets null. Le contexte sert uniquement à adapter la proposition. Ne donne pas de règle ou de chiffre. Si une précision essentielle manque, propose une seule question. Utilise null ou une liste vide pour tout élément inconnu. Choisis au plus un exercice dans le catalogue fourni.`,
-    prompt: JSON.stringify({ contexte: ctx, récit: story, catalogue: catalog }),
-    output: Output.object({ schema: analysisOutput }),
-  });
-  return {
-    analysis: validateAnalysis(result.output, story, ctx.gearbox),
-    tokens: result.totalUsage.totalTokens,
-  };
+  const story = text + "\n" + (clarification || "");
+  try {
+    const ids = catalogue.map((c) => c.id);
+    // Keep revision in the same billed generation as debrief. The model
+    // receives only eligible identifiers and titles, never a correction.
+    const result = await generateText({
+      ...options("analysis", signal),
+      maxOutputTokens: 1400,
+      system: instructions("analysis", "revision"),
+      prompt: JSON.stringify({
+        contexte: ctx,
+        récit: redact(text),
+        précision: redact(clarification || ""),
+        catalogue,
+      }),
+      output: Output.object({
+        schema: analysisOutput.extend({
+          exerciseId: ids.length
+            ? z.enum(ids as [string, ...string[]]).nullable()
+            : z.null(),
+        }),
+      }),
+    });
+    return {
+      analysis: validate(() =>
+        validateAnalysis(result.output, story, ctx.gearbox, catalogue),
+      ),
+      tokens: result.totalUsage.totalTokens,
+    };
+  } catch (error) {
+    throw asIssue(error);
+  }
+}
+
+export async function gradeOral(input: OralInput, signal: AbortSignal) {
+  const caution = guard(input.answer);
+  if (caution?.stop || caution?.rejected)
+    throw new ProviderIssue("invalid_output");
+  try {
+    const result = await generateText({
+      ...options("analysis", signal),
+      maxOutputTokens: 700,
+      system: instructions("oral"),
+      prompt: JSON.stringify({ ...input, answer: redact(input.answer) }),
+      output: Output.object({ schema: oralOutput }),
+    });
+    return {
+      grade: validate(() => validateOral(result.output, input)),
+      tokens: result.totalUsage.totalTokens,
+    };
+  } catch (error) {
+    throw asIssue(error);
+  }
 }

@@ -2,7 +2,7 @@ import { chat, gatewaySettings } from "@/lib/ai/provider";
 import { context } from "@/lib/ai/context";
 import { claim, lookup, recent } from "@/lib/ai/history";
 import { readJson, InvalidInput } from "@/lib/ai/request";
-import { guard } from "@/lib/ai/safety";
+import { asksHours, guard } from "@/lib/ai/safety";
 import { chatInput } from "@/lib/ai/schema";
 import {
   authorized,
@@ -13,6 +13,10 @@ import {
   reserve,
 } from "@/lib/ai/server";
 import { replyStream } from "@/lib/ai/stream";
+import { readData } from "@/lib/server";
+import { suggestions } from "@/lib/ai/catalogue";
+import { proofHeaders } from "@/lib/ai/issues";
+import { resolveGateway } from "@/lib/ai/config";
 import { getPlan } from "@/lib/access";
 
 export const maxDuration = 60;
@@ -43,18 +47,22 @@ export async function POST(req: Request) {
     const { id, text, conversationId } = input.data;
     if (account.userId !== conversationId)
       return failure("Le compte actif a changé. Recharge ton espace.", 403);
-    const notice = guard(text);
+    const hours = asksHours(text)
+      ? (await readData(account.userId, account.db)).data
+      : undefined;
+    const notice = guard(text, undefined, Date.now(), hours);
     if (notice) return json({ notice });
     const snapshot = await consent(account);
     if (!snapshot)
       return failure("Active les échanges avec Paco dans tes paramètres.", 403);
     const prior = await lookup(account, id, text);
     if (prior?.status === "complete") return json({ answer: prior.content });
-    if (!gatewaySettings("chat"))
-      return failure(
-        "Paco est indisponible. Tu peux toujours préparer ou raconter ta leçon.",
-      );
-    const messages = await recent(account, 6);
+    const config = resolveGateway("chat");
+    const plan = await getPlan(account.userId);
+    const [messages, catalogue] = await Promise.all([
+      recent(account, 6),
+      suggestions(account, plan, snapshot.data, text),
+    ]);
     const ctx = context(
       snapshot.data,
       snapshot.revision,
@@ -63,22 +71,26 @@ export async function POST(req: Request) {
     const usage = await reserve(account.userId, "chat");
     const generation = new AbortController();
     let finish: Awaited<ReturnType<typeof claim>> | undefined;
-    let result: Awaited<ReturnType<typeof chat>>;
+    let response: Awaited<ReturnType<typeof chat>>;
     try {
       finish = await claim(account.userId, id, text, snapshot.revision, prior);
-      result = await chat(
+      if ((await consent(account))?.revision !== snapshot.revision)
+        throw new InvalidInput();
+      response = await chat(
         ctx,
         text,
         AbortSignal.any([req.signal, generation.signal]),
+        catalogue,
       );
     } catch (error) {
       // Only initialization failures reach this path. No stream exists yet.
       await Promise.allSettled([finish?.("", "interrupted"), usage.release()]);
       throw error;
     }
+    const { result, source } = response;
     const save = finish;
     const stream = replyStream({
-      source: result.textStream,
+      source,
       automatic: ctx.gearbox !== "manual",
       signal: req.signal,
       usage,
@@ -95,6 +107,7 @@ export async function POST(req: Request) {
     return new Response(stream, {
       headers: {
         ...privateHeaders,
+        ...proofHeaders("chat", config.model),
         "Content-Type": "application/x-ndjson; charset=utf-8",
       },
     });

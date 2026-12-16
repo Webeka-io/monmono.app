@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfig, privateHeaders } from "./app/auth/config";
+import { authConfig, privateHeaders, reviewerIds } from "./app/auth/config";
 import type { Database } from "./lib/database.types";
 
 export async function proxy(request: NextRequest) {
@@ -10,6 +10,7 @@ export async function proxy(request: NextRequest) {
       response.headers.set(k, v);
     return response;
   }
+  let subject: string | undefined;
   let response = NextResponse.next({ request });
   const settings = authConfig();
   if (
@@ -41,7 +42,14 @@ export async function proxy(request: NextRequest) {
       },
     );
     // Refresh only. Protected data access still verifies the account via getUser.
-    await db.auth.getClaims();
+    const { data } = await db.auth.getClaims();
+    subject = data?.claims.sub;
+  }
+  if (
+    request.nextUrl.pathname === "/relecture" &&
+    (!subject || !reviewerIds(settings).includes(subject))
+  ) {
+    return new NextResponse(null, { status: 404, headers: privateHeaders });
   }
   for (const [key, value] of Object.entries(privateHeaders)) {
     if (request.nextUrl.pathname !== "/" || key !== "X-Robots-Tag")
@@ -67,6 +75,7 @@ export const config = {
     "/app/:path*",
     "/admin/:path*",
     "/bienvenue",
+    "/relecture",
     "/api/:path*",
   ],
 };

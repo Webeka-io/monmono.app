@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { proofHeaders, ProviderIssue } from "@/lib/ai/issues";
 import { audioConfig, inspectAudio, transcribe } from "@/lib/ai/audio";
 import { authorized, consent, failure, json, reserve } from "@/lib/ai/server";
 import { boundedBody, InvalidInput } from "@/lib/ai/request";
@@ -30,8 +32,19 @@ export async function POST(req: Request) {
     }
     const config = audioConfig();
     if (!config)
-      return failure("Transcription indisponible. Tu peux écrire ton récit.");
-    const usage = await reserve(account.userId, "transcribe");
+      throw new ProviderIssue(
+        process.env.OPENAI_API_KEY ? "model" : "configuration",
+      );
+    const requestId = z
+      .uuid()
+      .nullable()
+      .safeParse(req.headers.get("x-paco-request"));
+    if (!requestId.success) throw new InvalidInput();
+    const usage = await reserve(
+      account.userId,
+      "transcribe",
+      requestId.data ?? undefined,
+    );
     try {
       const body = await boundedBody(
         req,
@@ -48,9 +61,10 @@ export async function POST(req: Request) {
         })
         .catch(() => null);
       if (!audio) throw new InvalidInput();
+      if (!(await consent(account))) throw new InvalidInput();
       const text = await transcribe(audio, config, req.signal);
       await usage.commit(Math.ceil(audio.duration));
-      return json({ text });
+      return json({ text }, 200, proofHeaders("transcribe", config.model));
     } catch (e) {
       await usage.release();
       throw e;

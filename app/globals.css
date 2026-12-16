@@ -296,11 +296,11 @@ body {
     background: var(--cream);
     border-bottom: 1px solid #09143622;
   }
-  nav {
+  .top nav {
     display: flex;
     gap: 0.45rem;
   }
-  nav a,
+  .top nav a,
   .profile {
     display: flex;
     align-items: center;
@@ -311,7 +311,7 @@ body {
     font-size: 0.96rem;
     border-radius: 14px;
   }
-  nav a[aria-current="page"] {
+  .top nav a[aria-current="page"] {
     background: #adefff;
   }
   .profile {
@@ -502,7 +502,7 @@ body {
   .student .workspace {
     padding-bottom: calc(120px + env(safe-area-inset-bottom));
   }
-  .student nav {
+  .student .top nav {
     position: fixed;
     bottom: 0;
     left: 0;
@@ -516,7 +516,7 @@ body {
     gap: 0;
     padding: 0.45rem 0.3rem calc(0.5rem + env(safe-area-inset-bottom));
   }
-  .student nav a {
+  .student .top nav a {
     flex-direction: column;
     justify-content: center;
     font-size: clamp(0.65rem, 2.88vw, 0.86rem);
@@ -530,7 +530,7 @@ body {
   .student .dashboard {
     grid-template-columns: 1fr;
   }
-  .student:has(:is(input, textarea):focus) nav {
+  .student:has(:is(input, textarea):focus) .top nav {
     display: none;
   }
 }

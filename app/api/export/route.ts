@@ -2,6 +2,7 @@ import { identity } from "@/lib/server";
 import { reply } from "@/lib/student-server";
 import { privateHeaders } from "@/app/auth/config";
 import type { Database } from "@/lib/database.types";
+import { pendingOrals } from "@/lib/v2/store";
 export async function GET() {
   const me = await identity();
   if (!me) return reply({}, 401);
@@ -15,6 +16,11 @@ export async function GET() {
     "quotas",
     "product_events",
     "stripe_events",
+    "practice_sessions",
+    "practice_attempts",
+    "practice_reminders",
+    "practice_preferences",
+    "practice_quality",
   ] as const;
   const out: Partial<Record<keyof Database["public"]["Tables"], unknown[]>> =
     {};
@@ -24,9 +30,13 @@ export async function GET() {
       const first =
         table === "product_events"
           ? "event"
-          : table === "entitlements" || table === "profiles"
-            ? "user_id"
-            : "id";
+          : table === "practice_reminders"
+            ? "item_id"
+            : table === "entitlements" ||
+                table === "profiles" ||
+                table === "practice_preferences"
+              ? "user_id"
+              : "id";
       const query = db
         .from(table)
         .select("*")
@@ -40,6 +50,11 @@ export async function GET() {
       if (data.length < 500) break;
     }
     out[table] = entries;
+  }
+  try {
+    out.practice_sessions?.push(...(await pendingOrals(userId)));
+  } catch {
+    return reply({}, 503);
   }
   return Response.json(
     { userId, email, ...out },

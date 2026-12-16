@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Download, LogOut, ShieldCheck } from "lucide-react";
@@ -7,11 +7,86 @@ import { useStudent } from "@/components/Student";
 import { ProfileFields } from "@/components/ProfileFields";
 import { Memory } from "@/components/Memory";
 import { skillList } from "@/lib/catalog";
+const aiLabels = [
+  ["chat", "Discussion"],
+  ["analysis", "Analyse de leçon"],
+  ["oral", "Correction écrite de l’oral"],
+  ["transcribe", "Transcription vocale"],
+] as const;
+type Service = { configured: boolean; allowed: boolean; enabled: boolean };
+type Services = Record<(typeof aiLabels)[number][0], Service>;
+
+function PacoStatus() {
+  const { userId, data } = useStudent();
+  const [services, setServices] = useState<Services | null>(null);
+  useEffect(() => {
+    const request = new AbortController();
+    fetch("/api/ai/status", {
+      signal: request.signal,
+      cache: "no-store",
+      headers: { "x-student": userId },
+    })
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((status) => {
+        if (!request.signal.aborted) setServices(status);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setServices(null);
+      });
+    return () => request.abort();
+  }, [userId]);
+  return (
+    <div>
+      <p>
+        <strong>
+          {data.profile.ai
+            ? "Tu as autorisé les fonctions IA."
+            : "Tu n’as pas autorisé les fonctions IA."}
+        </strong>{" "}
+        Enregistre tes préférences pour donner ou retirer ton accord. Le bilan
+        manuel et l’autocorrection restent possibles.
+      </p>
+      <details>
+        <summary>Disponibilité des services de Paco</summary>
+        {services ? (
+          <ul>
+            {aiLabels.map(([key, label]) => {
+              const { configured, allowed, enabled } = services[key];
+              return (
+                <li key={key}>
+                  {label} ·{" "}
+                  {!allowed
+                    ? "hors de ton offre"
+                    : !enabled
+                      ? "désactivée"
+                      : configured
+                        ? "configurée"
+                        : "indisponible"}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p>État des services indisponible.</p>
+        )}
+        <p className="muted">
+          La configuration indique que le serveur est prêt à essayer. Seule ta
+          demande permet de vérifier la réponse du service. L’oral et le bilan
+          partagent ta limite d’analyses.
+        </p>
+      </details>
+    </div>
+  );
+}
 function Account() {
   const { userId } = useStudent();
+  const erased = useSearchParams().get("historique") === "efface";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  async function submit(action: "delete" | "forget", fields?: FormData) {
+  async function submit(
+    action: "delete" | "forget" | "forget-practice",
+    fields?: FormData,
+  ) {
     setPending(true);
     setMessage("");
     try {
@@ -25,7 +100,9 @@ function Account() {
       });
       if (res.ok) {
         if (action === "delete") location.replace("/");
-        else
+        else if (action === "forget-practice") {
+          location.replace("/app/parametres?historique=efface");
+        } else
           setMessage(
             "Échanges supprimés. Les éléments validés dans ton suivi sont conservés.",
           );
@@ -49,6 +126,7 @@ function Account() {
       <h2>
         <ShieldCheck /> Vie privée
       </h2>
+      {erased && <p role="status">Historique d’entraînement effacé.</p>}
       <Link href="/confidentialite">Tes données et tes droits</Link>
       <a href="/api/export" download className="secondary">
         <Download size={18} />
@@ -68,6 +146,34 @@ function Account() {
       >
         Effacer mes échanges avec Paco
       </button>
+      <details>
+        <summary>Effacer mon historique d’entraînement</summary>
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit("forget-practice", new FormData(event.currentTarget));
+          }}
+        >
+          <p>
+            Cette action efface les séries orales, les situations du programme,
+            les manœuvres, les retours du jour J et leurs rappels. Tu gardes tes
+            leçons, tes bilans, les défis par thème et ton fil de discussion.
+          </p>
+          <label>
+            Tape EFFACER pour confirmer
+            <input
+              name="confirmation"
+              autoComplete="off"
+              pattern="EFFACER"
+              required
+            />
+          </label>
+          <button disabled={pending} className="danger">
+            Effacer ces entraînements
+          </button>
+        </form>
+      </details>
       <details>
         <summary>Supprimer mon compte</summary>
         <form
@@ -133,6 +239,10 @@ export default function Settings() {
               ...data,
               profile,
               theme,
+              lessonReminder:
+                profile.nextLesson !== data.profile.nextLesson
+                  ? undefined
+                  : data.lessonReminder,
               prepared:
                 profile.nextLesson !== data.profile.nextLesson
                   ? undefined
@@ -158,10 +268,17 @@ export default function Settings() {
           Autoriser l’IA pour mes questions et l’analyse de mes leçons
         </label>
         <p className="muted">
-          Si le service est disponible, un extrait du suivi et des échanges
-          récents est transmis via Vercel AI Gateway. La voix, sur demande, est
-          transcrite par OpenAI. Le bilan manuel reste disponible.
+          Vercel AI Gateway transmet au modèle ta question ou ton récit et les
+          extraits utiles de ton suivi. La discussion inclut aussi tes derniers
+          échanges. Pour corriger une réponse libre à l’oral, Paco compare ton
+          texte aux critères de la question. Il ne note jamais le geste.
         </p>
+        <p className="muted">
+          Si tu demandes une transcription, OpenAI reçoit ton vocal. Mon Mono
+          efface le son après traitement. Tu peux modifier le texte avant de
+          l’envoyer. Évite les noms et coordonnées.
+        </p>
+        <PacoStatus />
         <label>
           <input
             type="checkbox"
