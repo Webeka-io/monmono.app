@@ -3,7 +3,7 @@ import Landing from "@/components/Landing";
 import { identity } from "@/lib/server";
 import "./landing.css";
 export const metadata: Metadata = {
-  alternates: { canonical: "https://monmono.app/" },
+  alternates: { canonical: "https://www.monmono.app/" },
   robots: {
     index: process.env.VERCEL_ENV === "production",
     follow: process.env.VERCEL_ENV === "production",

@@ -1,4 +1,5 @@
 "use client";
+import { CookieControls } from "@/components/marketing/CookieControls";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -135,6 +136,7 @@ function Account() {
       </h2>
       {erased && <p role="status">Historique d’entraînement effacé.</p>}
       <Link href="/confidentialite">Tes données et tes droits</Link>
+      <CookieControls />
       <a href="/api/export" download className="secondary">
         <Download size={18} />
         Exporter mes données

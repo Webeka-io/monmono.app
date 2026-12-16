@@ -1,3 +1,4 @@
+import { confirmRegistration, accountChange } from "@/lib/marketing/proof";
 import { bindGuestIntent } from "@/lib/billing/intent";
 import { reconcileInstallation } from "@/lib/push/preferences";
 import { type NextRequest } from "next/server";
@@ -35,6 +36,8 @@ export async function GET(request: NextRequest) {
       }
       await endRecovery();
       await bindGuestIntent(data.user.id, next);
+      await accountChange(data.user.id);
+      await confirmRegistration(data.user.id);
       return redirect(next);
     }
   }

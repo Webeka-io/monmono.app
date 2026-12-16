@@ -379,8 +379,12 @@ test("Checkout hébergé en français, 999 centimes TTC, prix et client vérifi�
   }
   subscriptions.length = 0;
   assert.equal(create.mock.callCount(), 0);
-  assert.equal(await pay(), session.url);
-  assert.equal(await pay(), session.url);
+  const initial = await pay(),
+    again = await pay();
+  assert.equal(initial.url, session.url);
+  assert.equal(initial.reused, false);
+  assert.equal(again.url, session.url);
+  assert.equal(again.reused, true);
   assert.equal(create.mock.callCount(), 1);
   const params = create.mock.calls[0].arguments[0]!;
   assert.deepEqual(params.line_items, [{ price: config.price, quantity: 1 }]);

@@ -1,4 +1,6 @@
 "use client";
+import { MetaPixel } from "@/components/marketing/MetaPixel";
+import { CookieControls } from "@/components/marketing/CookieControls";
 import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
@@ -108,6 +110,8 @@ export default function Landing({ connected }: { connected: boolean }) {
       <a className="skip" href="#accueil">
         Aller au contenu
       </a>
+      <MetaPixel path="/" />
+      <CookieControls banner />
       <div className="cover" id="haut">
         <header
           className="wrap"
@@ -460,6 +464,7 @@ export default function Landing({ connected }: { connected: boolean }) {
           <Link href="/app/parametres#mon-abonnement" prefetch={false}>
             Résilier mon abonnement
           </Link>
+          <CookieControls />
           <a href="#haut">Retour en haut</a>
         </div>
       </footer>

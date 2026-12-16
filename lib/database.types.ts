@@ -547,6 +547,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      marketing_action:{ Args:{p_action:string;p_input:Json}; Returns:Json }
       billing_limit: {
         Args: { p_user: string; p_action: string; p_max: number }
         Returns: boolean

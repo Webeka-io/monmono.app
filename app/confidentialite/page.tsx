@@ -1,3 +1,5 @@
+import { PrivacyNotice } from "@/components/marketing/PrivacyNotice";
+import { CookieControls } from "@/components/marketing/CookieControls";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
@@ -13,6 +15,9 @@ export default function PrivacyPage() {
     <main className="student standalone stack">
       <Brand />
       <h1>Tes données et ta vie privée</h1>
+      <PrivacyNotice>
+        <CookieControls />
+      </PrivacyNotice>
       <p>
         Tu peux essayer le défi sans compte. Tu peux utiliser un pseudo à la
         place de ton prénom. Si tu as moins de 18 ans, lis cette page avec un

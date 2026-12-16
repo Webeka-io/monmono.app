@@ -1,3 +1,4 @@
+import { capture } from "@/lib/marketing/proof";
 import { z } from "zod";
 import { privateHeaders } from "@/app/auth/config";
 import { admin, identity, readData, sameOrigin } from "@/lib/server";
@@ -120,13 +121,20 @@ export async function billingRedirect(
         lock.customerId ?? (await provider.createCustomer(userId));
       if (!lock.customerId)
         await attachCustomer(db, userId, mode, lock.lease, customer);
-      const url = await provider.checkout(customer, userId, {
+      const session = await provider.checkout(customer, userId, {
         success: origin + "/premium?billing=returned",
         cancel: origin + "/premium?billing=cancelled",
         key: lock.key,
       });
       await recordPremium(userId, "checkout", intent.context, lock.key);
-      return redirect(url);
+      // Reusing a session never transfers attribution to another device.
+      if (mode === "live" && !session.reused && session.id && session.created)
+        await capture(req, userId, {
+          action: "checkout",
+          id: session.id,
+          created: session.created,
+        });
+      return redirect(session.url);
     } finally {
       await releaseCheckout(db, userId, mode, lock.lease);
     }

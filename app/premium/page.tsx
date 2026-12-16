@@ -1,3 +1,5 @@
+import { MetaPixel } from "@/components/marketing/MetaPixel";
+import { CookieControls } from "@/components/marketing/CookieControls";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -333,6 +335,12 @@ export default async function Page({ searchParams }: Props) {
       <a className={s.skip} href="#contenu">
         Aller au contenu
       </a>
+      {!outcome && (
+        <>
+          <MetaPixel path="/premium" />
+          <CookieControls banner />
+        </>
+      )}
       <header>
         <nav className={s.wrap} aria-label="Navigation principale">
           <Logo />
@@ -381,6 +389,7 @@ export default async function Page({ searchParams }: Props) {
       <footer>
         <div className={s.wrap}>
           <Logo footer />
+          <CookieControls />
           <Terms {...details} />
         </div>
       </footer>

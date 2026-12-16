@@ -1,3 +1,4 @@
+import { capture, accountChange } from "@/lib/marketing/proof";
 import { bindGuestIntent } from "@/lib/billing/intent";
 import { reconcileInstallation } from "@/lib/push/preferences";
 import { z } from "zod";
@@ -112,11 +113,21 @@ export async function POST(request: Request) {
   const credentials = { email: params.email, password: params.password };
   callback.searchParams.set("next", next);
   if (params.mode === "signup") {
+    const submittedAt = Date.now();
     const result = await db.auth.signUp({
       ...credentials,
       options: { emailRedirectTo: callback.href },
     });
     if (result.error) return problem(result.error);
+    // Supabase can return a masked record for an existing email.
+    // Only a freshly-created account with an identity is eligible. The
+    // private RPC checks Auth creation + confirmation, even after a callback.
+    if (
+      result.data.user?.identities?.length &&
+      Date.parse(result.data.user.created_at) >= submittedAt
+    ) {
+      await capture(request, result.data.user.id, { action: "register" });
+    }
     if (!result.data.session) return success();
     await reconcileInstallation(result.data.session.user.id);
     await bindGuestIntent(result.data.session.user.id, next);
@@ -126,6 +137,7 @@ export async function POST(request: Request) {
     if (result.data.user) {
       await reconcileInstallation(result.data.user.id);
       await bindGuestIntent(result.data.user.id, next);
+      await accountChange(result.data.user.id);
     }
   }
   await endRecovery();

@@ -1,3 +1,4 @@
+import { accountChange } from "@/lib/marketing/proof";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { configured, sameOrigin, sessionClient } from "@/lib/server";
@@ -21,6 +22,7 @@ export async function POST(request: Request) {
     );
   }
   await endRecovery();
+  await accountChange();
   (await cookies()).delete("mm-premium");
   return NextResponse.redirect(new URL("/", request.headers.get("origin")!), {
     status: 303,

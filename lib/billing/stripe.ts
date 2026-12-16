@@ -219,7 +219,11 @@ export function stripeProvider(config: BillingConfig) {
       session.payment_method_types[0] !== "card"
     )
       throw new Error("ambiguous_checkout");
-    return hosted(session.url, "checkout.stripe.com");
+    return {
+      url: hosted(session.url, "checkout.stripe.com"),
+      id: session.id,
+      created: session.created,
+    };
   }
 
   return {
@@ -276,7 +280,11 @@ export function stripeProvider(config: BillingConfig) {
       );
       if (!canSubscribe(existing?.status ?? null))
         throw new Error("subscription_exists");
-      if (open.length) return compatible(open[0], customer, userId, options);
+      if (open.length)
+        return {
+          ...compatible(open[0], customer, userId, options),
+          reused: true,
+        };
       const metadata = { ...marker(mode, userId), price };
       const session = await stripe.checkout.sessions.create(
         {
@@ -305,7 +313,10 @@ export function stripeProvider(config: BillingConfig) {
           ),
         },
       );
-      return compatible(session, customer, userId, options);
+      return {
+        ...compatible(session, customer, userId, options),
+        reused: false,
+      };
     },
     async portal(customer: string, userId: string) {
       await owned(customer, userId);
