@@ -1525,6 +1525,44 @@ body:has(.landing dialog[open]) {
   #modal[data-page="chiffre"] .eyebrow {
     background: #ffcb54;
   }
+  #modal[data-page="presentation"] {
+    --ratio: 9 / 16;
+    --bar: 52px;
+    width: min(94vw, 540px, calc((92dvh - var(--bar)) * var(--ratio)));
+    background: var(--ink);
+    color: var(--cream);
+    border-radius: 18px;
+    overflow: hidden;
+  }
+  @media (min-aspect-ratio: 1/1) {
+    #modal[data-page="presentation"] {
+      --ratio: 16 / 9;
+      width: min(94vw, 1280px, calc((92dvh - var(--bar)) * var(--ratio)));
+    }
+  }
+  #modal[data-page="presentation"] #panel {
+    padding: 0;
+  }
+  #modal[data-page="presentation"] h2 {
+    display: flex;
+    align-items: center;
+    height: var(--bar);
+    margin: 0;
+    padding: 0 52px 0 16px;
+    font:
+      italic 700 clamp(14px, 2vw, 18px) / 1.1 Poppins,
+      sans-serif;
+  }
+  #modal[data-page="presentation"] .close {
+    top: 6px;
+    right: 8px;
+  }
+  #modal[data-page="presentation"] video {
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--ratio);
+    object-fit: contain;
+  }
   #modal[data-page="film"] {
     width: min(92vw, 47dvh, 485px);
     background: var(--ink);

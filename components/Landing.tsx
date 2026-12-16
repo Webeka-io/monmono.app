@@ -2,9 +2,9 @@
 import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
-import { ExercisePlayer, Film } from "./ExercisePlayer";
+import { ExercisePlayer, Film, Presentation } from "./ExercisePlayer";
 import { exercises } from "@/lib/catalog";
-type Page = "defi" | "film" | "examen" | "chiffre";
+type Page = "defi" | "presentation" | "film" | "examen" | "chiffre";
 export default function Landing({ connected }: { connected: boolean }) {
   const [menu, setMenu] = useState(false);
   const nav = useRef<HTMLElement>(null),
@@ -187,7 +187,7 @@ export default function Landing({ connected }: { connected: boolean }) {
                 </svg>
                 Relever un défi
               </button>
-              <button className="watch" onClick={() => open("film")}>
+              <button className="watch" onClick={() => open("presentation")}>
                 <span className="play">
                   <svg aria-hidden="true">
                     <use href="#play" />
@@ -486,7 +486,9 @@ export default function Landing({ connected }: { connected: boolean }) {
           </svg>
         </button>
         <div id="panel">
-          {page === "film" ? (
+          {page === "presentation" ? (
+            <Presentation />
+          ) : page === "film" ? (
             <Film />
           ) : (
             page && (

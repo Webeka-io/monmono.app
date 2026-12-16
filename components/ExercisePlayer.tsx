@@ -23,6 +23,74 @@ function useMedia(revision: number, film = false) {
   }, [revision, film]);
   return { title, clip };
 }
+const wideScreen = "(min-aspect-ratio: 1/1)";
+
+// Mounted only when the visitor opens the presentation.
+export function Presentation() {
+  const { title, clip } = useMedia(0, true);
+  const [wide, setWide] = useState(() => matchMedia(wideScreen).matches);
+  const media = wide
+    ? "/monmono/presentation/paysage"
+    : "/monmono/presentation/site";
+  const resume = useRef<{
+    time: number;
+    playing: boolean;
+    rate: number;
+  } | null>(null);
+
+  useEffect(() => {
+    const screen = matchMedia(wideScreen);
+    function switchFormat(event: MediaQueryListEvent) {
+      const video = clip.current;
+      if (!video) return;
+      // Keep the original position even if the screen rotates again while loading.
+      resume.current ??= {
+        time: video.currentTime,
+        playing: !video.paused && !video.ended,
+        rate: video.playbackRate,
+      };
+      setWide(event.matches);
+    }
+    screen.addEventListener("change", switchFormat);
+    return () => screen.removeEventListener("change", switchFormat);
+  }, [clip]);
+
+  return (
+    <>
+      <h2 tabIndex={-1} ref={title} id="dialog-title">
+        Découvre Mon Mono
+      </h2>
+      <video
+        ref={clip}
+        playsInline
+        controls
+        preload="metadata"
+        poster={media + ".webp"}
+        src={media + ".mp4"}
+        aria-labelledby="dialog-title"
+        onLoadedMetadata={({ currentTarget: video }) => {
+          const saved = resume.current;
+          if (!saved) return;
+          resume.current = null;
+          video.currentTime = saved.time;
+          video.playbackRate = saved.rate;
+          if (saved.playing)
+            video.play().catch(() => {
+              /* Native controls remain available. */
+            });
+        }}
+      >
+        <track
+          src="/monmono/presentation/paco.fr.vtt"
+          kind="captions"
+          label="Français"
+          srcLang="fr"
+        />
+      </video>
+    </>
+  );
+}
+
 export function Film() {
   const { title, clip } = useMedia(0, true);
   return (
