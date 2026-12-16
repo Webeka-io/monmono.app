@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { admin } from "@/lib/server";
-import { billingConfig, quotaFor, selectPlan } from "@/lib/billing/policy";
+import { billingScope, quotaFor, selectPlan } from "@/lib/billing/policy";
 import { today, dataSchema } from "@/lib/model";
 import type { Json } from "../database.types";
 import {
@@ -34,6 +34,9 @@ const entitlement = z
     pilot: z.boolean(),
     status: z.string().nullable(),
     current_period_end: z.string().nullable(),
+    stripe_mode: z.enum(["test", "live"]).nullish(),
+    paid_from: z.string().nullish(),
+    paid_until: z.string().nullish(),
   })
   .nullable();
 
@@ -55,7 +58,11 @@ export async function readFacts(
   const data = dataSchema.parse(facts.data);
   const plan = selectPlan(
     entitlement.parse(facts.entitlement),
-    { pilot: process.env.PILOT_ENABLED === "true", billing: !!billingConfig() },
+    {
+      pilot: process.env.PILOT_ENABLED === "true",
+      billing: true,
+      scope: billingScope(),
+    },
     now.getTime(),
   );
   const limits = quotaFor(plan, "exercise");

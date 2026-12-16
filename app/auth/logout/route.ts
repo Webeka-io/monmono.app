@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { configured, sameOrigin, sessionClient } from "@/lib/server";
 import { detachInstallation } from "@/lib/push/preferences";
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
     );
   }
   await endRecovery();
+  (await cookies()).delete("mm-premium");
   return NextResponse.redirect(new URL("/", request.headers.get("origin")!), {
     status: 303,
     headers: privateHeaders,

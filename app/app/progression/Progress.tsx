@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ReservedOption } from "@/components/PremiumInvite";
 import { Objectives, type ProgressSummary } from "./Objectives";
 import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
 import { useStudent } from "@/components/Student";
@@ -258,6 +259,7 @@ export default function Progression({
               {skills[goal.skill]} · Validé par toi le {frenchDate(goal.date)}
             </small>
             {goal.question && <p className="quote">{goal.question}</p>}
+            {!rights.fullHistory && <ReservedOption context="progress" />}
           </>
         ) : (
           <p>

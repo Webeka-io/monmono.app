@@ -153,6 +153,24 @@ export default function PrivacyPage() {
         </p>
       </section>
       <section className="panel stack">
+        <h2>Ton abonnement</h2>
+        <p>
+          Si tu choisis Premium, Stripe gère le paiement et les factures sur sa
+          page sécurisée. Mon Mono conserve les références techniques de ton
+          abonnement, les périodes payées et tes demandes de résiliation. La
+          confirmation utilise ton adresse de compte. Les données de ta carte ne
+          transitent pas par Mon Mono.
+        </p>
+        <p>
+          Un cookie temporaire chiffré valable une heure facilite le retour à
+          ton activité. Il ne contient ni texte de bilan ni donnée bancaire. Si
+          tu acceptes les statistiques internes, elles distinguent les
+          consultations de l’offre, les clics, les débuts de paiement et les
+          activations. Tu peux toujours résilier depuis{" "}
+          <Link href="/app/parametres#mon-abonnement">tes paramètres</Link>.
+        </p>
+      </section>
+      <section className="panel stack">
         <h2>Ce que tu peux changer</h2>
         <p>
           Dans tes <Link href="/app/parametres">paramètres</Link>, tu peux

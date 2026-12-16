@@ -1,3 +1,4 @@
+import { bindGuestIntent } from "@/lib/billing/intent";
 import { reconcileInstallation } from "@/lib/push/preferences";
 import { type NextRequest } from "next/server";
 import { configured, sessionClient } from "@/lib/server";
@@ -33,6 +34,7 @@ export async function GET(request: NextRequest) {
         return redirect("/auth/nouveau");
       }
       await endRecovery();
+      await bindGuestIntent(data.user.id, next);
       return redirect(next);
     }
   }

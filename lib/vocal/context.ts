@@ -166,3 +166,12 @@ export async function voiceContext(
     }
   }
 }
+
+// Eligibility preview exposes neither an exam item nor the official answer.
+export function examAvailable(now = new Date()) {
+  try {
+    return exam(now).cards?.length === 3;
+  } catch {
+    return false;
+  }
+}

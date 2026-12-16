@@ -21,6 +21,7 @@ import {
   Timer,
   X,
 } from "lucide-react";
+import { VoiceInvitation } from "@/components/PremiumInvite";
 import { useStudent } from "@/components/Student";
 import { CallTransport } from "@/lib/vocal/client";
 import type { Target, VoiceCard, VoiceInfo } from "@/lib/vocal/types";
@@ -168,11 +169,7 @@ function Prepare({
             {info.message}
           </p>
         )}
-        {info?.offer && (
-          <a className={ui.link} href="/app/parametres">
-            Découvrir l’offre Premium
-          </a>
-        )}
+
         {info && !info.ai && (
           <a className={ui.link} href="/app/parametres">
             Modifier mes préférences IA
@@ -570,6 +567,13 @@ function Result({
               </details>
             )}
             <Cards cards={call.cards} />
+            {call.spent &&
+              call.state === "ended" &&
+              (target.mode === "question" || target.mode === "debrief") && (
+                <VoiceInvitation
+                  onText={() => (canReview ? review(lines) : write())}
+                />
+              )}
           </>
         )}
       </div>

@@ -8,6 +8,8 @@ import { ProfileFields } from "@/components/ProfileFields";
 import { Reminders } from "@/components/Reminders";
 import { forgetPush } from "@/lib/pwa-client";
 import { Memory } from "@/components/Memory";
+import { Subscription } from "./Subscription";
+import { PremiumDiscovery } from "@/components/PremiumInvite";
 import { VoicePrivacy } from "./VoicePrivacy";
 import { skillList } from "@/lib/catalog";
 const aiLabels = [
@@ -189,9 +191,12 @@ function Account() {
           }}
         >
           <p>
-            Cette action arrête immédiatement tout abonnement de test puis
-            efface définitivement ton compte, tes leçons, tes résultats et tes
-            échanges. Pense à exporter tes données avant de continuer.
+            Supprimer ton compte arrête immédiatement ton abonnement et ton
+            accès, même s’il reste du temps payé. Cette action efface
+            définitivement ton compte, tes leçons, tes résultats et tes
+            échanges. Pense à exporter tes données. Pour arrêter uniquement les
+            prochains prélèvements, va dans{" "}
+            <a href="#mon-abonnement">Mon abonnement</a>.
           </p>
           <label>
             Mot de passe actuel
@@ -216,8 +221,7 @@ function Account() {
   );
 }
 export default function Settings() {
-  const { userId, email, plan, billing, data, save, rights, busy } =
-    useStudent();
+  const { userId, email, billing, data, save, rights, busy } = useStudent();
   const [profile, set] = useState(data.profile);
   const [saved, notice] = useState(false);
   const status = useSearchParams().get("billing");
@@ -231,6 +235,15 @@ export default function Settings() {
           </button>
         </form>
       </div>
+      <Subscription
+        key={userId + JSON.stringify(billing)}
+        userId={userId}
+        email={email}
+        initial={billing}
+        discovery={<PremiumDiscovery />}
+        chatLimit={rights.chatLimit}
+        portalError={status === "error"}
+      />
       <form
         className="panel stack"
         onChange={() => notice(false)}
@@ -310,39 +323,6 @@ export default function Settings() {
         exam={data.profile.exam}
         nextLesson={data.profile.nextLesson}
       />
-      <section className="panel stack">
-        <h2>
-          Offre{" "}
-          {{ free: "gratuite", pilot: "pilote", premium: "Premium" }[plan]}
-        </h2>
-        <p>
-          {rights.personalized
-            ? "Historique complet, exercices personnalisés, préparation à l’examen et dictée si disponible."
-            : "Premier bilan, défi quotidien, débrief texte et dernier objectif."}{" "}
-          Jusqu’à {rights.chatLimit} questions par jour si l’IA est disponible.
-        </p>
-        {status && (
-          <p role="status">
-            {status === "returned"
-              ? "Retour de Stripe. Seul le statut vérifié détermine ton accès."
-              : status === "cancelled"
-                ? "Paiement de test annulé."
-                : "Service de paiement indisponible."}
-          </p>
-        )}
-        {billing.checkout && (
-          <form method="post" action="/api/billing/checkout">
-            <button className="secondary">
-              Premium à 9,99 € par mois · test uniquement
-            </button>
-          </form>
-        )}
-        {billing.portal && (
-          <form method="post" action="/api/billing/portal">
-            <button className="secondary">Gérer mon abonnement test</button>
-          </form>
-        )}
-      </section>
       <Memory />
       <Account />
     </>

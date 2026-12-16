@@ -126,7 +126,10 @@ export function internalPath(next: unknown) {
     (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget))?$/.test(
       next,
     ) ||
-      next === "/app/videos")
+      next === "/app/videos" ||
+      next === "/premium" ||
+      next === "/premium?billing=returned" ||
+      next === "/app/parametres#mon-abonnement")
   )
     return next;
   return typeof next === "string" &&

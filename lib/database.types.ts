@@ -9,6 +9,45 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      billing_requests: {
+        Row: {
+          id: string
+          user_id: string
+          mode: "test" | "live"
+          customer_id: string
+          subscription_id: string
+          kind: "cancel" | "reactivate"
+          expected_end: string | null
+          requested_at: string
+          status: "pending" | "confirmed" | "failed"
+          effective_at: string | null
+          confirmed_at: string | null
+          attempts: number
+          last_checked: string | null
+          reason: "retry" | "mismatch" | "expired" | null
+          email_state: "queued" | "sending" | "accepted" | "simulated" | "unknown" | null
+          email_attempts: number
+          first_attempt_at: string | null
+          last_attempt_at: string | null
+        }
+        ComputedFields: never
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      billing_failures: {
+        Row: {
+          id: string
+          mode: "test" | "live"
+          user_id: string
+          event_type: string
+          failed_at: string
+        }
+        ComputedFields: never
+        Insert: never
+        Update: never
+        Relationships: []
+      }
       conversations: {
         Row: {
           created_at: string
@@ -30,6 +69,15 @@ export type Database = {
       }
       entitlements: {
         Row: {
+          stripe_mode: "test" | "live"
+          cancel_at_period_end: boolean
+          current_period_start: string | null
+          cancel_at: string | null
+          price_id: string | null
+          invoice_id: string | null
+          paid_from: string | null
+          paid_until: string | null
+          synced_at: string | null
           current_period_end: string | null
           customer_id: string | null
           pilot: boolean
@@ -41,6 +89,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          stripe_mode?: "test" | "live"
+          cancel_at_period_end?: boolean
+          current_period_start?: string | null
+          cancel_at?: string | null
+          price_id?: string | null
+          invoice_id?: string | null
+          paid_from?: string | null
+          paid_until?: string | null
+          synced_at?: string | null
           current_period_end?: string | null
           customer_id?: string | null
           pilot?: boolean
@@ -51,6 +108,15 @@ export type Database = {
           user_id: string
         }
         Update: {
+          stripe_mode?: "test" | "live"
+          cancel_at_period_end?: boolean
+          current_period_start?: string | null
+          cancel_at?: string | null
+          price_id?: string | null
+          invoice_id?: string | null
+          paid_from?: string | null
+          paid_until?: string | null
+          synced_at?: string | null
           current_period_end?: string | null
           customer_id?: string | null
           pilot?: boolean
@@ -454,18 +520,21 @@ export type Database = {
       stripe_events: {
         Row: {
           created_at: string
+          stripe_mode: "test" | "live"
           event_type: string
           id: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          stripe_mode?: "test" | "live"
           created_at?: string
           event_type: string
           id: string
           user_id: string
         }
         Update: {
+          stripe_mode?: "test" | "live"
           created_at?: string
           event_type?: string
           id?: string
@@ -478,6 +547,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      billing_limit: {
+        Args: { p_user: string; p_action: string; p_max: number }
+        Returns: boolean
+      }
+      billing_checkout: {
+        Args: { p_user: string; p_mode: string; p_action: string; p_input: Json }
+        Returns: Json
+      }
+      billing_request: {
+        Args: { p_user: string; p_mode: string; p_kind: string; p_subscription: string; p_end: string | null }
+        Returns: Json
+      }
+      billing_followup: {
+        Args: { p_id: string; p_action: string; p_state?: string; p_attempt?: number }
+        Returns: Json
+      }
+      billing_failure: {
+        Args: { p_id: string; p_type: string; p_customer: string; p_mode: string }
+        Returns: undefined
+      }
+      billing_diagnostics: {
+        Args: { p_mode: string }
+        Returns: Json
+      }
+      sync_billing_state: {
+        Args: { p_id: string; p_type: string; p_customer: string; p_mode: string; p_revision: number; p_snapshot: Json }
+        Returns: Json
+      }
       voice_ledger: {
         Args: { p_user: string; p_action: string; p_input: Json }
         Returns: Json

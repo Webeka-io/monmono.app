@@ -2,8 +2,8 @@ import Videos from "./Videos";
 export default async function VideoPage({
   searchParams,
 }: {
-  searchParams: Promise<{ id?: string }>;
+  searchParams: Promise<{ id?: string; video?: string }>;
 }) {
-  const { id } = await searchParams;
-  return <Videos key={id ?? "catalogue"} id={id} />;
+  const { id, video } = await searchParams;
+  return <Videos key={video ?? id ?? "catalogue"} id={id} version={video} />;
 }

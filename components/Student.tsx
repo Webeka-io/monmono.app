@@ -21,8 +21,10 @@ import {
   type Attempt,
 } from "@/lib/model";
 import { exercises } from "@/lib/catalog";
+import { firstDebrief } from "@/lib/billing/invites";
 type Current = Awaited<ReturnType<typeof bootstrap>>;
 type State = Current & {
+  firstLessonId?: string;
   save: (
     data: Data,
     event?: "preparation" | "debrief",
@@ -185,6 +187,7 @@ export function StudentProvider({
   welcome?: boolean;
 }) {
   const [current, set] = useState(initial);
+  const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
   // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
   useEffect(() => {
@@ -227,6 +230,48 @@ export function StudentProvider({
       window.removeEventListener("pageshow", restore);
     };
   }, []);
+  useEffect(() => {
+    if (welcome) return;
+    const controller = new AbortController();
+    let pending = false;
+    const refresh = async () => {
+      if (document.hidden || pending || !navigator.onLine) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/billing/status", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-student": initial.userId,
+          },
+          body: JSON.stringify({ local: true }),
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const { plan, rights, billing } = await response.json();
+        if (!controller.signal.aborted && plan && rights && billing)
+          set((c) => ({
+            ...c,
+            plan,
+            rights,
+            billing,
+            attempts: rights.fullHistory ? c.attempts : c.attempts.slice(0, 1),
+          }));
+      } catch {
+        /* Preserve the current form if a background refresh failed. */
+      } finally {
+        pending = false;
+      }
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      controller.abort();
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [welcome, initial.userId]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",
@@ -251,6 +296,8 @@ export function StudentProvider({
         return false;
       }
       const { revision } = await response.json();
+      if (firstDebrief(event, ref, current.data.lessons.length, data.lessons))
+        setFirstLesson(ref);
       set((c) => ({ ...c, revision, data }));
       return true;
     } catch {
@@ -290,7 +337,9 @@ export function StudentProvider({
     }
   }
   return (
-    <Context.Provider value={{ ...current, save, busy, attempt }}>
+    <Context.Provider
+      value={{ ...current, firstLessonId, save, busy, attempt }}
+    >
       <div className="student">
         {welcome ? (
           <div className="bar">

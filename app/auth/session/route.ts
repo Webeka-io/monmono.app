@@ -1,3 +1,4 @@
+import { bindGuestIntent } from "@/lib/billing/intent";
 import { reconcileInstallation } from "@/lib/push/preferences";
 import { z } from "zod";
 import { configured, sameOrigin, sessionClient } from "@/lib/server";
@@ -118,10 +119,14 @@ export async function POST(request: Request) {
     if (result.error) return problem(result.error);
     if (!result.data.session) return success();
     await reconcileInstallation(result.data.session.user.id);
+    await bindGuestIntent(result.data.session.user.id, next);
   } else {
     const result = await db.auth.signInWithPassword(credentials);
     if (result.error) return problem(result.error);
-    if (result.data.user) await reconcileInstallation(result.data.user.id);
+    if (result.data.user) {
+      await reconcileInstallation(result.data.user.id);
+      await bindGuestIntent(result.data.user.id, next);
+    }
   }
   await endRecovery();
   return success(next);

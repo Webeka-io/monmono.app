@@ -2,6 +2,8 @@ import { admin, sessionClient } from "@/lib/server";
 import {
   AccessError,
   billingConfig,
+  billingScope,
+  commerceLinks,
   canSubscribe,
   type Plan,
   quotaFor,
@@ -9,7 +11,8 @@ import {
   type Usage,
 } from "./billing/policy";
 import { closeCustomer } from "./billing/stripe";
-
+import { reserveCheckout, releaseCheckout } from "./billing/sync";
+import type { Membership } from "./billing/offer";
 export {
   AccessError,
   canPractice,
@@ -17,68 +20,141 @@ export {
   type Plan,
 } from "./billing/policy";
 
-export function billingEnabled() {
-  return billingConfig() !== null;
-}
-
 async function entitlement(userId: string) {
   const db = await sessionClient();
   const { data, error } = await db
     .from("entitlements")
-    .select("pilot,customer_id,status,current_period_end")
+    .select(
+      "pilot,customer_id,subscription_id,status,current_period_end,cancel_at,cancel_at_period_end,stripe_mode,paid_from,paid_until,invoice_id",
+    )
     .eq("user_id", userId)
     .maybeSingle();
   if (error)
     throw new AccessError(503, "Tes droits sont temporairement indisponibles.");
   return data;
 }
-
-function pilotEnabled() {
-  return process.env.PILOT_ENABLED === "true";
-}
-
-export async function getPlan(userId: string): Promise<Plan> {
-  const row = await entitlement(userId);
+type Entry = Awaited<ReturnType<typeof entitlement>>;
+function planFor(row: Entry, pilot = process.env.PILOT_ENABLED === "true") {
   return selectPlan(
     row,
-    { pilot: pilotEnabled(), billing: billingEnabled() },
+    { pilot, billing: true, scope: billingScope() },
     Date.now(),
   );
 }
-
-export async function billingOptions(userId: string) {
-  if (!billingEnabled()) return { checkout: false, portal: false };
+export async function planWithPeriod(userId: string) {
   const row = await entitlement(userId);
   return {
-    checkout:
-      !(row?.pilot && pilotEnabled()) && canSubscribe(row?.status ?? null),
-    portal: !!row?.customer_id && !!row.status,
+    plan: planFor(row),
+    paid: planFor(row, false) === "premium" ? row : null,
+  };
+}
+export async function getPlan(userId: string): Promise<Plan> {
+  return planFor(await entitlement(userId));
+}
+export function publicMembership(): Membership {
+  const config = billingConfig();
+  return {
+    checkout: !!config?.sales,
+    portal: false,
+    status: null,
+    subscribed: false,
+    active: false,
+    cancellation: false,
+    end: null,
+    pending: false,
+    receipt: false,
+    pilot: false,
+    mode: config?.mode ?? null,
+    ...commerceLinks(),
+  };
+}
+export async function billingOptions(userId: string): Promise<Membership> {
+  const base = publicMembership(),
+    row = await entitlement(userId);
+  const pilot = planFor(row) === "pilot";
+  if (!row?.customer_id && !row?.subscription_id && !row?.status)
+    return { ...base, pilot, checkout: !pilot && base.checkout };
+  const scope = billingScope();
+  if (!scope || row.stripe_mode !== scope)
+    return {
+      ...base,
+      checkout: false,
+      pilot,
+      status: "unavailable",
+      subscribed: true,
+    };
+  const active = planFor(row, false) === "premium";
+  const { data, error } = await admin()
+    .from("billing_requests")
+    .select("status,kind,subscription_id")
+    .eq("user_id", userId)
+    .eq("mode", scope)
+    .in("status", ["pending", "confirmed"])
+    .order("requested_at", { ascending: false })
+    .limit(32);
+  if (error)
+    throw new AccessError(
+      503,
+      "Impossible de vérifier tes demandes d’abonnement.",
+    );
+  const pending = data.some(
+    (e) => e.status === "pending" && e.subscription_id === row.subscription_id,
+  );
+  const receipt = data.some(
+    (e) => e.status === "confirmed" && e.kind === "cancel",
+  );
+  const subscribed = !canSubscribe(row.status);
+  const cancellation =
+    subscribed && (row.cancel_at_period_end || !!row.cancel_at);
+  return {
+    ...base,
+    mode: scope,
+    pilot,
+    checkout: base.checkout && !pilot && !subscribed && !pending && !active,
+    portal: !!(base.mode === scope && row.customer_id && row.status),
+    status: row.status,
+    subscribed,
+    active,
+    cancellation,
+    end:
+      (cancellation ? row.cancel_at : null) ??
+      (active ? row.paid_until : row.current_period_end),
+    pending,
+    receipt,
   };
 }
 
-// Only call after password verification. Fail closed if a pending payment
-// or subscription cannot be stopped before destroying the local account.
+// Only after password reauthentication. Hold the same lease as Checkout
+// until auth.users is gone, including when a customer does not yet exist.
 export async function cancelBeforeDelete(userId: string) {
-  const { data, error } = await admin()
+  const mode = billingScope();
+  const db = admin();
+  const { data, error } = await db
     .from("entitlements")
-    .select("customer_id,subscription_id")
+    .select("customer_id,subscription_id,stripe_mode")
     .eq("user_id", userId)
     .maybeSingle();
-  if (error || (data?.subscription_id && !data.customer_id)) {
+  if (
+    error ||
+    (data?.subscription_id && !data.customer_id) ||
+    (data?.customer_id && data.stripe_mode !== mode)
+  )
     throw new AccessError(
       503,
       "Impossible de vérifier l’abonnement. Ton compte reste accessible.",
     );
-  }
-  if (data?.customer_id) {
-    try {
-      await closeCustomer(data.customer_id);
-    } catch {
-      throw new AccessError(
-        503,
-        "Impossible de confirmer l’arrêt de la facturation. Ton compte reste accessible.",
-      );
-    }
+  if (!mode) return;
+  const lock = await reserveCheckout(db, userId, mode, "delete");
+  if (!lock)
+    throw new AccessError(503, "Un paiement est en cours de vérification.");
+  try {
+    if (lock.customerId) await closeCustomer(lock.customerId, userId, mode);
+  } catch {
+    await releaseCheckout(db, userId, mode, lock.lease);
+    throw new AccessError(
+      503,
+      "Impossible de confirmer l’arrêt de la facturation. Ton compte reste accessible.",
+    );
   }
 }
 

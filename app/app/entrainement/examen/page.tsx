@@ -5,6 +5,7 @@ import { examReview, examWindow } from "@/lib/v2/programme-dates";
 import { Access, Header, base, training } from "../programme/Training";
 import { Sources } from "../programme/Sources";
 import { Result } from "./Result";
+import { ReservedOption } from "@/components/PremiumInvite";
 import { CallButton } from "@/components/vocal/CallButton";
 
 export default async function Exam() {
@@ -14,6 +15,7 @@ export default async function Exam() {
       <>
         <Header title="Jour J" />
         <Access allowed={student.allowed} />
+        {!student.allowed && <ReservedOption context="exam" />}
       </>
     );
   const { exam, stage } = student.data.profile;

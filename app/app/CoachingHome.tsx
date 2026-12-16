@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { FirstDebrief } from "@/components/PremiumInvite";
 import { LessonVideo } from "./videos/Videos";
 import { CallButton } from "@/components/vocal/CallButton";
 import Link from "next/link";
@@ -178,6 +179,7 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
           priority
         />
       </section>
+      <FirstDebrief />
       <div className="dashboard">
         <section className="panel stack">
           <div className="row spread">

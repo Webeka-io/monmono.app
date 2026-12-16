@@ -51,8 +51,23 @@ export async function proxy(request: NextRequest) {
   ) {
     return new NextResponse(null, { status: 404, headers: privateHeaders });
   }
+  if (request.nextUrl.pathname === "/app/parametres" && !subject) {
+    const login = new URL("/connexion", request.url);
+    login.searchParams.set("next", "/app/parametres#mon-abonnement");
+    return NextResponse.redirect(login, {
+      status: 303,
+      headers: privateHeaders,
+    });
+  }
   for (const [key, value] of Object.entries(privateHeaders)) {
-    if (request.nextUrl.pathname !== "/" || key !== "X-Robots-Tag")
+    if (
+      !(
+        request.nextUrl.pathname === "/" ||
+        (request.nextUrl.pathname === "/premium" &&
+          !request.nextUrl.searchParams.has("billing"))
+      ) ||
+      key !== "X-Robots-Tag"
+    )
       response.headers.set(key, value);
   }
   // A no-referrer document sends an opaque Origin on native form POSTs.
@@ -70,6 +85,7 @@ export const config = {
   matcher: [
     "/",
     "/auth/:path*",
+    "/premium",
     "/connexion",
     "/inscription",
     "/app/:path*",

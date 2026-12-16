@@ -134,6 +134,9 @@ export default function Landing({ connected }: { connected: boolean }) {
           >
             <a href="#rubriques">Les rubriques</a>
             <a href="#fonctionnement">Comment ça marche ?</a>
+            <Link href="/premium" prefetch={false}>
+              Premium
+            </Link>
             <a href="#faq">FAQ</a>
           </nav>
           <Link
@@ -451,6 +454,12 @@ export default function Landing({ connected }: { connected: boolean }) {
             />
           </a>
           <span>© 2026 Mon Mono</span>
+          <Link href="/premium" prefetch={false}>
+            Premium
+          </Link>
+          <Link href="/app/parametres#mon-abonnement" prefetch={false}>
+            Résilier mon abonnement
+          </Link>
           <a href="#haut">Retour en haut</a>
         </div>
       </footer>

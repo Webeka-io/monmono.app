@@ -121,11 +121,11 @@ body:has(.landing dialog[open]) {
     letter-spacing: -0.03em;
   }
   nav a,
-  .foot a:last-child {
+  .foot a:not(.brand) {
     position: relative;
   }
   nav a:after,
-  .foot a:last-child:after {
+  .foot a:not(.brand):after {
     content: "";
     position: absolute;
     height: 3px;
@@ -776,6 +776,7 @@ body:has(.landing dialog[open]) {
   }
   .foot {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     padding: 35px 0;
@@ -854,7 +855,7 @@ body:has(.landing dialog[open]) {
       width: 156px;
     }
     nav {
-      gap: 22px;
+      gap: clamp(12px, 1.8vw, 18px);
       font-size: 0.95rem;
       margin: 0;
     }
@@ -1238,7 +1239,8 @@ body:has(.landing dialog[open]) {
       padding: 1.26rem 0;
     }
     .foot {
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: flex-start;
       font-size: 0.9rem;
       gap: 20px;
       padding: 30px 0;
@@ -1248,7 +1250,6 @@ body:has(.landing dialog[open]) {
     }
     .foot span {
       order: 3;
-      flex: 0 0 100%;
       font-size: 0.85rem;
     }
   }

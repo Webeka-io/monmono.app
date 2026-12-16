@@ -3,12 +3,8 @@ import type { Credit, VoiceState } from "./ledger";
 import type { VoiceInfo } from "./types";
 import type { Plan } from "@/lib/billing/policy";
 type Env = Record<string, string | undefined>;
-export const offer = {
-  free: 120,
-  premium: 1200,
-  cents: 999,
-  currency: "eur",
-} as const;
+import { offer } from "../billing/offer";
+export { offer };
 export const unavailable =
   "Les appels à Paco sont temporairement indisponibles. Tes minutes restantes sont conservées.";
 export function voiceMode(env: Env = process.env): VoiceInfo["mode"] {
@@ -178,7 +174,7 @@ export function describeVoice(
   else if (noTime)
     message =
       plan === "free"
-        ? "Tu as utilisé tes 2 minutes offertes. Avec Mon Mono à 9,99 €/mois, tu peux parler à Paco 20 minutes par mois."
+        ? "Tu as utilisé tes 2 minutes offertes. On continue par écrit ?"
         : plan === "premium" && credit.end
           ? "Tu as utilisé tes 20 minutes. Ton crédit revient le " +
             new Date(credit.end).toLocaleDateString("fr-FR", {

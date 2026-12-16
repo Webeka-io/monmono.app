@@ -1,4 +1,4 @@
-import { identity } from "@/lib/server";
+import { admin, identity } from "@/lib/server";
 import { exportPreferences } from "@/lib/push/preferences";
 import { readVideoProgress } from "@/lib/video-access";
 import { reply } from "@/lib/student-server";
@@ -56,6 +56,15 @@ export async function GET() {
   }
   let reminders, videoProgress, voice;
   try {
+    const requests = await admin()
+      .from("billing_requests")
+      .select(
+        "kind,status,requested_at,expected_end,confirmed_at,effective_at,email_state",
+      )
+      .eq("user_id", userId)
+      .order("requested_at", { ascending: false });
+    if (requests.error) return reply({}, 503);
+    out.billing_requests = requests.data;
     voice = await voiceExport(userId);
     reminders = await exportPreferences(userId);
     videoProgress = await readVideoProgress(userId);

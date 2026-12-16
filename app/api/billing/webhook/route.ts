@@ -40,10 +40,12 @@ export async function POST(request: Request) {
   }
   if (!event) return reply(204);
   try {
-    await syncEvent(admin(), event, stripeProvider(config).current);
+    const provider = stripeProvider(config);
+    const resolved = await provider.resolveEvent(event);
+    if (resolved) await syncEvent(admin(), resolved, provider.current);
     return reply(204);
   } catch {
-    console.error("BILLING_SYNC", event.id);
+    console.error("BILLING_SYNC");
     return reply(503); // Stripe retries. No unverified status is granted.
   }
 }

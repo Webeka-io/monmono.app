@@ -6,7 +6,14 @@ import Stripe from "stripe";
 import type { Database } from "@/lib/database.types";
 import { reserveUsage } from "@/lib/access";
 import { POST as webhook } from "@/app/api/billing/webhook/route";
-import { syncEvent } from "@/lib/billing/sync";
+import { billingConfig } from "@/lib/billing/policy";
+import { stripeFixture } from "./stripe-fixture";
+import {
+  syncEvent,
+  reserveCheckout,
+  releaseCheckout,
+  attachCustomer,
+} from "@/lib/billing/sync";
 import { verifyEvent, type Snapshot } from "@/lib/billing/stripe";
 
 process.loadEnvFile(".env.local");
@@ -35,42 +42,72 @@ test("Synchronisation de webhooks signés simulés et réservations dans Supabas
     assert.ifError((await db.auth.admin.deleteUser(user_id)).error),
   );
   const customer_id = "cus_" + randomUUID();
-  assert.ifError(
-    (await db.from("entitlements").insert({ user_id, customer_id })).error,
-  );
+  const lock = await reserveCheckout(db, user_id, "test", "checkout", "voice");
+  assert.ok(lock);
+  assert.equal(await reserveCheckout(db, user_id, "test"), null);
+  await attachCustomer(db, user_id, "test", lock.lease, customer_id);
+  await releaseCheckout(db, user_id, "test", lock.lease);
 
   const fake = () => randomUUID().replaceAll("-", "");
-  const config = {
+  const env = {
+    BILLING_MODE: "test",
+    STRIPE_PRODUCT_ID: "prod_" + fake(),
     BILLING_ENABLED: "true",
     STRIPE_SECRET_KEY: "sk_test_" + fake(),
     STRIPE_WEBHOOK_SECRET: "whsec_" + fake(),
     STRIPE_PRICE_ID: "price_" + fake(),
   } as const;
-  const stripe = new Stripe(config.STRIPE_SECRET_KEY);
-  Object.assign(process.env, config);
+  const stripe = new Stripe(env.STRIPE_SECRET_KEY);
+  Object.assign(process.env, env);
+  const config = billingConfig()!;
+  const fixture = stripeFixture(config, user_id, customer_id, "sub_" + fake());
+  fixture.subscription.latest_invoice.id = "in_" + fake();
+  const item = fixture.subscription.items.data[0];
   function signed(type: string) {
     const payload = JSON.stringify({
       id: "evt_" + fake(),
       type,
       livemode: false,
-      data: { object: { customer: customer_id } },
+      api_version: Stripe.API_VERSION,
+      data: {
+        object: {
+          customer: customer_id,
+          livemode: false,
+          object: type.startsWith("checkout.")
+            ? "checkout.session"
+            : type.startsWith("invoice.")
+              ? "invoice"
+              : "subscription",
+          mode: "subscription",
+        },
+      },
     });
     const signature = stripe.webhooks.generateTestHeaderString({
       payload,
-      secret: config.STRIPE_WEBHOOK_SECRET,
+      secret: config.secret,
     });
     return { payload, signature };
   }
   function notification(type: string) {
     const { payload, signature } = signed(type);
-    return verifyEvent(Buffer.from(payload), signature, config)!;
+    const event = verifyEvent(Buffer.from(payload), signature, config);
+    assert.ok(event && "customerId" in event);
+    return event;
   }
   const paid: Snapshot = {
-    subscription_id: "sub_" + fake(),
+    subscription_id: fixture.subscription.id,
     status: "active",
-    current_period_end: new Date(Date.now() + 86400000).toISOString(),
+    mode: "test",
+    invoice_id: fixture.subscription.latest_invoice.id,
+    price_id: fixture.price.id,
+    cancel_at: null,
+    cancel_at_period_end: false,
+    current_period_start: new Date(
+      item.current_period_start * 1000,
+    ).toISOString(),
+    current_period_end: new Date(item.current_period_end * 1000).toISOString(),
   };
-  const failed = { ...paid, status: "past_due" };
+  const failed = { ...paid, status: "past_due", invoice_id: null };
   const endpoint = "http://127.0.0.1:3000/api/billing/webhook";
   const { payload, signature } = signed("checkout.session.completed");
   const receive = (body: string) =>
@@ -84,27 +121,20 @@ test("Synchronisation de webhooks signés simulés et réservations dans Supabas
         },
       }),
     );
+  t.mock.method(
+    Stripe.resources.Customers.prototype,
+    "retrieve",
+    async () => fixture.customer,
+  );
+  t.mock.method(
+    Stripe.resources.PaymentIntents.prototype,
+    "retrieve",
+    async () => fixture.intent,
+  );
   const provider = t.mock.method(
     Stripe.resources.Subscriptions.prototype,
     "list",
-    async () => ({
-      data: [
-        {
-          status: "active",
-          id: paid.subscription_id,
-          livemode: false,
-          latest_invoice: { status: "paid" },
-          items: {
-            data: [
-              {
-                price: { id: config.STRIPE_PRICE_ID },
-                current_period_end: Math.floor(Date.now() / 1000) + 60,
-              },
-            ],
-          },
-        },
-      ],
-    }),
+    async () => ({ data: [fixture.subscription], has_more: false }),
   );
   assert.equal((await receive(payload + " ")).status, 400);
   assert.equal((await receive("x".repeat(513 * 1024))).status, 413);

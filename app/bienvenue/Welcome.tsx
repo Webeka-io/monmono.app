@@ -32,7 +32,7 @@ const flow: (Field | Kind | "review")[] = [
   "review",
 ];
 const subscribe = () => () => {};
-export default function Welcome() {
+export default function Welcome({ premium = false }: { premium?: boolean }) {
   const readyToEdit = useSyncExternalStore(
     subscribe,
     () => true,
@@ -110,7 +110,7 @@ export default function Welcome() {
     if (profile.stage === "beginner") profile.initialMinutes = 0;
     if (await save({ ...data, profile, notes: clean })) {
       if (ready) {
-        location.replace("/app");
+        location.replace(premium ? "/premium" : "/app");
         return;
       }
       set(profile);

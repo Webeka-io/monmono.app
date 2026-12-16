@@ -12,6 +12,7 @@ import styles from "./training.module.css";
 import { useState, useSyncExternalStore } from "react";
 import { ExerciseCard, ThemePicker } from "@/components/ExerciseCard";
 import { useStudent } from "@/components/Student";
+import { ReservedOption } from "@/components/PremiumInvite";
 import { CallButton } from "@/components/vocal/CallButton";
 import { skills, skillList, exercises, type Skill } from "@/lib/catalog";
 import { priority, detectSkill, monitorQuestion } from "@/lib/coach";
@@ -215,7 +216,7 @@ export default function Training() {
             <ExerciseCard key={x.id} exercise={x} />
           ))}
       </div>
-      {rights.exam && <Exam />}
+      {rights.exam ? <Exam /> : <ReservedOption context="exam" />}
     </>
   );
 }

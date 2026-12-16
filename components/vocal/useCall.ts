@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useEffectEvent } from "react";
+import { exhausted } from "@/lib/billing/invites";
 import { stopNotice } from "@/lib/ai/stop";
 import type {
   Target,
@@ -54,6 +55,7 @@ async function request<T>(
 
 export function useCall(user: string, ai: boolean) {
   const [info, setInfo] = useState<VoiceInfo>();
+  const [spent, setSpent] = useState(false);
   const [state, setState] = useState<State | "ready">("ready");
   const [issue, warn] = useState("");
   const [accepted, consent] = useState(false);
@@ -69,9 +71,15 @@ export function useCall(user: string, ai: boolean) {
   const current = useRef<Run | null>(null);
   const live = state !== "ready" && state !== "ended" && state !== "lost";
 
-  function finish(id: string) {
+  function finish(id: string, check = false) {
     // Only the server accounts for connected seconds. Never send local timers or audio.
-    void request(user, { action: "finish", id }).catch(() => {});
+    void request<{ ok: true }>(user, { action: "finish", id })
+      .then(async (result) => {
+        if (!check || !result.ok || document.hidden) return;
+        const settled = await request<VoiceInfo>(user, { action: "read" });
+        if (!current.current && exhausted(settled)) setSpent(true);
+      })
+      .catch(() => {});
   }
 
   function end(reason = "", next: "ended" | "lost" | "ready" = "ended") {
@@ -92,7 +100,13 @@ export function useCall(user: string, ai: boolean) {
     clearTimeout(run.ping);
     clearTimeout(run.timeout);
     run.stream?.getTracks().forEach((track) => track.stop());
-    if (run.id) finish(run.id);
+    if (run.id)
+      finish(
+        run.id,
+        next === "ended" &&
+          run.connected !== undefined &&
+          info?.plan === "free",
+      );
     run.media.end();
     setState(next);
     warn(reason);
@@ -372,6 +386,7 @@ export function useCall(user: string, ai: boolean) {
       turns,
       cards,
       stop,
+      spent,
     },
   ] as const;
 }

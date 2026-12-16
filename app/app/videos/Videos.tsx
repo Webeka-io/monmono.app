@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, PlayCircle, RotateCcw } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { ReservedOption } from "@/components/PremiumInvite";
 import { CallButton } from "@/components/vocal/CallButton";
 import { skills } from "@/lib/catalog";
 import {
@@ -250,8 +251,13 @@ function Library({ videos, activities }: StudentVideos) {
           {!shown.length && <p role="status">Aucune vidéo avec ces filtres.</p>}
         </>
       )}
+      <ReservedOption context="video" />
       {activities.some((a) => a.id === "cycliste") && (
-        <Link href="/app/entrainement/cycliste" className={styles.feature}>
+        <Link
+          id="videos-gratuites"
+          href="/app/entrainement/cycliste"
+          className={styles.feature}
+        >
           <Image
             src="/monmono/defi.jpg"
             width={94}
@@ -588,9 +594,17 @@ function Watch({
   );
 }
 
-export default function Videos({ id }: { id?: string }) {
+export default function Videos({
+  id,
+  version,
+}: {
+  id?: string;
+  version?: string;
+}) {
   const catalogue = useCatalogue();
-  const video = catalogue?.videos.find((v) => v.id === id);
+  const video = catalogue?.videos.find((v) =>
+    version ? v.version === version : v.id === id,
+  );
   if (video && catalogue)
     return <Watch video={video} activities={catalogue.activities} />;
   return (
@@ -606,7 +620,7 @@ export default function Videos({ id }: { id?: string }) {
         </p>
       ) : (
         <>
-          {id && (
+          {(id || version) && (
             <p role="alert">
               Cette vidéo n’est plus disponible pour ton compte.
             </p>
