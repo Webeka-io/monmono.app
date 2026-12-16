@@ -222,7 +222,7 @@ function Conversation() {
     } catch {
       render("interrupted");
       setError(
-        "Échange interrompu. Tu peux reprendre sans renvoyer deux fois la même question.",
+        "Échange interrompu. Chaque réponse commencée compte dans ta limite du jour, même si tu réessaies.",
       );
     } finally {
       sending.current = null;

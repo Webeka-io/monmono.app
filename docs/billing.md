@@ -24,7 +24,7 @@ Le changement prend effet à la prochaine lecture serveur. Il ne modifie ni les 
 
 ## Quotas
 
-La politique de `lib/billing/policy.ts` est appliquée par les routes avant tout appel payant. Chaque compteur est individuel, par fonctionnalité et partagé entre instances via les fonctions SQL de la [migration](database.md). Les limites journalières sont comptées dans le fuseau Europe/Paris. L’unité réservée est un appel. Une panne libère le crédit quotidien et compte dans la protection par minute.
+La politique de `lib/billing/policy.ts` est appliquée par les routes avant tout appel payant. Chaque compteur est individuel, par fonctionnalité et partagé entre instances via les fonctions SQL de la [migration](database.md). Les limites journalières sont comptées dans le fuseau Europe/Paris. L’unité réservée est un appel. Une panne avant le débit libère le crédit quotidien. Pour le chat, le débit intervient dès que la première phrase est prête à être envoyée. Une annulation ou une panne ultérieure conserve ce débit. Toute tentative compte dans la protection par minute.
 
 | Variable serveur        | Valeur par défaut | Utilisation                                          |
 | ----------------------- | ----------------: | ---------------------------------------------------- |

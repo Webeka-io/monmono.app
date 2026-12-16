@@ -61,46 +61,42 @@ export async function POST(req: Request) {
       messages.filter((m) => m.id !== id),
     );
     const usage = await reserve(account.userId, "chat");
+    const generation = new AbortController();
     let finish: Awaited<ReturnType<typeof claim>> | undefined;
-    const interrupted = async () => {
-      try {
-        await finish?.("", "interrupted");
-      } finally {
-        await usage.release();
-      }
-    };
+    let result: Awaited<ReturnType<typeof chat>>;
     try {
-      const save = await claim(
-        account.userId,
-        id,
+      finish = await claim(account.userId, id, text, snapshot.revision, prior);
+      result = await chat(
+        ctx,
         text,
-        snapshot.revision,
-        prior,
+        AbortSignal.any([req.signal, generation.signal]),
       );
-      finish = save;
-      const result = await chat(ctx, text, req.signal);
-      const stream = replyStream({
-        source: result.textStream,
-        automatic: ctx.gearbox !== "manual",
-        signal: req.signal,
-        interrupted,
-        async complete(answer) {
-          if ((await result.finishReason) !== "stop")
-            throw new Error("interrupted");
-          const tokens = (await result.totalUsage).totalTokens;
-          await save(answer, "complete");
-          await usage.commit(tokens);
-        },
-      });
-      return new Response(stream, {
-        headers: {
-          ...privateHeaders,
-          "Content-Type": "application/x-ndjson; charset=utf-8",
-        },
-      });
     } catch (error) {
-      await interrupted();
+      // Only initialization failures reach this path. No stream exists yet.
+      await Promise.allSettled([finish?.("", "interrupted"), usage.release()]);
       throw error;
     }
+    const save = finish;
+    const stream = replyStream({
+      source: result.textStream,
+      automatic: ctx.gearbox !== "manual",
+      signal: req.signal,
+      usage,
+      stop: () => generation.abort(),
+      interrupted: () => save("", "interrupted"),
+      async complete(answer) {
+        if ((await result.finishReason) !== "stop")
+          throw new Error("interrupted");
+        const tokens = (await result.totalUsage).totalTokens;
+        await save(answer, "complete");
+        await usage.recordChatUnits(tokens);
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        ...privateHeaders,
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+      },
+    });
   });
 }

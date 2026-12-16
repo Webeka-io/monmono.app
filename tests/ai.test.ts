@@ -125,7 +125,7 @@ test("L’analyse requiert des observations attestées et un exercice publié co
   }
 });
 
-test("Le flux interrompu libère la réservation et n’annonce aucune confirmation", async () => {
+test("La première phrase consomme une seule question, même si la suite échoue", async () => {
   for (const fail of [true, false]) {
     const calls: string[] = [];
     async function* source() {
@@ -138,11 +138,19 @@ test("Le flux interrompu libère la réservation et n’annonce aucune confirmat
       source: source(),
       automatic: true,
       signal: new AbortController().signal,
+      usage: {
+        async commit() {
+          calls.push("débit");
+        },
+        async release() {
+          calls.push("libéré");
+        },
+      },
       complete: async (text) => {
         calls.push(text);
       },
       interrupted: async () => {
-        calls.push("libéré");
+        calls.push("interrompu");
       },
     });
     const events = (await new Response(stream).text())
@@ -153,9 +161,119 @@ test("Le flux interrompu libère la réservation et n’annonce aucune confirmat
     assert.equal(!!events.at(-1)?.done, !fail);
     assert.deepEqual(
       calls,
-      fail ? ["libéré"] : ["Un premier pas. " + noSource],
+      fail ? ["débit", "interrompu"] : ["débit", "Un premier pas. " + noSource],
     );
     assert.doesNotMatch(JSON.stringify(events), /900|amende|déconnexion/);
+  }
+});
+
+test(
+  "La coupure du réseau et la fermeture du lecteur ne finalisent le quota qu’une fois",
+  { timeout: 5000 },
+  async () => {
+    for (const stage of ["avant", "pendant", "après"]) {
+      const request = new AbortController();
+      const started = Promise.withResolvers<void>();
+      const payment = Promise.withResolvers<void>();
+      const stopped = Promise.withResolvers<void>();
+      const calls: string[] = [];
+      const reader = replyStream({
+        signal: request.signal,
+        automatic: false,
+        source: (async function* () {
+          if (stage === "avant") {
+            started.resolve();
+            await stopped.promise;
+          }
+          yield "Un premier pas. ";
+          await stopped.promise;
+        })(),
+        usage: {
+          async commit() {
+            calls.push("débit");
+            started.resolve();
+            await payment.promise;
+          },
+          async release() {
+            calls.push("libéré");
+          },
+        },
+        stop() {
+          calls.push("arrêt");
+          stopped.resolve();
+        },
+        async interrupted() {
+          calls.push("interrompu");
+        },
+        async complete() {
+          calls.push("terminé");
+        },
+      }).getReader();
+      const first = reader.read();
+      await started.promise;
+      if (stage === "après") {
+        payment.resolve();
+        assert.equal((await first).done, false);
+      }
+      request.abort();
+      const cancelled = reader.cancel();
+      payment.resolve();
+      await cancelled;
+      assert.equal((await first).done, stage !== "après");
+      assert.deepEqual(
+        calls,
+        stage === "avant"
+          ? ["arrêt", "interrompu", "libéré"]
+          : ["débit", "arrêt", "interrompu"],
+      );
+    }
+  },
+);
+
+test("Aucun texte sans débit confirmé et aucun remboursement si l’historique échoue", async () => {
+  for (const stage of ["vide", "quota", "historique"]) {
+    const calls: string[] = [];
+    const stream = replyStream({
+      signal: new AbortController().signal,
+      automatic: false,
+      source: (async function* () {
+        yield "  \n";
+        if (stage !== "vide") yield "Un premier pas. ";
+      })(),
+      usage: {
+        async commit() {
+          calls.push("débit");
+          if (stage === "quota") throw new Error("quota");
+        },
+        async release() {
+          calls.push("libéré");
+        },
+      },
+      async complete() {
+        throw new Error("historique");
+      },
+      async interrupted() {
+        calls.push("interrompu");
+      },
+    });
+    const events = (await new Response(stream).text())
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    assert.ok(events.at(-1)?.error);
+    assert.equal(
+      events.some((e) => e.done),
+      false,
+    );
+    assert.equal(
+      events.some((e) => e.delta),
+      stage === "historique",
+    );
+    assert.deepEqual(calls, [
+      ...(stage === "vide" ? [] : ["débit"]),
+      "interrompu",
+      ...(stage === "historique" ? [] : ["libéré"]),
+    ]);
   }
 });
 

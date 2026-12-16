@@ -14,6 +14,13 @@ Dans Supabase, régler **Authentication → URL Configuration → Site URL** sur
 
 Utiliser les variables du projet correspondant, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` (serveur uniquement). Après un changement des valeurs publiques, reconstruire l’application. Un réglage manquant ou incohérent désactive l’espace élève. La landing et le défi invité restent utilisables. Le contexte Vercel Preview ou Production doit correspondre à `SUPABASE_ENV`.
 
+## Mise en service sur www.monmono.app
+
+1. Dans Vercel, réserver à **Production** les trois variables Supabase du projet de production, `SUPABASE_ENV=production` et `APP_URL=https://www.monmono.app`. Vérifier que les élèves arrivent sur le domaine avec `www`. Une autre origine est refusée lors de l’inscription. Redéployer après modification.
+2. Vérifier les [migrations](database.md) sur ce projet Supabase. Dans **Authentication**, autoriser les inscriptions par e-mail avec confirmation. Définir **Site URL** sur `https://www.monmono.app` et autoriser `https://www.monmono.app/auth/callback**` pour le retour.
+3. Le service d’envoi par défaut de Supabase limite les destinataires aux membres de l’équipe. Avant d’ouvrir les inscriptions aux élèves, [configurer un SMTP personnalisé](https://supabase.com/docs/guides/auth/auth-smtp) avec un expéditeur vérifié. Désactiver le suivi des clics et vérifier les limites d’envoi.
+4. Avec une boîte de test autorisée extérieure à l’équipe, vérifier la réception de la confirmation, l’ouverture du lien dans le même navigateur, puis la déconnexion et la réinitialisation du mot de passe.
+
 ## Session et récupération
 
 - Le serveur utilise un client par requête avec les cookies HttpOnly de Supabase SSR. Le proxy Next.js renouvelle les cookies et exclut le cache partagé. Les lectures privées vérifient ensuite le compte avec `auth.getUser()`. Le client navigateur public dispose de son propre espace de cookies et n’accède jamais à la session privée.
