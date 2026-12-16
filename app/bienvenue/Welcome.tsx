@@ -120,7 +120,6 @@ export default function Welcome() {
   }
   return (
     <form
-      className="stack"
       onSubmit={(e) => {
         e.preventDefault();
         advance(index + 1);

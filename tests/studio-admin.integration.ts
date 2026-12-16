@@ -14,6 +14,7 @@ import { Client } from "pg";
 import { createStudioDatabase } from "./studio-database";
 import { fixtureContent, makeFixture } from "./studio-make-fixture";
 import { StudioError } from "@/lib/studio/db";
+import { checkStudioAccess } from "@/lib/studio/connection-check";
 import { fingerprint } from "@/lib/studio/fingerprint";
 import type { Member } from "@/lib/studio/admin";
 import type { Version } from "@/lib/studio/types";
@@ -42,6 +43,23 @@ async function database(t: TestContext, run: (sql: Client) => Promise<void>) {
   }
   assert.equal(requests, 0);
 }
+
+test("Studio · contrôle de connexion avec le rôle applicatif", async (t) =>
+  database(t, async (sql) => {
+    assert.equal(await checkStudioAccess(), false);
+    const user = randomUUID();
+    await sql.query("insert into auth.users(id) values ($1)", [user]);
+    await sql.query(
+      "insert into studio.studio_members(user_id,role) values ($1,'editor')",
+      [user],
+    );
+    assert.equal(await checkStudioAccess(), false);
+    await sql.query(
+      "update studio.studio_members set role='admin' where user_id=$1",
+      [user],
+    );
+    assert.equal(await checkStudioAccess(), true);
+  }));
 
 test("Studio · privilèges SQL, RLS et versions immuables", async (t) =>
   database(t, async (sql) => {

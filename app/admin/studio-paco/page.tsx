@@ -1,5 +1,6 @@
 import { redirect, notFound } from "next/navigation";
 import { authorize } from "@/lib/studio/admin";
+import { connectionIssue } from "@/lib/studio/connection-check";
 import { StudioError } from "@/lib/studio/db";
 import { snapshot } from "@/lib/studio/snapshot";
 import Studio from "./Studio";
@@ -14,6 +15,7 @@ export default async function StudioPage() {
     if (e instanceof StudioError && e.status === 401)
       redirect("/connexion?next=%2Fadmin%2Fstudio-paco");
     if (e instanceof StudioError && e.status === 403) notFound();
+    console.error("STUDIO_ACCESS", connectionIssue(e));
     return null;
   });
   if (!member)

@@ -328,9 +328,16 @@ body {
     display: flex;
     align-items: center;
     gap: 1rem;
+    margin-top: 1rem;
+  }
+  .greeting h1 {
+    padding-block: 0.75rem;
   }
   .greeting img {
-    width: 24%;
+    align-self: flex-end;
+    object-position: center bottom;
+    flex-shrink: 0;
+    width: min(24%, 130px);
     height: auto;
     max-height: 140px;
   }
