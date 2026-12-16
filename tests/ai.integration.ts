@@ -1,0 +1,161 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
+import { emptyData } from "../lib/model";
+import { noSource, parked } from "../lib/ai/safety";
+import type { Database } from "../lib/database.types";
+
+test("API IA, Supabase et Next locaux, contrôles et indisponibilité sans prestataire", async () => {
+  const api = "http://127.0.0.1:54321";
+  const origin = "http://127.0.0.1:3000";
+  if (
+    process.env.SUPABASE_ENV !== "local" ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== api ||
+    process.env.APP_URL !== origin ||
+    process.env.AI_GATEWAY_API_KEY ||
+    process.env.OPENAI_API_KEY
+  ) {
+    throw new Error("Démarre Supabase et Next en local sans clés IA.");
+  }
+  const admin = createClient<Database>(api, process.env.SUPABASE_SECRET_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const jar = new Map<string, string>();
+  const db = createServerClient<Database>(
+    api,
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
+    {
+      cookies: {
+        getAll: () => Array.from(jar, ([name, value]) => ({ name, value })),
+        setAll: (items) =>
+          items.forEach(({ name, value }) => jar.set(name, value)),
+      },
+    },
+  );
+  const password = randomUUID();
+  const email = "local-" + randomUUID() + "@example.com";
+  const {
+    data: { user },
+  } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  assert.ok(user);
+  const userId = user.id;
+  function request(path: string, body?: unknown) {
+    return fetch(origin + "/api/" + path, {
+      headers: {
+        "content-type": "application/json",
+        origin,
+        "x-student": userId,
+        cookie: Array.from(jar, ([k, v]) => k + "=" + v).join("; "),
+      },
+      method: body ? "POST" : "GET",
+      body: body ? JSON.stringify(body) : undefined,
+      redirect: "error",
+    });
+  }
+  try {
+    assert.equal((await request("chat")).status, 401);
+    const login = await db.auth.signInWithPassword({ email, password });
+    assert.equal(login.error, null);
+    const history = await request("chat");
+    assert.equal(history.status, 200);
+    assert.match(history.headers.get("cache-control") || "", /no-store/);
+    assert.deepEqual(await history.json(), {
+      conversationId: userId,
+      messages: [],
+      configured: false,
+    });
+    const turn = {
+      id: randomUUID(),
+      conversationId: userId,
+      text: "Comment préparer ma leçon ?",
+    };
+    assert.equal((await request("chat", turn)).status, 403);
+    const data = emptyData();
+    data.profile.ai = true;
+    data.profile.ready = true;
+    assert.equal(
+      (await db.from("profiles").insert({ user_id: userId, data })).error,
+      null,
+    );
+    assert.equal(
+      (await request("chat", { ...turn, role: "assistant" })).status,
+      400,
+    );
+    assert.equal(
+      (await request("chat", { ...turn, conversationId: randomUUID() })).status,
+      403,
+    );
+    assert.equal(
+      (
+        await (
+          await request("chat", { ...turn, text: "Je suis au volant" })
+        ).json()
+      ).notice.text,
+      parked,
+    );
+    assert.equal(
+      (
+        await (
+          await request("chat", {
+            ...turn,
+            text: "Quelle amende pour un feu rouge ?",
+          })
+        ).json()
+      ).notice.text,
+      noSource,
+    );
+    assert.equal((await request("chat", turn)).status, 503);
+    assert.equal(
+      (
+        await request("analysis", {
+          userId,
+          text: turn.text,
+          lessonId: randomUUID(),
+        })
+      ).status,
+      503,
+    );
+    assert.equal((await request("transcribe")).status, 503);
+    assert.equal((await request("transcribe", {})).status, 503);
+    assert.deepEqual((await (await request("chat")).json()).messages, []);
+    const key = {
+      user_id: userId,
+      conversation_id: userId,
+      id: turn.id,
+      status: "complete",
+    };
+    assert.equal(
+      (
+        await admin
+          .from("conversations")
+          .insert({ id: userId, user_id: userId })
+      ).error,
+      null,
+    );
+    assert.equal(
+      (
+        await admin.from("messages").insert([
+          { ...key, role: "user", content: turn.text },
+          { ...key, role: "assistant", content: "Réponse du test local" },
+        ])
+      ).error,
+      null,
+    );
+    assert.deepEqual(await (await request("chat", turn)).json(), {
+      answer: "Réponse du test local",
+    });
+    assert.equal(
+      (await request("chat", { ...turn, text: "autre contenu" })).status,
+      400,
+    );
+    assert.equal((await (await request("chat")).json()).messages.length, 2);
+  } finally {
+    await admin.auth.admin.deleteUser(userId);
+  }
+});

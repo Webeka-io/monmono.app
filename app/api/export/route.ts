@@ -1,0 +1,53 @@
+import { identity } from "@/lib/server";
+import { reply } from "@/lib/student-server";
+import { privateHeaders } from "@/app/auth/config";
+import type { Database } from "@/lib/database.types";
+export async function GET() {
+  const me = await identity();
+  if (!me) return reply({}, 401);
+  const { userId, email, db } = me;
+  const tables = [
+    "profiles",
+    "conversations",
+    "messages",
+    "exercise_attempts",
+    "entitlements",
+    "quotas",
+    "product_events",
+    "stripe_events",
+  ] as const;
+  const out: Partial<Record<keyof Database["public"]["Tables"], unknown[]>> =
+    {};
+  for (const table of tables) {
+    const entries: unknown[] = [];
+    for (let n = 0; ; n += 500) {
+      const first =
+        table === "product_events"
+          ? "event"
+          : table === "entitlements" || table === "profiles"
+            ? "user_id"
+            : "id";
+      const query = db
+        .from(table)
+        .select("*")
+        .eq("user_id", userId)
+        .order(first);
+      if (table === "messages") query.order("role");
+      if (table === "product_events") query.order("ref");
+      const { data, error } = await query.range(n, n + 499);
+      if (error) return reply({}, 503);
+      entries.push(...data);
+      if (data.length < 500) break;
+    }
+    out[table] = entries;
+  }
+  return Response.json(
+    { userId, email, ...out },
+    {
+      headers: {
+        ...privateHeaders,
+        "Content-Disposition": 'attachment; filename="mon-mono.json"',
+      },
+    },
+  );
+}

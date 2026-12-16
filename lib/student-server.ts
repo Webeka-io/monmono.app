@@ -1,0 +1,64 @@
+import { readJson } from "./ai/request";
+import { admin, identity, readData, sameOrigin } from "./server";
+import { billingOptions, getPlan, permissions } from "./access";
+import { redirect } from "next/navigation";
+import { privateHeaders } from "@/app/auth/config";
+import { type Data } from "./model";
+import { z } from "zod";
+export const reply = (value: unknown, status = 200) =>
+  Response.json(value, { status, headers: privateHeaders });
+export async function post<T extends z.ZodType>(
+  req: Request,
+  schema: T,
+  max = 16384,
+) {
+  if (!sameOrigin(req)) return null;
+  const me = await identity();
+  if (!me || req.headers.get("x-student") !== me.userId) return null;
+  if (
+    !req.headers.get("content-type")?.startsWith("application/json") ||
+    Number(req.headers.get("content-length")) > max
+  )
+    return null;
+  const parsed = schema.safeParse(await readJson(req, max).catch(() => null));
+  return parsed.success ? { ...me, body: parsed.data } : null;
+}
+export async function record(
+  userId: string,
+  data: Data,
+  event: "onboarding" | "debrief" | "recommended" | "preparation",
+  ref: string,
+) {
+  if (!data.profile.analytics || process.env.PILOT_ANALYTICS === "false")
+    return;
+  const { error } = await admin()
+    .from("product_events")
+    .upsert({ user_id: userId, event, ref }, { ignoreDuplicates: true });
+  if (error) console.error("METRIC_WRITE", error.code);
+}
+export async function bootstrap(welcome = false) {
+  const me = await identity();
+  if (!me) redirect("/connexion");
+  const { userId, db, email } = me;
+  const { data, revision } = await readData(userId, db);
+  if (data.profile.ready === welcome) redirect(welcome ? "/app" : "/bienvenue");
+  const plan = await getPlan(userId);
+  const rights = permissions(plan);
+  const { data: attempts, error } = await db
+    .from("exercise_attempts")
+    .select("id,exercise_id,version,choice,correct,created_at")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(rights.fullHistory ? 1000 : 1);
+  if (error) throw Error("ATTEMPTS_READ");
+  return {
+    userId,
+    email,
+    data,
+    revision,
+    plan,
+    attempts,
+    rights,
+    billing: await billingOptions(userId),
+  };
+}

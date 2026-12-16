@@ -1,0 +1,84 @@
+# Mon Mono · Le permis avec Paco
+
+Application mobile en français pour préparer le permis B. La page publique reste accessible sans compte. L’élève peut essayer le défi vidéo, puis choisir de rattacher le résultat à son compte après confirmation. Le débrief relu par l’élève sert à proposer le prochain exercice et à reprendre son objectif à la leçon suivante.
+
+Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, Supabase Auth et Postgres. Les médias, les polices et leurs licences sont dans `public/monmono/`. Aucun modèle ni paiement n’est nécessaire pour le parcours pilote de Lucas.
+
+## Démarrer en local
+
+Utiliser Node 24, pnpm 11.25.0 et le dépôt courant. Utiliser uniquement des comptes fictifs sur la machine de développement.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev --hostname 127.0.0.1
+```
+
+Sans configuration, la page publique et le jeu fonctionnent sur le port 3000. Le compte est signalé indisponible. Pour activer l’espace élève, arrêter Next, suivre [Supabase local](docs/local.md) puis redémarrer Next. Cette procédure installe la CLI 2.122.1, démarre Docker, applique les migrations et produit `.env.local` à partir de la pile locale. Mailpit intercepte les confirmations et réinitialisations sur le port 54324. Garder la même origine, `http://127.0.0.1:3000`, pendant tout le parcours. La sonde Docker Auth peut échouer derrière le proxy cloud. Utiliser le diagnostic du guide et le contrôle fonctionnel avant de considérer le service disponible.
+
+### Essayer le scénario de Lucas
+
+La fixture [Playwright Lucas](e2e/lucas.spec.ts) crée puis supprime un compte temporaire et lui donne le seul droit pilote. Pour un parcours manuel, confirmer un compte local puis utiliser [la commande d’octroi ou de révocation](docs/local.md#lucas-en-mode-pilote). Pour un compte existant en prévisualisation, utiliser les [requêtes SQL d’exploitation](docs/billing.md). Aucun bouton ne permet de changer de rôle.
+
+1. Essayer le défi, garder la réponse, confirmer l’e-mail sur le même navigateur et accepter l’import. La tentative expire après une heure. Sur un deuxième appareil, se connecter après confirmation et continuer sans import.
+2. Choisir les leçons en cours, la boîte manuelle, 12 heures initiales et la date du vendredi suivant. Les heures ne déterminent aucun niveau.
+3. Depuis « Je viens de finir ma leçon », saisir « J’ai fait deux heures. J’ai réussi mon créneau tout seul. Mon moniteur m’a dit que je regardais trop tard dans les giratoires. » Choisir « Je les vois mais je n’arrive pas à décider ». Relire et confirmer.
+4. Retourner à l’accueil, ouvrir « Pourquoi cet exercice ? », répondre à « Repérer ou décider ? » et comparer la théorie et la conduite. Reprendre le débrief après la séance suivante. « On ne l’a pas travaillé » conserve l’objectif. Un retour en autonomie conserve la trace de l’objectif atteint.
+
+Le tri local utilise des expressions françaises, donc un récit ambigu peut demander une correction manuelle. « Enregistrer le brouillon » permet de suspendre la saisie. Les étapes de relecture et les réponses de l’accueil sont enregistrées au passage à l’étape suivante. Une date passée ne confirme jamais une leçon.
+
+## Environnements et prévisualisation Vercel
+
+Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). Ne jamais committer de fichier de secrets. Laisser vides les options non utilisées.
+
+| Fonction | Configuration |
+| --- | --- |
+| Comptes | `APP_URL`, `SUPABASE_ENV`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` côté serveur |
+| Preview | `SUPABASE_ENV=preview` et `SUPABASE_PREVIEW_PROJECT_REF` correspondant au sous-domaine du projet de test |
+| Pilote | `PILOT_ENABLED=true` et droit individuel. `PILOT_ANALYTICS=false` suspend la collecte. La participation demande aussi l’accord de l’élève |
+| IA | `AI_GATEWAY_API_KEY`, `PACO_CHAT_MODEL`, `PACO_ANALYSIS_MODEL` et quotas. [Configuration et tests](docs/ai.md) |
+| Vocal | `OPENAI_API_KEY`, `PACO_TRANSCRIPTION_MODEL`, `PACO_AUDIO_SECONDS`, `PACO_AUDIO_BYTES`. Limites initiales de 90 s et 4 Mo |
+| Stripe | `BILLING_ENABLED=false`. Si activé uniquement en test, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` et `STRIPE_WEBHOOK_SECRET`. [Protocole de test](docs/billing.md) |
+
+1. Pour une preview autorisée, sélectionner le dépôt à sa racine dans un projet Vercel Mon Mono, preset Next.js, Node 24 et gestionnaire pnpm épinglé par `packageManager`. Activer Corepack si nécessaire. Installer avec `pnpm install --frozen-lockfile`, compiler avec `pnpm build` et garder le répertoire de sortie par défaut.
+2. Utiliser un **projet Supabase de test indépendant**. Vérifier son identifiant et sa sauvegarde. Appliquer dans l’ordre `supabase/migrations/20260702000100_coach.sql`, puis `20260702000200_billing_sync.sql`. En cas de retour arrière, suspendre les écritures, rétablir la dernière application compatible et conserver les tables. Corriger par migration additive. Une restauration éventuelle se fait dans une autre base avec rapprochement des écritures. [Modèle, génération des types et restauration](docs/database.md).
+3. Définir les variables pour la portée **Preview** uniquement. Utiliser une origine HTTPS stable, sans chemin, pour `APP_URL`. Dans Supabase, activer e-mail, mot de passe et confirmation, régler Site URL et autoriser uniquement le retour de cette origine vers `/auth/callback**`. Vérifier les réglages de messagerie de test et la protection d’accès Vercel. [Détails Auth](docs/auth.md).
+4. Reconstruire après changement des variables publiques. Contrôler confirmation, récupération, isolation de deux comptes de test, vidéo et débrief avant toute diffusion. En production, utiliser exclusivement des variables séparées et `SUPABASE_ENV=production`. Seule la page publique y est indexable. La canonique n’implique aucune modification DNS. Garder Stripe désactivé.
+5. Avant toute ouverture, valider [les traitements et l’information des mineurs](docs/privacy.md), les journaux des prestataires, le budget IA, les appareils mobiles réels et [les sources réglementaires](docs/sources.md). Les vérifications documentaires locales ont utilisé des copies des données ouvertes de la DILA. Recontrôler les versions officielles en vigueur et les sanctions avant diffusion.
+
+## Développement, sécurité et mesure
+
+- `lib/model.ts`, `lib/coach.ts` et `lib/catalog.ts` définissent les données éditables, la priorité et les contenus. `app/api/student` confirme le document complet par contrôle de révision. La limite du document est de 2 Mio. La vue des défis affiche jusqu’à 1 000 tentatives. L’export paginé couvre l’ensemble des lignes du compte.
+- `lib/server.ts`, `proxy.ts` et `lib/student-server.ts` vérifient la session et les écritures. Les corrections, les réponses attribuées à Paco, les quotas et la facturation passent par des opérations serveur cloisonnées. Le serveur recalcule chaque résultat importé. Le brouillon invité n’est pas une preuve d’examen.
+- `lib/ai/` sépare l’historique, la consigne versionnée, le filtrage, l’audio et les adaptateurs. Les limites de détection et le traitement des données libres sont décrits dans [le guide IA](docs/ai.md). L’oubli des échanges est distinct des éléments explicitement ajoutés au suivi.
+- `supabase/cohorte_pilote.sql` produit les numérateurs et dénominateurs sur 30 jours pour les seuls pilotes consentants. Exécution réservée à l’exploitant. [Fenêtre, dédoublonnage et absence de deuxième leçon connue](docs/database.md#mesure-du-pilote).
+
+### Modifier l’interface dans v0.dev
+
+Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier `NextLessonCard` dans `app/app/page.tsx`, `PacoMessage` dans `app/app/paco/page.tsx`, `SkillHistory` dans `app/app/progression/page.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
+
+### Ajouter un défi vidéo ou un Reel
+
+Déposer les fichiers autorisés avec leur licence, une affiche et un WebVTT français dans `public/monmono/`. Dans `lib/catalog.ts`, reprendre la structure de `cycliste` sous un nouvel identifiant stable. Définir version, thème, compétence, niveau, boîte, durée, question, choix, index de réponse, correction et explication. Renseigner `video.src`, `poster`, `captions` et `pauseAt` en secondes, ainsi que l’URL officielle et sa date de contrôle si applicable. Tester la pause, les sous-titres et le replay. Garder le statut `draft` jusqu’à validation, puis choisir `published` pour l’intégrer automatiquement au catalogue. Conserver les références des contenus déjà joués. Incrémenter la version lors d’une modification pédagogique. Pour les réponses réglementaires de Paco, revoir séparément les règles d’admission dans `lib/ai/safety.ts`.
+
+## Tests
+
+Installer Chromium avec `pnpm exec playwright install chromium` ou définir `CHROMIUM_PATH` pour un navigateur installé. FFmpeg permet de tester les vrais conteneurs audio. Démarrer Supabase local sans clé IA ni Stripe distante. Arrêter le serveur de développement avant la compilation.
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm start --hostname 127.0.0.1
+```
+
+Dans un deuxième terminal, sur cette même machine, lancer les suites qui créent et suppriment leurs comptes locaux.
+
+```sh
+pnpm integration
+pnpm e2e
+```
+
+Les intégrations utilisent Auth, PostgreSQL, PostgREST et Mailpit locaux. Les tests de Stripe utilisent des événements signés localement et simulent les appels réseau. Les scénarios IA vérifient les filtres, les erreurs, les limites, la reprise et le repli sans clés. Ils ne valident pas un compte fournisseur.
+
+Pour comparer la landing, servir uniquement la référence extraite hors dépôt sur un autre port. Lancer `node scripts/capture.mjs URL DOSSIER` une fois par serveur dans le même Chromium, puis comparer les PNG de même nom. Les cinq tailles sont 320 × 720, 390 × 844, 768 × 1 024, 1 280 × 900 et 1 440 × 900. Le script attend les polices, décode les images et réduit les animations.

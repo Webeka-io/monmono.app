@@ -1,0 +1,178 @@
+.page {
+  --ink: var(--navy, #091436);
+  color: var(--ink);
+  text-align: center;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6rem;
+  background:
+    url("/monmono/ciel.svg") center top / max(100%, 840px) auto no-repeat,
+    linear-gradient(#42d9fe, #b7f4ff 65%, #fffaee);
+  padding: clamp(24px, 5vh, 60px) 15px;
+}
+.page,
+.page * {
+  box-sizing: border-box;
+}
+.page p,
+.page h1 {
+  margin: 0;
+}
+.page a,
+.page button {
+  color: inherit;
+  cursor: pointer;
+  text-underline-offset: 0.18em;
+}
+.page a {
+  font-weight: 700;
+}
+.page a:hover {
+  text-decoration-thickness: 0.14em;
+}
+.page button {
+  background: none;
+  border: 0;
+  font: inherit;
+}
+.page :is(button, input, a):focus-visible {
+  outline: solid 3px #0064c3;
+  outline-offset: 3px;
+}
+.card {
+  width: min(100%, 450px);
+  text-align: left;
+  border: solid 2px var(--ink);
+  border-radius: 26px;
+  box-shadow: 0 5px var(--ink);
+  background: var(--cream, #fffaee);
+  --gutter: clamp(18px, 6vw, 36px);
+}
+.heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  padding-inline: var(--gutter) 0.5rem;
+  border-bottom: solid 2px var(--ink);
+  background: linear-gradient(160deg, #cefbff, #42d9fe);
+  border-radius: 24px 24px 0 0;
+  position: relative;
+}
+.heading div {
+  padding: 1.4rem 0;
+}
+.heading span {
+  display: block;
+  font:
+    bold 1.5rem/1.1 Caveat,
+    cursive;
+  margin-bottom: 0.23em;
+}
+.heading h1 {
+  font:
+    italic 700 clamp(1.45rem, 6.6vw, 1.9rem)/1.08 Poppins,
+    sans-serif;
+  letter-spacing: -0.05em;
+}
+.heading img {
+  width: 25%;
+  height: auto;
+  margin-block: -18px 0;
+}
+.content {
+  display: grid;
+  gap: 1.2rem;
+  padding: 1.6rem var(--gutter) 1.5rem;
+}
+.content [role="alert"] {
+  color: #861b0e;
+  font-weight: bold;
+}
+.content [role="alert"],
+.switch,
+.form a,
+.page > a {
+  font-size: 0.96rem;
+}
+.switch {
+  text-align: center;
+}
+.form,
+.receipt {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.form label {
+  display: block;
+  font-weight: 700;
+}
+.form input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  background: #fff;
+  color: inherit;
+  border: 1.5px solid var(--ink);
+  font:
+    400 1rem/1.4 DM,
+    sans-serif;
+  margin-top: 0.33rem;
+}
+.password {
+  position: relative;
+  margin-bottom: 0.22rem;
+}
+.password input {
+  padding-right: 3rem;
+}
+.password button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 3px;
+  top: 0;
+  height: 100%;
+  width: 44px;
+}
+.receipt {
+  justify-items: start;
+  gap: 0.5rem;
+}
+.receipt button {
+  font-weight: 700;
+  text-decoration: underline;
+  padding: 0.5rem 0;
+}
+.form .submit {
+  border-radius: 100px;
+  font:
+    700 1rem/1.15 Poppins,
+    sans-serif;
+  letter-spacing: -0.03em;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: center;
+  background: var(--orange, #ff6419);
+  border: 2px solid;
+  box-shadow: 0 3px var(--ink);
+  padding: 0.95rem 0.6rem;
+  margin-block: 0.2rem 0.4rem;
+}
+.form .submit:hover {
+  background: #ff762e;
+}
+.form .submit:active {
+  box-shadow: none;
+  transform: translateY(3px);
+}
+.form .submit:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}

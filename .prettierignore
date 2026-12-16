@@ -1,0 +1,7 @@
+.next
+next-env.d.ts
+lib/database.types.ts
+playwright-report
+pnpm-lock.yaml
+test-results
+public

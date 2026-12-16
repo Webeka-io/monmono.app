@@ -1,0 +1,93 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "../lib/database.types";
+
+const localAPI = "http://127.0.0.1:54321";
+const mailpit = "http://127.0.0.1:54324/api/v1";
+
+export function admin() {
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (
+    process.env.SUPABASE_ENV !== "local" ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL !== localAPI ||
+    !key
+  ) {
+    throw new Error("Les tests navigateur nécessitent Supabase local.");
+  }
+  return createClient<Database>(localAPI, key, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
+export async function mailLink(email: string, type: "signup" | "recovery") {
+  let link: URL | undefined;
+  await expect
+    .poll(
+      async () => {
+        const response = await fetch(
+          mailpit + "/search?query=" + encodeURIComponent("to:" + email),
+        );
+        const { messages } = (await response.json()) as {
+          messages: { ID: string }[];
+        };
+        for (const { ID } of messages) {
+          const message = await fetch(mailpit + "/message/" + ID);
+          const { HTML } = (await message.json()) as { HTML: string };
+          for (const match of HTML.matchAll(/href="([^"]+)"/g)) {
+            const url = new URL(match[1].replaceAll("&amp;", "&"));
+            if (
+              url.origin === localAPI &&
+              url.searchParams.get("type") === type
+            ) {
+              link = url;
+              return true;
+            }
+          }
+        }
+        return false;
+      },
+      { timeout: 15_000, message: "Lien de confirmation Mailpit absent" },
+    )
+    .toBe(true);
+  if (!link) throw new Error("Pas de lien");
+  return link.href;
+}
+
+export async function signup(page: Page, pilot = true) {
+  const db = admin();
+  const email = "test-" + randomUUID() + "@example.test";
+  const password = "Local-" + randomUUID();
+  await page.goto("/inscription", { waitUntil: "networkidle" });
+  await page.getByLabel("Adresse e-mail").fill(email);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Créer mon compte" }).click();
+  await expect(page.getByText("Vérifie tes e-mails")).toBeVisible();
+
+  let userId: string | undefined;
+  for (let index = 1; !userId; index++) {
+    const { data, error } = await db.auth.admin.listUsers({
+      page: index,
+      perPage: 100,
+    });
+    if (error) throw new Error("Accès admin local indisponible.");
+    userId = data.users.find((user) => user.email === email)?.id;
+    if (!data.nextPage) break;
+  }
+  if (!userId) throw new Error("Compte de test introuvable.");
+  try {
+    if (pilot) {
+      const { error } = await db
+        .from("entitlements")
+        .upsert({ user_id: userId, pilot: true });
+      if (error) throw new Error("Échec du mode pilote local.");
+    }
+    await page.goto(await mailLink(email, "signup"));
+    await expect(page).toHaveURL(/\/bienvenue$/);
+    await page.waitForLoadState("networkidle");
+    return { email, password, userId };
+  } catch (error) {
+    await db.auth.admin.deleteUser(userId);
+    throw error;
+  }
+}

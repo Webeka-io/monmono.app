@@ -1,0 +1,65 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { authConfig, privateHeaders } from "./app/auth/config";
+import type { Database } from "./lib/database.types";
+
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
+  const settings = authConfig();
+  if (
+    settings &&
+    request.cookies.getAll().some(({ name }) => name.startsWith("sb-"))
+  ) {
+    const db = createServerClient<Database>(
+      settings.NEXT_PUBLIC_SUPABASE_URL,
+      settings.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+      {
+        cookieOptions: {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: settings.SUPABASE_ENV !== "local",
+          path: "/",
+        },
+        cookies: {
+          getAll: () => request.cookies.getAll(),
+          setAll(changes, headers) {
+            for (const { name, value } of changes)
+              request.cookies.set(name, value);
+            response = NextResponse.next({ request });
+            for (const { name, value, options } of changes)
+              response.cookies.set(name, value, options);
+            for (const [key, value] of Object.entries(headers))
+              response.headers.set(key, value);
+          },
+        },
+      },
+    );
+    // Refresh only. Protected data access still verifies the account via getUser.
+    await db.auth.getClaims();
+  }
+  for (const [key, value] of Object.entries(privateHeaders)) {
+    if (request.nextUrl.pathname !== "/" || key !== "X-Robots-Tag")
+      response.headers.set(key, value);
+  }
+  // A no-referrer document sends an opaque Origin on native form POSTs.
+  // Student forms need an explicit same-site origin for CSRF checks.
+  if (
+    !request.nextUrl.pathname.startsWith("/api/") &&
+    request.nextUrl.pathname !== "/auth/callback"
+  ) {
+    response.headers.set("Referrer-Policy", "same-origin");
+  }
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/",
+    "/auth/:path*",
+    "/connexion",
+    "/inscription",
+    "/app/:path*",
+    "/bienvenue",
+    "/api/:path*",
+  ],
+};
