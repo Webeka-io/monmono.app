@@ -1,0 +1,36 @@
+# Studio Paco et Make
+
+Le seul déclencheur de publication est le [scénario Studio Paco 9240027](https://eu1.make.com/1026124/scenarios/9240027). Le relevé du kit le montre arrêté en mode `diagnostic`. Le serveur ne connaît pas son état actuel. Ne pas importer le relevé comme blueprint et ne créer aucune tâche de publication supplémentaire.
+
+## Préparer et vérifier
+
+1. Installer les migrations Studio en local, lancer le worker et garder les deux commutateurs de publication désactivés. Vérifier la prévisualisation admin, l’import, l’export privé, les contrôles du fichier, les versions et les approbations. Les routes serveur Make utilisent la connexion PostgreSQL dédiée au rôle `paco_make`. Ne communiquer aucun accès PostgreSQL à Make.
+2. Exécuter les contrôles du kit depuis sa racine privée avec `python3 kit/verifier.py --decoder` et `node --test integration/verifier-contrat.mjs`. Puis, dans le dépôt et avec la pile Supabase locale, lancer les suites suivantes.
+
+   ```sh
+   pnpm exec tsx --test tests/studio-make.test.ts
+   pnpm exec tsx --env-file=.env.local --test tests/studio-make.integration.ts
+   ```
+
+   Chaque intégration crée une base PostgreSQL éphémère locale, y applique la migration et la supprime à la fin. Les branches de diffusion sont simulées par injection d’une horloge et d’un stockage dans les tests. Les formulaires, la réservation, les verrous et les reçus passent par le code serveur. Les tests échouent si un service HTTP externe est appelé.
+
+3. Après autorisation de mise en service, déployer l’API sans activer la diffusion. Le site élève utilise le domaine avec `www`. Pour l’API du scénario, il faut que l’hôte sans `www` serve directement les routes Make sur le même déploiement, sans redirection. Les trois sondes POST sans secret ont reçu un HTTP 308 vers le domaine avec www lors de la préparation. Répéter ces vérifications une fois les routes déployées. Contrôler les chemins `https://monmono.app/api/studio-paco/make/v1/claim`, `/result` et `/tiktok` sous le même préfixe, avec des POST sans secret. Attendre 401, ou 503 si le service est indisponible. Toute redirection vers un autre hôte, une barre finale ou un formulaire de connexion bloque la mise en service. Les routes renvoient du JSON racine et `Cache-Control: no-store`. Désactiver la collecte des corps, URL signées et en-têtes sensibles dans les outils de suivi et activer la confidentialité des données du scénario.
+4. Générer dans le gestionnaire de secrets une valeur aléatoire dédiée d’au moins 32 octets, encodée en base64url sans remplissage. Configurer `PACO_MAKE_KEY` côté serveur et **uniquement le module 3** avec une connexion HTTP de type API key, emplacement en-tête, nom `X-Paco-Key`, domaine autorisé limité à `monmono.app`. Ne jamais copier une clé Supabase, ElevenLabs ou Zernio dans cette connexion. Pour une rotation, suspendre Make et la diffusion, renouveler la valeur aux deux extrémités puis refaire le précontrôle.
+5. Conserver le module 1 sur `diagnostic` tant que la connexion est incomplète. Seuls la date et le contrôle de chaîne YouTube du module 2 doivent s’exécuter. Vérifier la programmation quotidienne à 18 h, fuseau `Europe/Paris`. Passer en `preflight`, TikTok sur `off`, serveur et Studio arrêtés. Effectuer un contrôle autorisé à l’heure prévue et vérifier sous `3.data` le contrat `paco.make.v1`, l’action `preflight`, la date et le même identifiant d’exécution. Les contrôles d’identité, de schéma, d’heure et de stockage doivent réussir. Les indicateurs d’activation et `write_performed` doivent être faux. Hors de la fenêtre, `schedule` vaut faux. Aucune réservation, URL signée ni branche sociale ne doit apparaître. Un contrôle est inscrit dans le journal séparé des précontrôles. En cas d’écart, corriger ensemble les correspondances et les tests avant tout essai réel.
+
+## Exécution
+
+Après validation du premier véritable fichier et des comptes, et seulement sur autorisation explicite, activer le serveur de production et le réglage administrateur, lever la suspension, passer le module 1 sur `live` et activer le scénario existant. Ne pas utiliser « Run once » pour publier. Surveiller la prochaine exécution et chaque retour.
+
+Les appels utilisent POST `application/x-www-form-urlencoded`, 4 096 octets au maximum. Aucun paramètre en double ni champ supplémentaire.
+
+- **Claim** — Fournir `mode`, `day`, `run_id`, `instagram_id`, `facebook_id`, `youtube_id` et `tiktok`. Les identifiants sont des chaînes vérifiées contre `lib/studio/types.ts`. Un champ YouTube vide autorise les deux branches Meta et signale l’échec avant envoi pour YouTube. Une valeur divergente bloque le lot. La fenêtre normale va de 18 h à 18 h 29 incluses, heure de Paris. Les créneaux antérieurs ne sont jamais rattrapés.
+- **Distribution** — Seule l’action `publish` avec `approval=approved` et une branche `send` autorise le départ. Les modules 5 et 7 utilisent leurs comptes épinglés. Le module 9 télécharge le MP4 signé avant le module 10. Vérifier la catégorie 27, la visibilité publique, les notifications, le public enfant et le contenu synthétique. Chaque autorisation est délivrée une seule fois. L’URL signée et les jetons de reçu durent deux heures et restent confidentiels.
+- **Résultats** — Les modules 6, 8 et 11, ainsi que les branches d’erreur, postent `day`, `run_id`, `delivery_id`, `platform`, `outcome` et `external_id` si disponible avec `Authorization: Bearer` suivi du jeton propre à cette tentative. Un reçu strictement identique reste accepté pendant la validité de ce jeton. L’identifiant fourni par le réseau confirme la soumission. Vérifier ensuite la visibilité et le lien chez le diffuseur avant de marquer la publication visible.
+- **TikTok** — Garder la branche 32 arrêtée tant que la connexion Zernio, les autorisations, les options du compte et le consentement propre à la vidéo ne sont pas validés. Tester d’abord la branche avec les doubles locaux. Activer ensuite, sur autorisation, le réglage serveur, le réglage Studio et le commutateur du module 1 sans modifier les autres branches.
+
+## Incident et reprise
+
+Suspendre la diffusion dans le Studio, couper le drapeau serveur et mettre Make en pause. Un envoi déjà accepté ne peut pas être annulé par la suspension. Le serveur peut toujours recevoir les reçus des envois engagés. Vérifier les journaux techniques et les comptes concernés avant toute action. Le worker signale les reçus expirés et les journées sans appel au-delà de 18 h 30. Il ne republie rien.
+
+Un reçu `unknown`, une soumission sans identifiant ou un accusé perdu imposent une vérification manuelle. Seul un échec certain avant envoi, notamment `download_failed` pour YouTube, ou une absence attestée par l’opérateur permet le réarmement de cette destination. Une reprise doit utiliser le même lot et une nouvelle exécution le même jour. Les autres réseaux restent bloqués. En cas de retour à la version précédente, conserver la base, les fichiers et les preuves. Toute suppression d’une publication requiert une décision distincte.

@@ -4,6 +4,12 @@ import { authConfig, privateHeaders } from "./app/auth/config";
 import type { Database } from "./lib/database.types";
 
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/api/studio-paco/make/")) {
+    const response = NextResponse.next();
+    for (const [k, v] of Object.entries(privateHeaders))
+      response.headers.set(k, v);
+    return response;
+  }
   let response = NextResponse.next({ request });
   const settings = authConfig();
   if (
@@ -59,6 +65,7 @@ export const config = {
     "/connexion",
     "/inscription",
     "/app/:path*",
+    "/admin/:path*",
     "/bienvenue",
     "/api/:path*",
   ],

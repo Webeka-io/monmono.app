@@ -14,7 +14,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test",
-    "integration": "tsx --env-file=.env.local --test tests/*.integration.ts"
+    "integration": "tsx --env-file=.env.local --test tests/*.integration.ts",
+    "studio:worker": "tsx --env-file-if-exists=.env.local worker/runner.ts",
+    "studio:admin": "tsx --env-file-if-exists=.env.local scripts/studio-admin.ts"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.167",
@@ -24,6 +26,7 @@
     "lucide-react": "^1.92.0",
     "mediabunny": "^1.66.7",
     "next": "16.5.2",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
@@ -39,7 +42,6 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.2",
-    "pg": "^8.23.1",
     "postcss": "^8.5.35",
     "prettier": "^3.10.3",
     "tailwindcss": "^4.3.5",

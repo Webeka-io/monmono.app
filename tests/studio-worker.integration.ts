@@ -1,0 +1,157 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID, randomBytes } from "node:crypto";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Client } from "pg";
+import { chargeVoice, processJob, takeJob } from "../worker/jobs";
+import { createStudioDatabase } from "./studio-database";
+import { makeFixture } from "./studio-make-fixture";
+import { createUpload, exportExists, localMedia } from "@/lib/studio/storage";
+
+test("Bail exclusif, reprise limitée, annulation et budget atomique", async (t) => {
+  await createStudioDatabase(t);
+  const { versionId } = await makeFixture(t, "2032-01-15");
+  const db = new Client({ connectionString: process.env.PACO_DATABASE_URL });
+  await db.connect();
+  try {
+    const queue = async () =>
+      db.query(
+        "insert into studio.paco_render_jobs(version_id,kind,dedup_key) values($1,'render',$2)",
+        [versionId, randomBytes(32).toString("hex")],
+      );
+    await queue();
+    const contenders = await Promise.all(
+      Array.from({ length: 6 }, () => takeJob()),
+    );
+    const active = contenders.filter((j) => j !== null);
+    assert.equal(active.length, 1);
+    const job = active[0];
+    Object.assign(process.env, {
+      PACO_DAILY_BUDGET: "0.03",
+      PACO_MONTHLY_BUDGET: "0.03",
+      PACO_COST_PER_CHARACTER: "0.001",
+    });
+    const budget = await Promise.allSettled([
+      chargeVoice(job, 20),
+      chargeVoice(job, 20),
+    ]);
+    assert.equal(budget.filter((x) => x.status === "fulfilled").length, 1);
+    const expire = () =>
+      db.query(
+        "update studio.paco_render_jobs set lease_until=now()-interval '1 second' where id=$1",
+        [job.id],
+      );
+    await expire();
+    const replacement = await takeJob();
+    assert.ok(replacement && replacement.lease_token !== job.lease_token);
+    assert.equal(await processJob(job), "interrupted");
+    await expire();
+    assert.ok(await takeJob());
+    await expire();
+    assert.equal(await takeJob(), null);
+    assert.equal(
+      (
+        await db.query(
+          "select state from studio.paco_render_jobs where id=$1",
+          [job.id],
+        )
+      ).rows[0].state,
+      "failed",
+    );
+    await queue();
+    const cancelled = await takeJob();
+    assert.ok(cancelled);
+    await db.query(
+      "update studio.paco_render_jobs set state='cancelled',lease_token=null,lease_until=null where id=$1",
+      [cancelled.id],
+    );
+    assert.equal(await processJob(cancelled), "interrupted");
+    assert.equal(await takeJob(), null);
+  } finally {
+    await db.end();
+  }
+});
+
+test(
+  "Un import MP4 traverse le worker et son double ne crée pas de deuxième export",
+  { skip: spawnSync("ffmpeg", ["-version"]).status !== 0 && "FFmpeg requis" },
+  async (t) => {
+    await createStudioDatabase(t);
+    const { versionId } = await makeFixture(t, "2032-01-15");
+    const db = new Client({ connectionString: process.env.PACO_DATABASE_URL });
+    await db.connect();
+    try {
+      const dir = await mkdtemp(join(tmpdir(), "studio-worker-"));
+      t.after(() => rm(dir, { recursive: true, force: true }));
+      Object.assign(process.env, {
+        PACO_LOCAL_STORAGE_DIR: dir,
+        PACO_STORAGE: "local",
+      });
+      const file = join(dir, "fixture.mp4");
+      execFileSync("ffmpeg", [
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=red:size=270x480:rate=30",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=720:sample_rate=48000",
+        "-t",
+        "3.2",
+        "-metadata",
+        "comment=PACO_TEST_ONLY",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-ac",
+        "2",
+        file,
+      ]);
+      const source = await readFile(file);
+      for (const state of ["done", "failed"]) {
+        const id = randomUUID();
+        const key = versionId + "/" + id + ".mp4";
+        const { url } = await createUpload(key);
+        const result = await localMedia(
+          new Request(new URL(url, "http://127.0.0.1:3000"), {
+            method: "PUT",
+            body: source,
+            headers: {
+              "Content-Type": "video/mp4",
+              "Content-Length": String(source.length),
+            },
+          }),
+        );
+        assert.equal(result.status, 201);
+        await db.query(
+          "insert into studio.paco_assets(id,version_id,path,kind) values($1,$2,$3,'original')",
+          [id, versionId, key],
+        );
+        await db.query(
+          "insert into studio.paco_render_jobs(version_id,kind,original_id,dedup_key) values($1,'import',$2,$3)",
+          [versionId, id, randomBytes(32).toString("hex")],
+        );
+        const job = await takeJob();
+        assert.ok(job);
+        assert.equal(await processJob(job), state);
+      }
+      const { rows } = await db.query(
+        "select path,sha256,technical from studio.paco_assets where kind='export' and verified and test_only",
+      );
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].technical.ok, true);
+      assert.ok(await exportExists(rows[0].path, rows[0].sha256));
+    } finally {
+      await db.end();
+    }
+  },
+);

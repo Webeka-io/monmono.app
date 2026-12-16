@@ -26,6 +26,10 @@ La fixture [Playwright Lucas](e2e/lucas.spec.ts) crée puis supprime un compte t
 
 Le tri local utilise des expressions françaises, donc un récit ambigu peut demander une correction manuelle. « Enregistrer le brouillon » permet de suspendre la saisie. Les étapes de relecture et les réponses de l’accueil sont enregistrées au passage à l’étape suivante. Une date passée ne confirme jamais une leçon.
 
+## Studio Paco
+
+Le [guide du Studio](docs/studio-paco.md) détaille l’installation, la création du premier administrateur, les essais locaux, le worker vidéo et le retour arrière. L’entrée est dans `/admin`. L’accès élève ne donne aucun droit de production. L’import de MP4 reste disponible sans fournisseur de voix ou de texte. La diffusion est désactivée par défaut. Seul le scénario Make 9240027 peut demander le départ d’un épisode.
+
 ## Environnements et prévisualisation Vercel
 
 Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). Ne jamais committer de fichier de secrets. Laisser vides les options non utilisées.

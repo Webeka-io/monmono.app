@@ -32,7 +32,11 @@ export default function AuthScreen({
       <section className={styles.card}>
         <header className={styles.heading}>
           <div>
-            <span>Ton espace élève</span>
+            <span>
+              {next === "/admin/studio-paco"
+                ? "Studio Paco"
+                : "Ton espace élève"}
+            </span>
             <h1>{headings[mode]}</h1>
           </div>
           <Image

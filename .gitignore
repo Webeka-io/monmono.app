@@ -9,3 +9,13 @@ playwright-report/
 test-results/
 coverage/
 *.log
+# Les médias et les projets de montage privés restent hors du dépôt
+/Studio-Paco/
+**/Historique/
+paco-private/
+paco-exports/
+paco-imports/
+*.zip
+*.mp4
+*.wav
+*.mov
