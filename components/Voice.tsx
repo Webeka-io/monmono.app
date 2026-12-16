@@ -23,19 +23,28 @@ function close(capture: Capture | null) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
-export function Voice({ onText }: { onText: (text: string) => void }) {
+type Dictation = {
+  onText: (text: string) => void;
+  onActive?: (active: boolean) => void;
+};
+export function Voice({ onText, onActive }: Dictation) {
   const { data, plan, userId } = useStudent();
   if (!data.profile.ai || plan === "free") return null;
-  return <RecordVoice key={userId} onText={onText} userId={userId} />;
+  return (
+    <RecordVoice
+      key={userId}
+      onText={onText}
+      onActive={onActive}
+      userId={userId}
+    />
+  );
 }
 
 function RecordVoice({
   onText,
+  onActive,
   userId,
-}: {
-  onText: (text: string) => void;
-  userId: string;
-}) {
+}: Dictation & { userId: string }) {
   const [limits, setLimits] = useState<AudioLimits | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -45,6 +54,10 @@ function RecordVoice({
   const playback = useRef<HTMLAudioElement>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
+  useEffect(() => {
+    onActive?.(pending || recording || !!clip);
+    return () => onActive?.(false);
+  }, [pending, recording, clip, onActive]);
 
   useEffect(() => {
     const api = new AbortController();

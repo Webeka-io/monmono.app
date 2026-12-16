@@ -1,6 +1,7 @@
 "use client";
 import Image from "next/image";
 import { LessonVideo } from "./videos/Videos";
+import { CallButton } from "@/components/vocal/CallButton";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -160,6 +161,7 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
                     ? "On prépare ta première leçon ensemble ?"
                     : "Qu’est-ce qu’on travaille aujourd’hui ?"}
           </p>
+          <CallButton />
           <Link className="primary" href="/app/debrief">
             <MessageCirclePlus size={21} />
             {data.draft

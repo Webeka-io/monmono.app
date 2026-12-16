@@ -140,6 +140,7 @@ export function Film() {
 }
 type Props = {
   exercise: Exercise;
+  afterCorrection?: (answer: Answer) => React.ReactNode;
   open?: (page: "film" | "examen" | "chiffre") => void;
   connected?: boolean;
   onAnswer?: (answer: Answer) => Promise<boolean>;
@@ -149,6 +150,7 @@ export function ExercisePlayer({
   open,
   connected,
   onAnswer,
+  afterCorrection,
 }: Props) {
   const [result, setResult] = useState<Answer | null>(null);
   const [error, setError] = useState("");
@@ -232,6 +234,7 @@ export function ExercisePlayer({
           </div>
           <p>{x.explanation}</p>
           {source}
+          {onAnswer && !saving && !error && afterCorrection?.(result)}
           <div className="modal-actions">
             {open && (
               <button

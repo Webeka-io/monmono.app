@@ -12,6 +12,7 @@ import styles from "./training.module.css";
 import { useState, useSyncExternalStore } from "react";
 import { ExerciseCard, ThemePicker } from "@/components/ExerciseCard";
 import { useStudent } from "@/components/Student";
+import { CallButton } from "@/components/vocal/CallButton";
 import { skills, skillList, exercises, type Skill } from "@/lib/catalog";
 import { priority, detectSkill, monitorQuestion } from "@/lib/coach";
 import { daily, available } from "@/lib/practice";
@@ -43,6 +44,7 @@ function Exam() {
   return (
     <section className="panel stack" id="examen">
       <h2>Préparer ton examen</h2>
+      <CallButton target={{ mode: "exam" }} label="M’entraîner à l’oral" />
       <Link
         className="secondary"
         prefetch={false}

@@ -478,6 +478,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      voice_ledger: {
+        Args: { p_user: string; p_action: string; p_input: Json }
+        Returns: Json
+      }
       push_account: { Args: { p_device: string; p_user: string }; Returns: boolean }
       push_detach: { Args: { p_device: string }; Returns: undefined }
       push_preferences: {

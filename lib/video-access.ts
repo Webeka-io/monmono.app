@@ -3,7 +3,7 @@ import { exercises } from "./catalog";
 import { AccessError, type Plan } from "./billing/policy";
 import { available } from "./practice";
 import { today, type Profile } from "./model";
-import { released } from "./library/release";
+import { released, filesPresent } from "./library/release";
 import type { LibraryVersion } from "./library/types";
 import { transaction } from "./studio/db";
 import type {
@@ -334,4 +334,16 @@ export async function videoAction(
   });
   await quota?.commit();
   return result;
+}
+
+// Same rights and separate challenge clips as the student player. Check the
+// media is still available before authorizing a discussion about a passage.
+export async function videoForVoice(
+  student: Student,
+  ref: Pick<Target, "id" | "version">,
+) {
+  const { v, p } = await transaction((db) => selected(db, student, ref));
+  const { part, vtt, duration } = player(v, p);
+  if (part === "question" || !(await filesPresent(v.media))) throw denied();
+  return { topic: v.dossier.title, part, vtt, duration };
 }

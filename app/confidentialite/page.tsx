@@ -74,7 +74,7 @@ export default function PrivacyPage() {
           l’oral et le son ne font pas partie de cet historique. Tu peux effacer
           les entraînements et leurs rappels dans les paramètres.
         </p>
-        <h2>Si tu utilises le micro</h2>
+        <h2>Si tu dictes un message</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
           l’effacer avant l’envoi. Quand tu choisis « Transcrire avec OpenAI »,
@@ -85,6 +85,46 @@ export default function PrivacyPage() {
           Mon Mono ne conserve pas le fichier audio. Le texte peut rester dans
           ton brouillon ou ton bilan. Les délais de conservation chez les
           prestataires restent à confirmer pour ce pilote.
+        </p>
+      </section>
+      <section id="paco-vocal" className="panel stack">
+        <h2>Si tu appelles Paco</h2>
+        <p>
+          Paco est une IA. Utilise-le uniquement quand tu es stationné en
+          sécurité. Avant chaque appel, tu choisis si tu veux lui parler.
+          L’accord vocal est séparé des rappels et des statistiques. Tu peux
+          toujours écrire ton bilan toi-même.
+        </p>
+        <p>
+          En appel réel, ElevenLabs traite ta voix et la transcription pour
+          répondre en direct. Évite les noms, lieux précis et coordonnées. Selon
+          ta demande, Paco peut utiliser ton type de boîte, le thème de ton
+          objectif actif, une correction déjà affichée, un passage vidéo ou les
+          fiches d’entraînement. Ton historique complet reste dans Mon Mono. En
+          simulation locale, aucun son ne part chez ElevenLabs.
+        </p>
+        <p>
+          Mon Mono ne conserve ni enregistrement de l’appel ni transcription
+          intégrale. Tu choisis ce que tu reprends à l’écrit et ce que tu
+          valides dans ton suivi. Les durées de conservation chez ElevenLabs
+          restent à vérifier avant toute ouverture du service réel.
+        </p>
+        <p>
+          Tu peux{" "}
+          <Link href="/app/parametres#paco-vocal">
+            retirer ton accord vocal
+          </Link>{" "}
+          et interrompre l’appel en cours. Le retrait laisse tes bilans et les
+          compteurs d’utilisation en place. Ton export inclut l’accord et les
+          durées utilisées par formule.
+        </p>
+        <p>
+          Le nettoyage automatique retire les données techniques 30 jours après
+          le décompte définitif et les compteurs mensuels 90 jours après la
+          période concernée, une fois les appels réglés. L’accord et les
+          compteurs à vie restent liés à ton compte jusqu’à sa suppression. Les
+          totaux anonymes sont conservés 13 mois. Un montant en attente de
+          vérification reste réservé jusqu’à sa résolution.
         </p>
       </section>
       <section className="panel stack">

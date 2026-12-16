@@ -8,6 +8,7 @@ import { ProfileFields } from "@/components/ProfileFields";
 import { Reminders } from "@/components/Reminders";
 import { forgetPush } from "@/lib/pwa-client";
 import { Memory } from "@/components/Memory";
+import { VoicePrivacy } from "./VoicePrivacy";
 import { skillList } from "@/lib/catalog";
 const aiLabels = [
   ["chat", "Discussion"],
@@ -215,7 +216,8 @@ function Account() {
   );
 }
 export default function Settings() {
-  const { email, plan, billing, data, save, rights, busy } = useStudent();
+  const { userId, email, plan, billing, data, save, rights, busy } =
+    useStudent();
   const [profile, set] = useState(data.profile);
   const [saved, notice] = useState(false);
   const status = useSearchParams().get("billing");
@@ -303,6 +305,7 @@ export default function Settings() {
         </button>
         {saved && <p role="status">Préférences enregistrées.</p>}
       </form>
+      <VoicePrivacy key={userId} userId={userId} />
       <Reminders
         exam={data.profile.exam}
         nextLesson={data.profile.nextLesson}
@@ -314,7 +317,7 @@ export default function Settings() {
         </h2>
         <p>
           {rights.personalized
-            ? "Historique complet, exercices personnalisés, préparation à l’examen et vocal si disponible."
+            ? "Historique complet, exercices personnalisés, préparation à l’examen et dictée si disponible."
             : "Premier bilan, défi quotidien, débrief texte et dernier objectif."}{" "}
           Jusqu’à {rights.chatLimit} questions par jour si l’IA est disponible.
         </p>

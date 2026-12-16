@@ -1,0 +1,49 @@
+.studio .vocal-budget {
+  container-type: inline-size;
+  .vocal-amounts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+  .vocal-amounts > div {
+    display: grid;
+    align-content: space-between;
+    gap: 0.45rem;
+    background: var(--mist);
+    padding: 1rem;
+    border-radius: 14px;
+  }
+  .vocal-amounts strong {
+    font:
+      700 clamp(1.05rem, 1.6vw, 1.4rem)/1.3 Poppins,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  .vocal-amounts > div:last-child {
+    background: var(--navy);
+    color: white;
+  }
+  .vocal-amounts > div:last-child small {
+    color: #b7eeff;
+  }
+  dd {
+    font-variant-numeric: tabular-nums;
+    font-weight: bold;
+  }
+  @container (max-width: 46rem) {
+    .vocal-amounts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .vocal-amounts > div {
+      padding: 0.8rem;
+    }
+    .vocal-alerts small {
+      width: 100%;
+    }
+  }
+  @container (max-width: 17rem) {
+    .vocal-amounts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

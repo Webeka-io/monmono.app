@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarCheck, Check, Send } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { CallButton } from "@/components/vocal/CallButton";
 import { Voice } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
 import {
@@ -63,7 +64,7 @@ function Preparation() {
   const goal = activeGoal(data);
   const previous = previousSuccess(data);
   const reminder = lessonReminder(data, today());
-  const [optimistic,setOptimistic]=useState<boolean|null>(null);
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const date = data.profile.nextLesson;
   const next = plan === "free" ? goal : priority(data, attempts, today());
   return (
@@ -101,7 +102,7 @@ function Preparation() {
         <label>
           <input
             type="checkbox"
-            checked={optimistic??(data.lessonReminder === date)}
+            checked={optimistic ?? data.lessonReminder === date}
             disabled={pending}
             onChange={async (e) => {
               setOptimistic(e.target.checked);
@@ -149,7 +150,9 @@ function Preparation() {
 }
 
 function Conversation() {
-  const { data, userId } = useStudent();
+  const { data, userId, voiceEnabled } = useStudent();
+  const [dictating, setDictating] = useState(false);
+  const writing = useRef<HTMLTextAreaElement>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
@@ -290,6 +293,28 @@ function Conversation() {
   return (
     <section className="panel stack">
       <h2>Notre discussion</h2>
+      {voiceEnabled && !stop && !pending && !dictating && (
+        <div className="row">
+          <button
+            type="button"
+            className="link"
+            onClick={() => writing.current?.focus()}
+          >
+            Écrire
+          </button>
+          <CallButton
+            label="Appeler"
+            target={{ mode: "question" }}
+            onText={(summary) => {
+              if (summary)
+                setDraft((previous) =>
+                  [previous, summary].filter(Boolean).join("\n"),
+                );
+              requestAnimationFrame(() => writing.current?.focus());
+            }}
+          />
+        </div>
+      )}
       {!data.profile.ai ? (
         <p>
           Les échanges IA sont désactivés. Tu peux{" "}
@@ -379,6 +404,22 @@ function Conversation() {
           )}
         </p>
       )}
+      {voiceEnabled && !enabled && !stop && (
+        <label>
+          Préparer ma question à l’écrit
+          <textarea
+            ref={writing}
+            rows={3}
+            value={draft}
+            maxLength={1200}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <small>Ce texte reste sur cette page, sans envoi.</small>
+          {draft.length > 1200 && (
+            <span role="alert">Raccourcis ta question à 1 200 caractères.</span>
+          )}
+        </label>
+      )}
       {enabled && !stop && (
         <form
           className="stack"
@@ -393,6 +434,7 @@ function Conversation() {
           <label>
             Ta question
             <textarea
+              ref={writing}
               disabled={pending}
               rows={3}
               value={draft}
@@ -407,6 +449,7 @@ function Conversation() {
           </small>
           {!pending && (
             <Voice
+              onActive={setDictating}
               onText={(text) =>
                 setDraft((current) =>
                   [current, text].filter(Boolean).join("\n"),

@@ -53,6 +53,7 @@ import { Week } from "./Week";
 import { Classroom } from "./Classroom";
 import "./studio.css";
 import "./week.css";
+import "./vocal.css";
 
 const nav = {
   week: CalendarRange,
@@ -77,7 +78,8 @@ export default function Studio({ initial }: { initial: Snapshot }) {
   const params = useSearchParams();
   const [s, set] = useState(initial);
   const [page, show] = useState<Area>(() =>
-    params.has("tiktok")
+    params.has("tiktok") ||
+    (initial.role === "admin" && params.get("vocal") === "budget")
       ? "settings"
       : initial.role === "admin" && params.get("videotheque") === "eleves"
         ? "classroom"

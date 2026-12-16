@@ -4,6 +4,7 @@ import { readVideoProgress } from "@/lib/video-access";
 import { reply } from "@/lib/student-server";
 import { privateHeaders } from "@/app/auth/config";
 import type { Database } from "@/lib/database.types";
+import { voiceExport } from "@/lib/vocal/ledger";
 import { pendingOrals } from "@/lib/v2/store";
 export async function GET() {
   const me = await identity();
@@ -53,8 +54,9 @@ export async function GET() {
     }
     out[table] = entries;
   }
-  let reminders, videoProgress;
+  let reminders, videoProgress, voice;
   try {
+    voice = await voiceExport(userId);
     reminders = await exportPreferences(userId);
     videoProgress = await readVideoProgress(userId);
     out.practice_sessions?.push(...(await pendingOrals(userId)));
@@ -62,7 +64,7 @@ export async function GET() {
     return reply({}, 503);
   }
   return Response.json(
-    { userId, email, ...out, reminders, videoProgress },
+    { userId, email, ...out, reminders, videoProgress, voice },
     {
       headers: {
         ...privateHeaders,

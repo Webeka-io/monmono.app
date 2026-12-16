@@ -5,6 +5,7 @@ import { examReview, examWindow } from "@/lib/v2/programme-dates";
 import { Access, Header, base, training } from "../programme/Training";
 import { Sources } from "../programme/Sources";
 import { Result } from "./Result";
+import { CallButton } from "@/components/vocal/CallButton";
 
 export default async function Exam() {
   const student = await training(true);
@@ -29,6 +30,7 @@ export default async function Exam() {
   return (
     <div className="narrow stack">
       <Header title="Jour J" />
+      <CallButton target={{ mode: "exam" }} label="M’entraîner à l’oral" />
       <div className="row spread">
         <span className="eyebrow">
           {exam ? frenchDate(exam) : "Date à préciser"}

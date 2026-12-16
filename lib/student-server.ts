@@ -1,3 +1,4 @@
+import { voiceMode } from "./vocal/policy";
 import { readJson } from "./ai/request";
 import { admin, identity, readData, sameOrigin } from "./server";
 import { billingOptions, getPlan, permissions } from "./access";
@@ -60,5 +61,6 @@ export async function bootstrap(welcome = false) {
     attempts,
     rights,
     billing: await billingOptions(userId),
+    voiceEnabled: voiceMode() !== "off",
   };
 }

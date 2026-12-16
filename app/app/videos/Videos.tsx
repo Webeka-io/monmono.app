@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, CheckCircle2, PlayCircle, RotateCcw } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { CallButton } from "@/components/vocal/CallButton";
 import { skills } from "@/lib/catalog";
 import {
   formats,
@@ -305,6 +306,7 @@ function Watch({
   const [retry, reload] = useState(0);
   const [waiting, wait] = useState(false);
   const player = useRef<HTMLVideoElement>(null);
+  const [passage, setPassage] = useState(0);
   const last = useRef(0);
   const pending = useRef(Promise.resolve());
   const activity = relatedActivity(activities, v);
@@ -447,6 +449,27 @@ function Watch({
             </div>
           </div>
           <div className="stack">
+            {view.part !== "question" && !error && (
+              <CallButton
+                label="Poser une question à Paco"
+                target={{
+                  mode: "video",
+                  ...target(v),
+                  part: view.part,
+                  ms: passage,
+                }}
+                onOpen={() => {
+                  const el = player.current;
+                  el?.pause();
+                  setPassage(
+                    Math.min(
+                      view.duration - 1,
+                      Math.floor((el?.currentTime ?? 0) * 1000),
+                    ),
+                  );
+                }}
+              />
+            )}
             {view.challenge && (
               <section className="panel stack">
                 <h2>{view.challenge.question}</h2>

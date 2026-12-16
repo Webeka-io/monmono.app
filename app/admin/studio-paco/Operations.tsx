@@ -32,6 +32,7 @@ import {
 import { Suspend } from "./Dashboard";
 import Tiktok from "./Tiktok";
 import { Automation } from "./Automation";
+import { VocalBudget } from "./VocalBudget";
 
 const make = "https://eu1.make.com/1026124/scenarios/9240027";
 const consoles = {
@@ -608,6 +609,7 @@ export function SettingsPanel() {
   const ready = s.slots.filter((x) => slotState(s, x) === "Prêt").length;
   return (
     <>
+      {admin && <VocalBudget key={s.userId} />}
       {admin && <Automation />}
       <section className="card stack">
         <div className="row spread">

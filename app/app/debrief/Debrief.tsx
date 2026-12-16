@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { ArrowRight, Check, Save, Trash2 } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { CallButton } from "@/components/vocal/CallButton";
 import { Voice } from "@/components/Voice";
 import {
   DebriefReview,
@@ -122,6 +123,9 @@ export default function Debrief({
   const previous = activeGoal(data);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [dictating, setDictating] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const storyField = useRef<HTMLTextAreaElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const answerField = useRef<HTMLTextAreaElement>(null);
   const { gearbox } = profile;
@@ -129,6 +133,7 @@ export default function Debrief({
     busy || !draftSchema.safeParse(draft).success || lesson.date > today();
 
   function edit(update: Partial<Draft>) {
+    setTouched(true);
     setDraft((current) => ({ ...current, ...update }));
     setMessage("");
   }
@@ -352,6 +357,28 @@ export default function Debrief({
         className="stack tw:min-w-0 tw:border-0 tw:m-0 tw:p-0"
         aria-busy={busy}
       >
+        {!dictating && (
+          <CallButton
+            target={{ mode: "debrief" }}
+            label="Faire le bilan avec Paco"
+            draft={
+              touched || data.draft || story || target || step !== "story"
+                ? draft
+                : undefined
+            }
+            onText={() =>
+              requestAnimationFrame(() => {
+                const input =
+                  step === "story"
+                    ? storyField.current
+                    : step === "clarify"
+                      ? answerField.current
+                      : heading.current;
+                input?.focus();
+              })
+            }
+          />
+        )}
         {step === "story" && (
           <>
             {previous && previous.date <= lesson.date && (
@@ -427,6 +454,7 @@ export default function Debrief({
                 Mon récit
                 <textarea
                   rows={6}
+                  ref={storyField}
                   value={story}
                   maxLength={4000}
                   placeholder="Aujourd’hui, j’ai…"
@@ -437,6 +465,7 @@ export default function Debrief({
                 À l’arrêt uniquement. Évite les noms et coordonnées.
               </span>
               <Voice
+                onActive={setDictating}
                 onText={(text) =>
                   setDraft((current) => ({
                     ...current,
