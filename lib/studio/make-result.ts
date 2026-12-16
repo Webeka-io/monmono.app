@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { transaction, rateLimit } from "./db";
+import { consumeQuota, transaction } from "./db";
 import {
   json,
   lowerUuid,
@@ -65,6 +65,7 @@ async function apply(db: PoolClient, token: string, form: Form | number) {
     return reject(401);
   if (at.expired) return reject(410);
   if (at.stale) return reject(409);
+  await consumeQuota(db, "result:" + at.id, 180);
   const hash = tokenHash(JSON.stringify(form));
   const result = state(form);
   if (at.received_at) {
@@ -112,7 +113,6 @@ async function apply(db: PoolClient, token: string, form: Form | number) {
 export async function makeResult(request: Request) {
   try {
     const token = receipt(request);
-    await rateLimit("result", 180);
     // Attribute malformed receipts only after verifying the opaque token.
     const form = await readForm(request, schema).catch((error: unknown) => {
       const status = makeError(error).status;

@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
-import { StudioError, transaction, rateLimit } from "./db";
+import { StudioError, transaction, consumeQuota } from "./db";
 import {
   json,
   readForm,
@@ -185,16 +185,12 @@ export function assertWindow(day: string, now: Date) {
     throw new StudioError("outside_window", 409);
 }
 
-export async function enqueue(
+async function authenticatedAttempt(
   db: PoolClient,
   order: Order,
   token: string,
-  profile: string,
-  inspect: (account: Account) => Promise<Capabilities>,
-  now = new Date(),
+  lock: boolean,
 ) {
-  assertWindow(order.day, now);
-  await lockTiktok(db);
   const {
     rows: [at],
   } = await db.query(
@@ -205,7 +201,7 @@ export async function enqueue(
   where d.platform='tiktok' and d.id=$1 and d.account_id=$2 and a.run_id=$3 and a.consent_id=$4
     and s.day=$5 and s.frozen_at is not null and a.token_hash=$6
     and (d.rearmed_at is null or a.created_at>=d.rearmed_at)
-  for update of a,d`,
+  ${lock ? "for update of a,d" : ""}`,
     [
       order.delivery_id,
       order.account_id,
@@ -217,6 +213,21 @@ export async function enqueue(
   );
   if (!at || !verifyToken(token, at.token_hash) || at.expired)
     throw new StudioError("invalid_token", 401);
+  return at;
+}
+
+export async function enqueue(
+  db: PoolClient,
+  order: Order,
+  token: string,
+  profile: string,
+  inspect: (account: Account) => Promise<Capabilities>,
+  now = new Date(),
+) {
+  assertWindow(order.day, now);
+  await lockTiktok(db);
+  // Recheck expiry and binding under the same lock as consent withdrawal.
+  const at = await authenticatedAttempt(db, order, token, true);
   if (at.received_at) {
     const existing = await db.query(
       "select 1 from studio.tiktok_jobs where attempt_id=$1 and consent_id=$2",
@@ -264,7 +275,13 @@ export async function makeTiktok(
     const fields = await readForm(req, orderSchema);
     const config = service.config;
     if (!config?.active) throw new StudioError("disabled", 503);
-    await rateLimit("tiktok", 120);
+    assertWindow(fields.day, service.now());
+    // Unknown tokens cannot take the shared TikTok lock or consume a quota.
+    // Commit the charge before the provider call, including failed calls.
+    await transaction(async (db) => {
+      const at = await authenticatedAttempt(db, fields, token, false);
+      await consumeQuota(db, "tiktok:" + at.id, 120);
+    }, "make");
     await transaction(
       (db) =>
         enqueue(

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createStudioDatabase } from "./studio-database";
 import { makeFixture } from "./studio-make-fixture";
 import { makeClaim } from "../lib/studio/make-claim";
@@ -18,7 +18,12 @@ import {
 import { account, options, info } from "./studio-tiktok-fixture";
 import { processTiktok, runTiktok } from "../worker/tiktok";
 
-for (const mode of ["accord", "retrait pendant contrôle", "réponse perdue"]) {
+for (const mode of [
+  "accord",
+  "retrait pendant contrôle",
+  "réponse perdue",
+  "quota par tentative",
+]) {
   test(
     "TikTok · module 32 idempotent, traitement asynchrone · " + mode,
     async (t) => {
@@ -162,10 +167,15 @@ for (const mode of ["accord", "retrait pendant contrôle", "réponse perdue"]) {
           new Request("http://localhost/tiktok", {
             method: "POST",
             body: new URLSearchParams({ ...fields, ...patch }),
-            headers: { Authorization: "Bearer " + token },
+            headers: token === null ? {} : { Authorization: "Bearer " + token },
           }),
           service,
         );
+      if (mode === "quota par tentative") {
+        await checkQuotas(submit, fields, out.youtube);
+        assert.equal(offline.mock.callCount(), 0);
+        return;
+      }
       assert.equal((await submit(out.youtube.receipt_token)).status, 401);
       assert.equal(
         (await submit(undefined, { account_id: "other" })).status,
@@ -260,4 +270,106 @@ for (const mode of ["accord", "retrait pendant contrôle", "réponse perdue"]) {
       assert.equal(offline.mock.callCount(), 0);
     },
   );
+}
+
+async function checkQuotas(
+  submit: (
+    token?: string | null,
+    patch?: Record<string, string>,
+  ) => Promise<Response>,
+  fields: {
+    delivery_id: string;
+    run_id: string;
+    day: string;
+    consent_id: string;
+  },
+  youtube: { receipt_token: string; delivery_id: string },
+) {
+  const hash = (value: string) =>
+    createHash("sha256").update(value).digest("hex");
+  const expiredRun = randomUUID();
+  const expiredToken = randomBytes(32).toString("base64url");
+  const quotaKey = await transaction(async (db) => {
+    await db.query(
+      "insert into studio.paco_runs(run_id,day,action) values ($1,$2,'publish')",
+      [expiredRun, fields.day],
+    );
+    await db.query(
+      `insert into studio.paco_attempts(delivery_id,run_id,token_hash,consent_id,created_at,expires_at)
+       values ($1,$2,$3,$4,now()-interval '3 hours',now()-interval '1 hour')`,
+      [fields.delivery_id, expiredRun, hash(expiredToken), fields.consent_id],
+    );
+    const {
+      rows: [attempt],
+    } = await db.query(
+      "select id from studio.paco_attempts where delivery_id=$1 and run_id=$2",
+      [fields.delivery_id, fields.run_id],
+    );
+    return hash("tiktok:" + attempt.id);
+  }, "make");
+  const limits = () =>
+    transaction(
+      async (db) =>
+        (
+          await db.query<{ key: string; stamp: Date; hits: number }>(
+            "select key,stamp,hits from studio.paco_limits order by key",
+          )
+        ).rows,
+    );
+  const baseline = await limits();
+  assert.equal((await submit(null)).status, 401);
+  assert.equal((await submit("incorrect")).status, 401);
+  assert.equal(
+    (await submit(randomBytes(32).toString("base64url"))).status,
+    401,
+  );
+  assert.equal(
+    (await submit(expiredToken, { run_id: expiredRun })).status,
+    401,
+  );
+  assert.equal((await submit(undefined, { run_id: expiredRun })).status, 401);
+  assert.equal(
+    (await submit(undefined, { delivery_id: youtube.delivery_id })).status,
+    401,
+  );
+  assert.equal((await submit(youtube.receipt_token)).status, 401);
+  assert.equal((await submit(undefined, { account_id: "other" })).status, 401);
+  assert.equal(
+    (await submit(undefined, { consent_id: randomUUID() })).status,
+    401,
+  );
+  assert.deepEqual(await limits(), baseline);
+
+  // Suivre la minute PostgreSQL si le test chevauche un changement de minute.
+  let minute = 0,
+    accepted = 0,
+    rejected = 0;
+  for (let i = 0; i < 250 && rejected < 2; i++) {
+    const response = await submit();
+    const rows = await limits();
+    assert.deepEqual(
+      rows.filter((row) => row.key !== quotaKey),
+      baseline,
+    );
+    const quota = rows.find((row) => row.key === quotaKey);
+    assert.ok(quota);
+    if (minute !== quota.stamp.getTime()) {
+      minute = quota.stamp.getTime();
+      accepted = rejected = 0;
+    }
+    if (accepted < 120) {
+      assert.equal(response.status, 202);
+      accepted++;
+    } else {
+      assert.equal(response.status, 429);
+      rejected++;
+    }
+    assert.equal(quota.hits, accepted);
+  }
+  assert.equal(rejected, 2);
+  const jobs = await transaction((db) =>
+    db.query("select attempt_id from studio.tiktok_jobs"),
+  );
+  assert.equal(jobs.rowCount, 1);
+  assert.equal(hash("tiktok:" + jobs.rows[0].attempt_id), quotaKey);
 }

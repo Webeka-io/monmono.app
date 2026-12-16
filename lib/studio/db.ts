@@ -158,16 +158,17 @@ export async function rateLimit(
   limit: number,
   scope: Scope = "make",
 ) {
+  await transaction((db) => consumeQuota(db, key, limit), scope);
+}
+
+// Keep the quota check on the same connection as the authenticated lookup.
+// The caller must let a 429 abort the transaction so the counter stays capped.
+export async function consumeQuota(db: PoolClient, key: string, limit: number) {
   const hash = createHash("sha256").update(key).digest("hex");
-  await transaction(async (db) => {
-    const res = await db.query(
-      "insert into studio.paco_limits as l (key,stamp,hits) values ($1,date_trunc('minute',now()),1) on conflict(key) do update set stamp=excluded.stamp,hits=case when l.stamp=excluded.stamp then l.hits+1 else 1 end returning hits",
-      [hash],
-    );
-    if (res.rows[0].hits > limit)
-      throw new StudioError(
-        "Trop de demandes. Réessayez dans une minute.",
-        429,
-      );
-  }, scope);
+  const res = await db.query(
+    "insert into studio.paco_limits as l (key,stamp,hits) values ($1,date_trunc('minute',statement_timestamp()),1) on conflict(key) do update set stamp=excluded.stamp,hits=case when l.stamp=excluded.stamp then l.hits+1 else 1 end returning hits",
+    [hash],
+  );
+  if (res.rows[0].hits > limit)
+    throw new StudioError("Trop de demandes. Réessayez dans une minute.", 429);
 }

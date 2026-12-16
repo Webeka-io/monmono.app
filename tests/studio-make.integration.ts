@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import { Client } from "pg";
 import { POST as claim } from "@/app/api/studio-paco/make/v1/claim/route";
 import { POST as result } from "@/app/api/studio-paco/make/v1/result/route";
@@ -84,6 +85,13 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
       ...overrides,
     };
     return body(await makeClaim(request(data), settings));
+  }
+  async function quotas() {
+    return (
+      await db.query(
+        "select key,stamp,hits from studio.paco_limits order by key",
+      )
+    ).rows;
   }
   async function deliveries(slot: string) {
     const { rows } = await db.query(
@@ -249,9 +257,22 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
       async () => {
         const token = winner.instagram.receipt_token;
         const fields = receipt("instagram", "submitted", "12345678901234567");
+        const before = await quotas();
         await submit(fields, randomBytes(32).toString("base64url"), 401);
         await submit(fields, winner.facebook.receipt_token, 401);
+        await submit(
+          { ...fields, delivery_id: winner.facebook.delivery_id },
+          token,
+          401,
+        );
+        await submit({ ...fields, platform: "facebook" }, token, 401);
         await submit({ ...fields, run_id: randomUUID() }, token, 401);
+        await submit({ ...fields, day: "2030-01-16" }, token, 401);
+        assert.deepEqual(
+          await quotas(),
+          before,
+          "Un reçu non authentifié ou mal attribué ne consomme aucun quota",
+        );
         await submit({ ...fields, external_id: "error" }, token, 422);
         await submit(receipt("instagram", "download_failed"), token, 422);
         const accepted = await Promise.all([
@@ -299,7 +320,13 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
           retry.youtube.receipt_token,
           winner.youtube.receipt_token,
         );
+        const before = await quotas();
         await submit(failed, winner.youtube.receipt_token, 409);
+        assert.deepEqual(
+          await quotas(),
+          before,
+          "Un reçu révoqué ne consomme aucun quota",
+        );
         await submit(
           receipt("youtube", "submitted", "YT-1234A_bc", retry),
           retry.youtube.receipt_token,
@@ -339,10 +366,16 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
           "update studio.paco_attempts set created_at=now()-interval '3 hours',expires_at=now()-interval '1 hour' where delivery_id=$1",
           [reply.instagram.delivery_id],
         );
+        const before = await quotas();
         await submit(
           receipt("instagram", "submitted", "11122", reply),
           reply.instagram.receipt_token,
           410,
+        );
+        assert.deepEqual(
+          await quotas(),
+          before,
+          "Un reçu expiré ne consomme aucun quota",
         );
         assert.equal(await reconcileMake(), 1);
         assert.equal(await reconcileMake(), 0);
@@ -402,6 +435,83 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
         assert.equal((await deliveries(other.slotId)).facebook, "unknown");
         assert.equal((await simulate(form(next))).reason, "suspended");
         await db.query("update studio.paco_settings set paused=false");
+      },
+    );
+
+    await t.test(
+      "Quota par tentative authentifiée, rejeu idempotent et plafond indépendant des autres destinations",
+      async () => {
+        const next = "2030-01-18";
+        await makeFixture(t, next);
+        const reply = await simulate(form(next));
+        const ig = receipt("instagram", "submitted", "30118001", reply);
+        const fb = receipt("facebook", "submitted", "30118002", reply);
+        async function quotaKey(deliveryId: string) {
+          const { rows } = await db.query(
+            "select id from studio.paco_attempts where delivery_id=$1 and run_id=$2",
+            [deliveryId, reply.run_id],
+          );
+          assert.equal(rows.length, 1);
+          return createHash("sha256")
+            .update("result:" + rows[0].id)
+            .digest("hex");
+        }
+        const igKey = await quotaKey(ig.delivery_id);
+        const fbKey = await quotaKey(fb.delivery_id);
+        async function hits(key: string) {
+          return (
+            (
+              await db.query(
+                "select hits from studio.paco_limits where key=$1",
+                [key],
+              )
+            ).rows[0]?.hits ?? 0
+          );
+        }
+        // Le quota utilise les minutes civiles de PostgreSQL. Éviter la
+        // frontière de minute pendant les requêtes successives du test.
+        const {
+          rows: [clock],
+        } = await db.query(
+          "select ceil(1000*(60-extract(second from clock_timestamp())))::int as remaining",
+        );
+        if (clock.remaining < 4000) await wait(clock.remaining + 20);
+        const send = (status = 200) =>
+          submit(ig, reply.instagram.receipt_token, status);
+        const before = await quotas();
+        const accepted = await send();
+        assert.equal(await hits(igKey), 1);
+        assert.deepEqual(await send(), accepted);
+        assert.equal(await hits(igKey), 2);
+        assert.deepEqual(
+          (await quotas()).filter((row) => row.key !== igKey),
+          before,
+        );
+        // Préparer le seuil sans 177 allers-retours supplémentaires.
+        await db.query("update studio.paco_limits set hits=179 where key=$1", [
+          igKey,
+        ]);
+        assert.deepEqual(await send(), accepted);
+        assert.equal(await hits(igKey), 180);
+        await send(429);
+        await send(429);
+        assert.equal(await hits(igKey), 180);
+        assert.equal(await hits(fbKey), 0);
+        assert.deepEqual(await submit(fb, reply.facebook.receipt_token), {
+          ok: true,
+          state: "submitted",
+        });
+        assert.equal(await hits(fbKey), 1);
+        assert.equal(await hits(igKey), 180);
+        assert.equal(
+          (
+            await db.query(
+              "select id from studio.paco_events where kind='receipt_submitted' and delivery_id=$1",
+              [ig.delivery_id],
+            )
+          ).rowCount,
+          1,
+        );
       },
     );
 
