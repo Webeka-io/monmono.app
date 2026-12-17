@@ -110,6 +110,10 @@ function ready({ scenario, account, answer }) {
     );
   if (scenario === "home" || scenario === "return")
     return (
+      // Empty Progression has its own primary link to the same intent.
+      // Require the home introduction as well, even during a route change.
+      location.pathname === "/app" &&
+      !!q('main section img[alt="Paco"]') &&
       interactive('main a.primary[href^="/app/paco?intent="]') &&
       (account === "fresh" || !!q('main a[href^="/app/progression?date="]')) &&
       !q('main [role="alert"]')
