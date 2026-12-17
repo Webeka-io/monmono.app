@@ -3,7 +3,8 @@
 import { Dictate } from "@/components/Dictate";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { refreshJournalTabs, useJournal } from "@/components/useJournal";
+import { useNavigationReads } from "@/components/NavigationReads";
+import { useJournal } from "@/components/useJournal";
 import { summary } from "@/lib/journal/presentation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, EllipsisVertical, Mic, Send, Smile, X } from "lucide-react";
@@ -64,6 +65,7 @@ function Conversation() {
   const day = search.get("date") || "";
   const date =
     intent === "revoir" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+  const reads = useNavigationReads();
   const journal = useJournal(userId, date);
   const [changing, setChanging] = useState(false);
   const [voiceId, setVoiceId] = useState<string | null>(null);
@@ -143,13 +145,21 @@ function Conversation() {
     window.addEventListener("hashchange", checkHash, {
       signal: request.signal,
     });
-    fetch("/api/chat", {
-      headers: { "x-student": userId },
-      signal: request.signal,
-      cache: "no-store",
-    })
+    async function historyResponse() {
+      const queued = await reads?.take("/api/chat", userId);
+      if (request.signal.aborted) return;
+      return (
+        queued ??
+        fetch("/api/chat", {
+          headers: { "x-student": userId },
+          signal: request.signal,
+          cache: "no-store",
+        })
+      );
+    }
+    historyResponse()
       .then(async (response) => {
-        if (!response.ok) throw new Error();
+        if (!response?.ok) throw new Error();
         const history = await response.json();
         if (history.conversationId !== userId) throw new Error();
         if (!request.signal.aborted) {
@@ -168,7 +178,7 @@ function Conversation() {
       request.abort();
       sending.current?.abort();
     };
-  }, [userId]);
+  }, [userId, reads]);
 
   // Refresh only the offer, never overwrite a local draft, clip or stream.
   useEffect(() => {
@@ -456,7 +466,7 @@ function Conversation() {
       sending.current = null;
       if (!controller.signal.aborted) {
         journal.refresh();
-        refreshJournalTabs(userId);
+        journal.notifyOthers();
       }
       refreshBalances();
       setPending(false);

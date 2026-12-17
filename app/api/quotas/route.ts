@@ -7,12 +7,13 @@ import { authorized, json, failure } from "@/lib/ai/server";
 
 export const runtime = "nodejs";
 export function GET(req: Request) {
-  return authorized(req, async ({ userId }) => {
+  return authorized(req, async (account) => {
+    const { userId } = account;
     if (req.headers.get("x-student") !== userId || new URL(req.url).search)
       return failure("Vérifie ton compte.", 403);
     if (quotasOffline()) return json({ available: false });
     const [summary, budget] = await Promise.all([
-      quotaSummary(userId),
+      quotaSummary(account),
       availability(),
     ]);
     summary.chat.configured = budget.text && !!gatewaySettings("chat");

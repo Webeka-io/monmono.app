@@ -70,21 +70,23 @@ export function emptyData(): Data {
     theme: null,
   };
 }
+// Formatting a long conversation used to construct a formatter per message
+// on every keystroke. Reuse the locale rules only, never the date itself.
+const parisDay = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" });
+const parisLong = new Intl.DateTimeFormat("fr-FR", {
+  timeZone: "Europe/Paris",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
 export function today(now = new Date()) {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(
-    now,
-  );
+  return parisDay.format(now);
 }
 export function frenchDate(iso: string) {
-  return new Date(iso.length === 10 ? iso + "T12:00Z" : iso).toLocaleDateString(
-    "fr-FR",
-    {
-      timeZone: "Europe/Paris",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    },
-  );
+  const date = new Date(iso.length === 10 ? iso + "T12:00Z" : iso);
+  return Number.isNaN(date.valueOf())
+    ? date.toString()
+    : parisLong.format(date);
 }
 export const attemptSchema = z.object({
   id: z.uuid(),

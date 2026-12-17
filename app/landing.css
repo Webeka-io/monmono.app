@@ -177,6 +177,16 @@ body:has(.landing dialog[open]) {
   .login {
     font-size: clamp(0.95rem, 1.09vw, 1.03rem);
   }
+  /* Reserve the longer label while checking the session. */
+  .login span {
+    display: grid;
+    text-align: center;
+  }
+  .login span::after {
+    content: "Se connecter";
+    visibility: hidden;
+    height: 0;
+  }
   .hamburger {
     display: none;
   }

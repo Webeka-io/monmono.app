@@ -14,14 +14,19 @@ import ui from "./journal.module.css";
 
 type Journal = ReturnType<typeof useJournal>;
 
-function dayLabel(date: string) {
-  const local = new Date(date + "T12:00Z").toLocaleDateString("fr-FR", {
+const dayFormat = (year: boolean) =>
+  new Intl.DateTimeFormat("fr-FR", {
     timeZone: "Europe/Paris",
     weekday: "long",
     day: "numeric",
     month: "long",
-    ...(date.slice(0, 4) !== today().slice(0, 4) && { year: "numeric" }),
+    ...(year && { year: "numeric" }),
   });
+const recent = dayFormat(false);
+const older = dayFormat(true);
+function dayLabel(date: string) {
+  const format = date.slice(0, 4) === today().slice(0, 4) ? recent : older;
+  const local = format.format(new Date(date + "T12:00Z"));
   return local[0].toUpperCase() + local.slice(1);
 }
 
@@ -135,6 +140,7 @@ function Entry({
           </p>
         )}
         <Link
+          prefetch={false}
           className={ui.chatLink}
           href={`/app/paco?intent=revoir&date=${day.date}`}
         >
@@ -344,7 +350,11 @@ export default function Journal({ requested }: { requested?: string }) {
               Tu retrouveras ici ce que tu as réussi et ce que tu peux
               travailler.
             </p>
-            <Link href="/app/paco?intent=raconter" className="primary">
+            <Link
+              prefetch={false}
+              href="/app/paco?intent=raconter"
+              className="primary"
+            >
               <MessageCircle size={19} aria-hidden /> Parler à Paco
             </Link>
             {!preferences.journal && (

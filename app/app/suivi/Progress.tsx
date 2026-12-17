@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ReservedOption, FirstDebrief } from "@/components/PremiumInvite";
 import { Objectives, type ProgressSummary } from "./Objectives";
 import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
@@ -16,7 +16,7 @@ import {
   lessonActivity,
   type Observation,
 } from "@/lib/progression";
-import { frenchDate, today } from "@/lib/model";
+import { frenchDate, today, type Attempt } from "@/lib/model";
 
 const origins = {
   ...noteOrigins,
@@ -94,9 +94,43 @@ function SkillHistory() {
 }
 
 function ChallengeHistory() {
-  const { attempts, rights, data, plan } = useStudent();
-  const { first, retries, rows } = theoryHistory(attempts);
-  const all = rights.fullHistory && attempts.length < 1000;
+  const { userId, attempts, rights, data, plan } = useStudent();
+  const [history, setHistory] = useState<Attempt[]>([]);
+  const [status, setStatus] = useState<
+    "loading" | "error" | "more" | "complete"
+  >("loading");
+  const last = history.at(-1);
+  useEffect(() => {
+    if (!rights.fullHistory || status !== "loading") return;
+    const controller = new AbortController();
+    const query = last
+      ? "?" + new URLSearchParams({ before: last.created_at, id: last.id })
+      : "";
+    fetch("/api/attempt" + query, {
+      headers: { "x-student": userId },
+      signal: controller.signal,
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          if (!controller.signal.aborted && response.status === 403)
+            setHistory([]);
+          throw Error();
+        }
+        const page: { rows: Attempt[]; more: boolean } = await response.json();
+        if (controller.signal.aborted) return;
+        setHistory((previous) => previous.concat(page.rows));
+        setStatus(page.more ? "more" : "complete");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setStatus("error");
+      });
+    return () => controller.abort();
+  }, [rights.fullHistory, userId, last, status]);
+  const { first, retries, rows } = theoryHistory(
+    rights.fullHistory ? history : attempts,
+  );
+  const all = rights.fullHistory && status === "complete";
   const [filter, setFilter] = useState("");
   const filtered =
     rows.length > 1 && filter
@@ -109,16 +143,16 @@ function ChallengeHistory() {
         Les réponses aux exercices mesurent tes connaissances théoriques. Elles
         ne changent pas ton bilan de conduite.
       </p>
-      {!rows.length ? (
+      {!rows.length && (!rights.fullHistory || all) ? (
         <Link className="link" href="/app/entrainement">
           Découvrir les exercices
         </Link>
-      ) : (
+      ) : rows.length ? (
         <>
           {!all && (
             <small className="muted">
               {rights.fullHistory
-                ? "Les 1 000 derniers résultats."
+                ? `Les ${rows.length.toLocaleString("fr-FR")} derniers résultats.`
                 : "Ton dernier résultat."}
             </small>
           )}
@@ -206,7 +240,27 @@ function ChallengeHistory() {
             );
           })}
         </>
-      )}
+      ) : null}
+      {rights.fullHistory &&
+        !all &&
+        (status === "loading" ? (
+          <p role="status">Chargement des résultats…</p>
+        ) : (
+          <>
+            {status === "error" && (
+              <p role="alert">Impossible de charger tes résultats.</p>
+            )}
+            <button
+              type="button"
+              className="link"
+              onClick={() => setStatus("loading")}
+            >
+              {status === "error"
+                ? "Réessayer"
+                : "Voir les résultats précédents"}
+            </button>
+          </>
+        ))}
     </section>
   );
 }
@@ -216,7 +270,7 @@ export default function Progression({
 }: {
   initial: ProgressSummary;
 }) {
-  const { data, rights } = useStudent();
+  const { data, rights, attempts } = useStudent();
   const goal = activeGoal(data);
   const initial = data.profile.initialMinutes;
   const { minutes, timed } = lessonActivity(data.lessons, today());
@@ -293,7 +347,7 @@ export default function Progression({
       <Link href="/app/parametres" className="link">
         Corriger ou oublier un souvenir
       </Link>
-      <ChallengeHistory />
+      <ChallengeHistory key={String(rights.fullHistory) + attempts[0]?.id} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigationReads } from "./NavigationReads";
 import type { Day } from "@/lib/journal/facts";
 
 const empty = {
@@ -20,11 +21,15 @@ export function refreshJournalTabs(userId: string) {
   }
 }
 
-export function useJournal(userId: string, date?: string) {
-  const [state, set] = useState({ ...empty, userId });
-  const [loading, busy] = useState(true);
+type HomeSeed = Pick<State, "days" | "preferences">;
+
+export function useJournal(userId: string, date?: string, seed?: HomeSeed) {
+  const reads = useNavigationReads();
+  const [state, set] = useState({ ...empty, ...seed, userId });
+  const [loading, busy] = useState(!seed);
   const [error, warn] = useState("");
   const request = useRef({ seq: 0 });
+  const channel = useRef<BroadcastChannel | null>(null);
   const read = useCallback(
     async (before?: string) => {
       const seq = ++request.current.seq;
@@ -33,12 +38,17 @@ export function useJournal(userId: string, date?: string) {
         const query = new URLSearchParams(
           before ? { before } : date ? { date } : {},
         );
-        const res = await fetch("/api/journal?" + query, {
-          headers: { "x-student": userId },
-          cache: "no-store",
-        });
+        const res =
+          (!before && !date
+            ? await reads?.take("/api/journal?", userId)
+            : undefined) ??
+          (await fetch("/api/journal?" + query, {
+            headers: { "x-student": userId },
+            cache: "no-store",
+          }));
         if (seq !== request.current.seq) return;
         if (res.status === 401 || res.status === 403) {
+          window.dispatchEvent(new Event("mm:check-session"));
           set({ ...empty, userId });
           warn("Compte à vérifier. Recharge ton espace.");
           return;
@@ -67,34 +77,48 @@ export function useJournal(userId: string, date?: string) {
         if (seq === request.current.seq) busy(false);
       }
     },
-    [userId, date],
+    [userId, date, reads],
   );
   const refresh = useCallback(() => {
     void read();
   }, [read]);
   useEffect(() => {
     const sequence = request.current;
-    const timer = setTimeout(refresh, 0);
+    // The server seed is a single day for the initial home render only.
+    // Other views and subsequent visits always read a fresh journal.
+    const timer = seed ? undefined : setTimeout(refresh, 0);
     const check = () => {
       if (document.visibilityState === "visible") refresh();
     };
+    // The first pageshow used to race the initial read on fast connections.
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) check();
+    };
     window.addEventListener("online", refresh);
-    window.addEventListener("pageshow", check);
+    window.addEventListener("pageshow", restore);
     document.addEventListener("visibilitychange", check);
-    const channel =
+    const listener =
       typeof BroadcastChannel !== "undefined"
         ? new BroadcastChannel("paco-" + userId)
         : null;
-    if (channel) channel.onmessage = check;
+    if (listener) listener.onmessage = check;
+    channel.current = listener;
     return () => {
       ++sequence.seq;
       clearTimeout(timer);
-      channel?.close();
+      listener?.close();
+      channel.current = null;
       window.removeEventListener("online", refresh);
-      window.removeEventListener("pageshow", check);
+      window.removeEventListener("pageshow", restore);
       document.removeEventListener("visibilitychange", check);
     };
-  }, [userId, refresh]);
+  }, [userId, refresh, seed]);
+  // Use the subscriber's own channel to avoid echoing our write back into
+  // a second local GET. Other tabs and other listeners still receive it.
+  function notifyOthers() {
+    if (channel.current) channel.current.postMessage("refresh");
+    else refreshJournalTabs(userId);
+  }
   async function save(patch: object) {
     try {
       const res = await fetch("/api/journal", {
@@ -107,7 +131,7 @@ export function useJournal(userId: string, date?: string) {
         warn((await res.json()).error || problem);
         return false;
       }
-      refreshJournalTabs(userId);
+      notifyOthers();
       await read();
       return true;
     } catch {
@@ -119,6 +143,7 @@ export function useJournal(userId: string, date?: string) {
   return {
     ...current,
     loading,
+    notifyOthers,
     error,
     refresh,
     loadMore: () => {

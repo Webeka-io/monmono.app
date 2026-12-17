@@ -54,6 +54,13 @@ async function request(userId: string, command: Command): Promise<PushStatus> {
     body: JSON.stringify(command),
     signal: AbortSignal.timeout(15000),
   });
+  // Logout can race the initial render, before the tab listens for focus.
+  // A refused installation check is only a hint, never a logout decision.
+  if (
+    response.status === 403 &&
+    (command.action === "read" || command.action === "reconcile")
+  )
+    window.dispatchEvent(new Event("mm:check-session"));
   const value = await response.json();
   if (!response.ok || !value.settings)
     throw Error(

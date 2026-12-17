@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createHash, randomUUID } from "node:crypto";
 import {
   quotaRules,
@@ -6,7 +7,7 @@ import {
   type QuotaSummary,
 } from "./billing/quotas";
 import type { Json } from "./database.types";
-import { admin, sessionClient } from "@/lib/server";
+import { admin, sessionClient, type VerifiedAccount } from "@/lib/server";
 import {
   AccessError,
   billingConfig,
@@ -74,28 +75,36 @@ export async function planWithPeriod(userId: string) {
     paid: planFor(row, false) === "premium" ? row : null,
   };
 }
-async function featureAccess(userId: string) {
+// In a render, layout and protected pages use the same verified account.
+// Other callers with only an ID still need a separate trial identity check.
+type Student = string | VerifiedAccount;
+const featureAccess = cache(async function featureAccess(student: Student) {
+  const userId = typeof student === "string" ? student : student.userId;
   const row = await entitlement(userId);
   const grant = planFor(row);
   let until: string | null = null;
   if (canTryPremium(grant, row)) {
-    const db = await sessionClient();
-    const {
-      data: { user },
-      error,
-    } = await db.auth.getUser();
-    if (error || user?.id !== userId)
-      throw new AccessError(
-        503,
-        "Tes droits sont temporairement indisponibles.",
-      );
-    until = trialUntil(user);
+    if (typeof student !== "string") {
+      until = trialUntil(student.trialUser);
+    } else {
+      const db = await sessionClient();
+      const {
+        data: { user },
+        error,
+      } = await db.auth.getUser();
+      if (error || user?.id !== userId)
+        throw new AccessError(
+          503,
+          "Tes droits sont temporairement indisponibles.",
+        );
+      until = trialUntil(user);
+    }
   }
   const plan: Plan = until ? "premium" : grant;
   return { row, plan, until };
-}
-export async function getPlan(userId: string): Promise<Plan> {
-  return (await featureAccess(userId)).plan;
+});
+export async function getPlan(student: Student): Promise<Plan> {
+  return (await featureAccess(student)).plan;
 }
 export function publicMembership(config = billingConfig()): Membership {
   return {
@@ -116,8 +125,9 @@ export function publicMembership(config = billingConfig()): Membership {
 }
 // Read both views from one snapshot so a request crossing the boundary
 // cannot advertise an active trial while returning free permissions.
-export async function studentAccess(userId: string) {
-  const { row, plan, until } = await featureAccess(userId);
+export async function studentAccess(student: Student) {
+  const userId = typeof student === "string" ? student : student.userId;
+  const { row, plan, until } = await featureAccess(student);
   const billing = await membership(userId, row, plan, until);
   return { plan, billing };
 }
@@ -294,8 +304,11 @@ async function quotaAction(userId: string, input: Json) {
   return data;
 }
 
-export async function quotaSummary(userId: string): Promise<QuotaSummary> {
-  const plan = await getPlan(userId);
+export async function quotaSummary(
+  student: VerifiedAccount,
+): Promise<QuotaSummary> {
+  const { userId } = student;
+  const plan = await getPlan(student);
   const data = await quotaAction(userId, {
     ...quotaConfig(),
     action: "read",
