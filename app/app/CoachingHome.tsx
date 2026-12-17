@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarDays, ChevronRight } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { useNavigationReads } from "@/components/NavigationReads";
 import { useJournal } from "@/components/useJournal";
 import { lessonReminder } from "@/lib/v2/coaching";
 import { studentGoal } from "@/lib/journal/priority";
@@ -19,6 +20,7 @@ function concise(text: string) {
 }
 
 export default function CoachingHome() {
+  const reads = useNavigationReads();
   const { data, userId, rights, home } = useStudent();
   const { days, error, pending, loading, refresh } = useJournal(
     userId,
@@ -74,6 +76,8 @@ export default function CoachingHome() {
             </>
           )}
           <Link
+            prefetch={false}
+            onNavigate={() => reads?.navigate("/app/paco")}
             className="primary"
             href={
               canPrepare
@@ -85,6 +89,8 @@ export default function CoachingHome() {
             <ArrowRight aria-hidden size={19} />
           </Link>
           <Link
+            prefetch={false}
+            onNavigate={() => reads?.navigate("/app/paco")}
             className="link"
             href={
               canPrepare
@@ -119,7 +125,11 @@ export default function CoachingHome() {
                 concise(last.facts[0].excerpt)}
             </p>
           </div>
-          <Link className="link" href={`/app/progression?date=${last.date}`}>
+          <Link
+            prefetch={false}
+            className="link"
+            href={`/app/progression?date=${last.date}`}
+          >
             Voir mon bilan <ChevronRight size={17} aria-hidden />
           </Link>
         </section>

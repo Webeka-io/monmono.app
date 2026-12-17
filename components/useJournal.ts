@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigationReads } from "./NavigationReads";
 import type { Day } from "@/lib/journal/facts";
 
 const empty = {
@@ -23,6 +24,7 @@ export function refreshJournalTabs(userId: string) {
 type HomeSeed = Pick<State, "days" | "preferences">;
 
 export function useJournal(userId: string, date?: string, seed?: HomeSeed) {
+  const reads = useNavigationReads();
   const [state, set] = useState({ ...empty, ...seed, userId });
   const [loading, busy] = useState(!seed);
   const [error, warn] = useState("");
@@ -36,10 +38,14 @@ export function useJournal(userId: string, date?: string, seed?: HomeSeed) {
         const query = new URLSearchParams(
           before ? { before } : date ? { date } : {},
         );
-        const res = await fetch("/api/journal?" + query, {
-          headers: { "x-student": userId },
-          cache: "no-store",
-        });
+        const res =
+          (!before && !date
+            ? await reads?.take("/api/journal?", userId)
+            : undefined) ??
+          (await fetch("/api/journal?" + query, {
+            headers: { "x-student": userId },
+            cache: "no-store",
+          }));
         if (seq !== request.current.seq) return;
         if (res.status === 401 || res.status === 403) {
           set({ ...empty, userId });
@@ -70,7 +76,7 @@ export function useJournal(userId: string, date?: string, seed?: HomeSeed) {
         if (seq === request.current.seq) busy(false);
       }
     },
-    [userId, date],
+    [userId, date, reads],
   );
   const refresh = useCallback(() => {
     void read();

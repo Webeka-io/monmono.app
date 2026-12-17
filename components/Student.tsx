@@ -6,6 +6,12 @@ import { House, MessagesSquare, BookOpen, UserRound } from "lucide-react";
 import { ReminderProvider } from "./Reminders";
 import { StudentAnalytics } from "./WebAnalytics";
 import ui from "./Student.module.css";
+import {
+  NavigationReads,
+  useNavigationReads,
+  useWarmLinks,
+} from "./NavigationReads";
+import { navigationReads } from "@/lib/navigation-reads";
 import { Brand } from "./Brand";
 import type { Day } from "@/lib/journal/facts";
 import type { bootstrap } from "@/lib/student-server";
@@ -50,6 +56,8 @@ const tabs = [
 ] as const;
 function Navigation({ path }: { path: string }) {
   const { data } = useStudent();
+  const warm = useWarmLinks();
+  const reads = useNavigationReads();
   return (
     <header className={`top ${ui.header}`}>
       <div className="bar">
@@ -59,6 +67,10 @@ function Navigation({ path }: { path: string }) {
             <Link
               key={url}
               href={url}
+              prefetch={warm && path !== url && url !== "/app"}
+              onNavigate={() => {
+                if (path !== url) reads?.navigate(url);
+              }}
               aria-label={label}
               aria-current={path === url ? "page" : undefined}
             >
@@ -71,6 +83,7 @@ function Navigation({ path }: { path: string }) {
           aria-label="Paramètres"
           aria-current={path === "/app/parametres" ? "page" : undefined}
           className="profile"
+          prefetch={false}
           href="/app/parametres"
         >
           {data.profile.name.slice(0, 1).toUpperCase() || (
@@ -180,6 +193,8 @@ export function StudentProvider({
   analyticsEnabled?: boolean;
 }) {
   const path = usePathname();
+  const [reads] = useState(() => navigationReads(initial.userId));
+  useEffect(() => reads.clear, [reads]);
   const onRoad = path === "/app/progression/route";
   const inChat = path === "/app/paco";
   const standalone = onRoad || inChat;
@@ -260,6 +275,12 @@ export function StudentProvider({
           signal: controller.signal,
           cache: "no-store",
         });
+        if (response.status === 403 && !controller.signal.aborted) {
+          // A different tab may have signed out or switched the account.
+          reads.clear();
+          window.location.reload();
+          return;
+        }
         if (!response.ok) return;
         const { plan, rights, billing } = await response.json();
         if (!controller.signal.aborted && plan && rights && billing) {
@@ -291,7 +312,7 @@ export function StudentProvider({
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [welcome, onRoad, initial.userId, initial.billing.trialUntil]);
+  }, [welcome, onRoad, initial.userId, initial.billing.trialUntil, reads]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",
@@ -360,49 +381,51 @@ export function StudentProvider({
     }
   }
   return (
-    <Context.Provider
-      value={{
-        ...current,
-        home,
-        firstLessonId,
-        replyAudio,
-        setReplyAudio,
-        save,
-        busy,
-        attempt,
-      }}
-    >
-      {analyticsEnabled && current.data.profile.analytics && (
-        <StudentAnalytics />
-      )}
-      <div className={inChat ? "student paco-shell" : "student"}>
-        {welcome ? (
-          <div className="bar">
-            <Brand />
-            <form action="/auth/logout" method="post">
-              <button className="link">Se déconnecter</button>
-            </form>
-          </div>
-        ) : (
-          !onRoad && <Navigation path={path} />
+    <NavigationReads value={reads}>
+      <Context.Provider
+        value={{
+          ...current,
+          home,
+          firstLessonId,
+          replyAudio,
+          setReplyAudio,
+          save,
+          busy,
+          attempt,
+        }}
+      >
+        {analyticsEnabled && current.data.profile.analytics && (
+          <StudentAnalytics />
         )}
-        <main className={standalone ? undefined : layout}>
-          {!onRoad && error && (
-            <p className={inChat ? ui.chatAlert : "panel"} role="alert">
-              {error}
-            </p>
-          )}
-          {showPrompts && path !== "/app" && <Invitation />}
-          {welcome || !showPrompts ? (
-            children
+        <div className={inChat ? "student paco-shell" : "student"}>
+          {welcome ? (
+            <div className="bar">
+              <Brand />
+              <form action="/auth/logout" method="post">
+                <button className="link">Se déconnecter</button>
+              </form>
+            </div>
           ) : (
-            <ReminderProvider userId={current.userId} offer={offer}>
-              {children}
-              {path === "/app" && <Invitation />}
-            </ReminderProvider>
+            !onRoad && <Navigation path={path} />
           )}
-        </main>
-      </div>
-    </Context.Provider>
+          <main className={standalone ? undefined : layout}>
+            {!onRoad && error && (
+              <p className={inChat ? ui.chatAlert : "panel"} role="alert">
+                {error}
+              </p>
+            )}
+            {showPrompts && path !== "/app" && <Invitation />}
+            {welcome || !showPrompts ? (
+              children
+            ) : (
+              <ReminderProvider userId={current.userId} offer={offer}>
+                {children}
+                {path === "/app" && <Invitation />}
+              </ReminderProvider>
+            )}
+          </main>
+        </div>
+      </Context.Provider>
+    </NavigationReads>
   );
 }

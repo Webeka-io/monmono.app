@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useNavigationReads } from "./NavigationReads";
 import { parisTime } from "@/lib/billing/presentation";
 import {
   quotaVersion,
@@ -24,6 +25,7 @@ export function refreshBalances() {
 // Refresh when this device finishes an operation or comes back to the app.
 // Only the server can decide whether a request is still permitted.
 export function usePacoQuotas(student: string, enabled = true): Snapshot {
+  const reads = useNavigationReads();
   const [record, setRecord] = useState<{
     student: string;
     balances: Snapshot;
@@ -40,12 +42,14 @@ export function usePacoQuotas(student: string, enabled = true): Snapshot {
       pending = new AbortController();
       const signal = AbortSignal.any([pending.signal, lifecycle.signal]);
       try {
-        const res = await fetch("/api/quotas", {
-          cache: "no-store",
-          redirect: "error",
-          headers: { "x-student": student },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-        });
+        const res =
+          (await reads?.take("/api/quotas", student)) ??
+          (await fetch("/api/quotas", {
+            cache: "no-store",
+            redirect: "error",
+            headers: { "x-student": student },
+            signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+          }));
         if (!res.ok) throw Error();
         const balances: QuotaSummary = await res.json();
         if (
@@ -81,7 +85,7 @@ export function usePacoQuotas(student: string, enabled = true): Snapshot {
       lifecycle.abort();
       window.clearTimeout(timer);
     };
-  }, [student, enabled]);
+  }, [student, enabled, reads]);
   return record?.student === student && enabled ? record.balances : undefined;
 }
 
