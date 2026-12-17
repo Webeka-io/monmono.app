@@ -25,7 +25,9 @@
     "studio:week": "tsx --env-file-if-exists=.env.local worker/simulate.ts",
     "studio:library": "tsx --env-file-if-exists=.env.local worker/library-cli.ts",
     "studio:worker": "tsx --env-file-if-exists=.env.local worker/runner.ts",
-    "studio:admin": "tsx --env-file-if-exists=.env.local scripts/studio-admin.ts"
+    "studio:admin": "tsx --env-file-if-exists=.env.local scripts/studio-admin.ts",
+    "bench": "tsx --env-file-if-exists=.env.local scripts/perf/bench.mjs",
+    "bench:compare": "node scripts/perf/compare.mjs"
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.167",
