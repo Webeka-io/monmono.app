@@ -15,8 +15,10 @@ function Information() {
         les noms et coordonnées.
       </p>
       <p>
-        Tu peux continuer sans IA et retirer ton accord dans tes paramètres. Les
-        appels demandent un accord séparé.{" "}
+        Si tu choisis d’écouter une réponse, ElevenLabs reçoit son texte via
+        Vercel AI Gateway. Les appels demandent un accord séparé. Tu peux
+        continuer sans IA. Retirer ton accord efface les bilans automatiques de
+        Paco.{" "}
         <a
           className="link"
           href="/confidentialite"
@@ -42,9 +44,9 @@ export function PacoChoice({
     <section className="stack" id="accord-ia">
       <h3>L’aide de Paco</h3>
       <p>
-        Quand l’IA est disponible, Paco te propose en premier d’analyser ton
-        bilan ou de corriger ta réponse à l’oral. C’est toi qui décides de
-        chaque envoi.
+        Écris à Paco ou dicte ton message, puis relis-le avant de l’envoyer. Si
+        tu actives aussi les bilans, Paco utilise tes prochains récits pour
+        préparer un journal que tu peux corriger.
       </p>
       <Information />
       <label>
@@ -61,11 +63,17 @@ export function PacoChoice({
 }
 
 // Save only the persisted profile, never a draft currently being edited.
-export function ActivatePaco({ onActivated }: { onActivated?: () => void }) {
+export function ActivatePaco({
+  onActivated,
+  initiallyOpen = false,
+}: {
+  onActivated?: () => void;
+  initiallyOpen?: boolean;
+}) {
   const { data, save, busy } = useStudent();
   if (data.profile.ai) return null;
   return (
-    <details>
+    <details open={initiallyOpen}>
       <summary>Activer l’aide IA de Paco</summary>
       <div className="stack">
         <p>

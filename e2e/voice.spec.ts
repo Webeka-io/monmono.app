@@ -199,15 +199,18 @@ test("Paco Vocal · préparation, interruption, correction, arrêt et confirmati
         .check();
     };
     await page.goto(origin + "/app", { waitUntil: "networkidle" });
+    await expect(button("Appeler Paco")).toHaveCount(0);
+    await page.getByRole("link", { name: "Paco", exact: true }).click();
+    await expect(button("Appeler Paco")).toHaveCount(0);
+    await button("Infos de la conversation").click();
     await button("Appeler Paco").click();
     await expect(page.getByText("2 min offertes à vie")).toBeVisible();
     for (const width of [320, 390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: width === 320 ? 680 : 852 });
-      await expect(page.getByRole("dialog")).toBeVisible();
+      const dialog = page.getByRole("dialog", { name: "Appeler Paco" });
+      await expect(dialog).toBeVisible();
       expect(
-        await page
-          .getByRole("dialog")
-          .evaluate((n) => n.scrollWidth - n.clientWidth),
+        await dialog.evaluate((n) => n.scrollWidth - n.clientWidth),
       ).toBeLessThan(3);
       await shot("preparation-" + width);
     }
@@ -290,12 +293,17 @@ test("Paco Vocal · préparation, interruption, correction, arrêt et confirmati
     expect(endState.remaining).toBeLessThan(120);
     expect(endState.remaining).toBeGreaterThan(0);
     expect(attempts).toBe(1);
-    await page.goto(origin + "/app/paco", { waitUntil: "networkidle" });
+    await expect(page).toHaveURL(origin + "/app");
+    await page.getByRole("link", { name: "Paco", exact: true }).click();
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEditable();
     await page.evaluate(() => {
       (window as unknown as { voiceMeter: { deny: boolean } }).voiceMeter.deny =
         false;
     });
-    await button("Appeler").click();
+    await button("Infos de la conversation").click();
+    await button("Appeler Paco").click();
     await prepare();
     await start.click();
     await expect(input).toBeEnabled();

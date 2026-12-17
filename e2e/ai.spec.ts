@@ -68,10 +68,11 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await expect(page.getByText("Préparer ma question à l’écrit")).toHaveCount(
       0,
     );
-    const chatPosts: string[] = [];
+    await expect(page.getByText("Réponse du test local")).toBeVisible();
+    const chatPosts: unknown[] = [];
     page.on("request", (r) => {
       if (r.url().endsWith("/api/chat") && r.method() === "POST")
-        chatPosts.push(r.url());
+        chatPosts.push(r.postDataJSON());
     });
     const composer = page.getByRole("textbox", {
       name: "Message",
@@ -80,7 +81,12 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await composer.fill("Combien d’heures ai-je déclaré ?");
     await composer.press("Enter");
     await expect(page.getByText(/aucune durée dans ton suivi/)).toBeVisible();
-    expect(chatPosts).toHaveLength(0);
+    expect(chatPosts).toEqual([
+      expect.objectContaining({
+        localOnly: true,
+        text: "Combien d’heures ai-je déclaré ?",
+      }),
+    ]);
     await page
       .getByRole("button", { name: "Ajouter à mon suivi" })
       .first()
@@ -93,7 +99,14 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await expect(
       page.getByText("Élément ajouté à", { exact: false }),
     ).toBeVisible();
-    await page.goto("/app/preparation");
+    await page.goto("/app/paco#preparation");
+    await page.reload();
+    await expect(
+      page.getByText(/Que voudrais-tu travailler avec ton moniteur/),
+    ).toBeVisible();
+    await expect(composer).toBeEditable();
+    await expect(page.getByText("Réponse du test local")).toBeVisible();
+    await page.goto("/app/preparation?fiche=1");
     await page.getByRole("button", { name: /préparé ma leçon/ }).click();
     await expect(page.getByText(/Préparation notée/)).toBeVisible();
     await page.reload();
@@ -129,10 +142,7 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
       sent++;
       return route.fulfill({ json: { text: "J’ai réussi à me garé." } });
     });
-    await page.getByRole("link", { name: "Retour à l’accueil" }).click();
-    await page
-      .getByRole("link", { name: "Je viens de finir ma leçon" })
-      .click();
+    await page.goto("/app/debrief");
     const record = page.getByRole("button", { name: "Enregistrer un vocal" });
     await expect(record).toBeVisible();
     await page.evaluate(() => {
@@ -222,7 +232,15 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
             ],
           },
         });
-      ids.push(req.postDataJSON().id);
+      const turn = req.postDataJSON();
+      ids.push(turn.id);
+      if (ids.length === 3) {
+        expect(turn).toMatchObject({ localOnly: true, text, id: ids[0] });
+        return route.fulfill({
+          json: { answer: "Réponse locale après épuisement." },
+        });
+      }
+      expect(turn.localOnly).toBeUndefined();
       if (ids.length === 1)
         return route.fulfill({
           status: 503,
@@ -258,15 +276,31 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await expect(draft).toHaveValue(text);
     await page.getByRole("button", { name: "Réessayer", exact: true }).click();
     await expect(
-      page.getByText(/Limite atteinte.*15 janvier 2027/),
+      page.getByText(/Limite de réponses IA atteinte/),
     ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Infos de la conversation" })
+      .click();
+    await expect(
+      page
+        .getByRole("dialog")
+        .locator("p[role=status]")
+        .filter({ hasText: /Limite atteinte.*15 janvier 2027/ }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Fermer", exact: true }).click();
     await expect(draft).toHaveValue(text);
     await expect(
       page.getByRole("button", { name: "Réessayer", exact: true }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0]);
     expect(ids[0]).not.toBe(interrupted);
+    await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+    await expect(
+      page.getByText("Réponse locale après épuisement."),
+    ).toBeVisible();
+    await expect(draft).toHaveValue("");
+    expect(ids).toHaveLength(3);
   } finally {
     await db.auth.admin.deleteUser(user_id);
   }

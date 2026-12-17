@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ReservedOption } from "@/components/PremiumInvite";
+import { ReservedOption, FirstDebrief } from "@/components/PremiumInvite";
 import { Objectives, type ProgressSummary } from "./Objectives";
 import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
 import { useStudent } from "@/components/Student";
@@ -243,6 +243,10 @@ export default function Progression({
   return (
     <>
       <h1>Mon suivi</h1>
+      <Link href="/app/progression" className="link">
+        Retour à mes bilans
+      </Link>
+      <FirstDebrief />
       <section className="panel stack">
         <h2>
           <Flag /> Prochain objectif

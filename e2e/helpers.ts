@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
+import { emptyData } from "../lib/model";
 import type { Database } from "../lib/database.types";
 
+export const localOrigin =
+  "http://127.0.0.1:" +
+  (process.env.MM_LOCAL_PORT === "3011" ? "3011" : "3000");
 const localAPI = "http://127.0.0.1:54321";
 const mailpit = "http://127.0.0.1:54324/api/v1";
 
@@ -84,10 +88,57 @@ export async function signup(page: Page, pilot = true) {
     }
     await page.goto(await mailLink(email, "signup"));
     await expect(page).toHaveURL(/\/bienvenue$/);
-    await page.waitForLoadState("networkidle");
+    await expect(
+      page.getByRole("button", { name: "Accéder à mon espace" }),
+    ).toBeEnabled();
     return { email, password, userId };
   } catch (error) {
     await db.auth.admin.deleteUser(userId);
     throw error;
+  }
+}
+
+export async function withStudent(
+  page: Page,
+  run: (
+    userId: string,
+    login: { email: string; password: string },
+  ) => Promise<void>,
+  pilot = true,
+) {
+  const origin = localOrigin;
+  const db = admin();
+  const email = randomUUID() + "@example.test";
+  const password = randomUUID();
+  const account = await db.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (account.error) throw account.error;
+  const user_id = account.data.user.id;
+  try {
+    const data = emptyData();
+    Object.assign(data.profile, {
+      name: "Camille",
+      stage: "learning",
+      ready: true,
+      ai: true,
+      gearbox: "manual",
+    });
+    expect(
+      (await db.from("profiles").insert({ user_id, data })).error,
+    ).toBeNull();
+    expect(
+      (await db.from("entitlements").upsert({ user_id, pilot })).error,
+    ).toBeNull();
+    const res = await page.request.post("/auth/session", {
+      headers: { origin },
+      data: { mode: "login", email, password, next: "/app" },
+    });
+    expect(res.ok()).toBe(true);
+    await run(user_id, { email, password });
+  } finally {
+    await db.auth.admin.deleteUser(user_id);
   }
 }

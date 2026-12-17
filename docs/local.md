@@ -41,10 +41,24 @@ LUCAS_ID=$(docker exec supabase_db_monmono psql -U postgres -d postgres -Atc "se
 node --env-file=.env.local scripts/local-pilot.mjs grant "$LUCAS_ID"
 ```
 
-Actualiser l’espace de l’élève avec `PILOT_ENABLED=true`. Choisir boîte manuelle, 12 heures initiales et la date du vendredi suivant pour la prochaine leçon. Les séances ultérieures seront comptées séparément. La commande suivante révoque le droit dans le même terminal en conservant les données.
+Actualiser l’espace de l’élève avec `PILOT_ENABLED=true`. À l’arrivée, choisir « Je prends des leçons » et « Boîte manuelle ». Dans les paramètres accessibles depuis l’avatar, renseigner les 12 heures initiales et la date du vendredi suivant pour la prochaine leçon. Les séances ultérieures seront comptées séparément. La commande suivante révoque le droit dans le même terminal en conservant les données.
 
 ```sh
 node --env-file=.env.local scripts/local-pilot.mjs revoke "$LUCAS_ID"
 ```
 
 Le script accepte aussi l’UUID d’un autre compte de test local déjà confirmé. Il ne modifie que le droit pilote et ne confère aucun rôle administratif.
+
+## Recette du parcours élève
+
+Sur la pile Supabase locale, sans identifiants de fournisseur IA ni autorisation de dépenses, arrêter le serveur de développement avant la compilation. Exécuter `pnpm build`, puis `pnpm start --hostname 127.0.0.1`. Depuis un deuxième terminal, lancer la suite avec `pnpm e2e`. Les parcours utilisent des comptes fictifs isolés et les suppriment après exécution. Les tests de la réponse locale vérifient que le serveur déclare le fournisseur indisponible avant tout envoi.
+
+Pour comparer les écrans et le clavier, lancer uniquement les parcours concernés avec les captures activées.
+
+```sh
+PACO_JOURNAL_SHOTS=docs/captures PACO_CHAT_SHOTS=test-results/chat pnpm e2e e2e/journal.spec.ts e2e/paco-chat.spec.ts
+```
+
+- Les captures d’Accueil et de Paco sont en 390 × 844 et celle de Progression en 430 × 932. Les autres largeurs, dont 320 et 1 440 px, sont enregistrées dans `test-results/`. Playwright contrôle la navigation au clavier, les rôles et les noms accessibles dans Chromium. La réduction de la zone visible simule le clavier mobile. La lecture par VoiceOver ou TalkBack et l’usage sur un véritable téléphone restent à contrôler sur appareil.
+- Le test de dictée donne à MediaRecorder une source sonore artificielle. Il contrôle le fichier envoyé puis simule le service de transcription. L’élève remplace « insertion » par « créneau » avant l’envoi. Le serveur local enregistre le texte corrigé. Après « En fait il m’a guidé », le repère devient « Avec aide ». Le test vérifie l’export, la correction de la date et du contenu, la reprise de l’objectif et la suppression du bilan.
+- Un scénario distinct simule une offre à écouter et une réponse audio WAV de cinq secondes pour vérifier la mesure de durée, la pause et la réécoute. Cette simulation ne valide ni l’accès à la voix privée ni son timbre et n’interroge aucun fournisseur.

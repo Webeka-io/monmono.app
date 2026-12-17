@@ -1,5 +1,7 @@
 # Données et contrôle d’accès
 
+Le [journal, les offres audio et le contrôle des rejeux](paco-migrations.md) utilisent trois migrations complémentaires après le socle existant.
+
 **Gateway et coûts par élève.** Pour la structure Mon Mono de décembre 2026, suivre [la procédure de comparaison, sauvegarde et reprise](gateway-monmono.md). Le [contrôle de catalogue](../supabase/gateway-tests/compare.sql) se limite aux métadonnées. Les scripts de test voisins nécessitent un cluster jetable isolé. Ne jamais les exécuter sur un projet distant.
 
 ## Installation et mise à niveau

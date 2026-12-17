@@ -71,6 +71,13 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app/progression",
     "/app/progression/route",
     "/app/suivi",
+    "/app/paco?intent=commencer",
+    "/app/paco?intent=revoir&date=2026-03-19",
+    "/app/preparation?fiche=1",
+    "/app/progression?date=2026-03-19",
+    "/app/progression?vue=defis",
+    "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f",
+    "/app/videos?id=paco-app-13",
     "/app/entrainement/cycliste",
   ]) {
     assert.equal(internalPath(path), path);
@@ -82,6 +89,10 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app/%2f",
     "javascript:void(0)",
     "/app?redirect=//example.org",
+    "/app/paco?intent=commencer&redirect=https://example.org",
+    "/app/progression?date=2026-03-19%0aexample.org",
+    "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f&next=/premium",
+    "/app/videos?video=invalid",
   ]) {
     assert.equal(internalPath(path), "/app");
   }

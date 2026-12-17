@@ -1,3 +1,4 @@
+import { apply } from "@/lib/journal/server";
 import { z } from "zod";
 import { detachInstallation } from "@/lib/push/preferences";
 import { post, reply } from "@/lib/student-server";
@@ -29,11 +30,8 @@ export async function POST(req: Request) {
     }
   }
   if (body.action === "forget") {
-    const { error } = await admin()
-      .from("conversations")
-      .delete()
-      .eq("user_id", userId);
-    return reply({}, error ? 503 : 200);
+    const ok = await apply(userId, "forget", {}).catch(() => false);
+    return reply({}, ok ? 200 : 503);
   }
   if (!(await reauthenticate(email, body.password, userId)))
     return reply({}, 403);

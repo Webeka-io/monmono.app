@@ -1,0 +1,76 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { localOrigin, withStudent } from "./helpers";
+
+test("Le lien élève survit à la reconnexion, les anciens raccourcis restent accessibles", async ({
+  page,
+}) => {
+  await withStudent(page, async (_userId, login) => {
+    await page.context().clearCookies();
+    const target = "/app/paco?intent=commencer";
+    await page.goto(target, { waitUntil: "networkidle" });
+    await expect(page).toHaveURL(/\/connexion\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(target);
+    await page.getByLabel("Adresse e-mail").fill(login.email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(login.password);
+    await page.getByRole("button", { name: "Me connecter" }).click();
+    await expect(page).toHaveURL(/\/app\/paco\?intent=commencer$/);
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEditable();
+    await page.goto("/app/progression/route");
+    await expect(page).toHaveURL(/\/app\/progression$/);
+    await page.goto("/app/preparation");
+    await expect(page).toHaveURL(/\/app\/paco\?intent=preparer$/);
+    await page.goto("/app/suivi");
+    await expect(
+      page.getByRole("heading", { name: "Temps de conduite" }),
+    ).toBeVisible();
+  });
+});
+
+test("Désactiver les bilans efface les faits avec confirmation et conserve les messages", async ({
+  page,
+}) => {
+  await withStudent(page, async (userId) => {
+    const headers = { origin: localOrigin, "x-student": userId };
+    const chat = async () =>
+      (await page.request.get("/api/chat", { headers })).json();
+    const journal = async () =>
+      (await page.request.get("/api/journal", { headers })).json();
+    expect((await chat()).configured).toBe(false);
+    await page.goto("/app/parametres#journal");
+    const toggle = page.getByRole("checkbox", { name: "Bilans automatiques" });
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    const id = randomUUID();
+    const send = () =>
+      page.request.post("/api/chat", {
+        headers,
+        data: {
+          id,
+          conversationId: userId,
+          text: "Aujourd’hui, j’ai réussi une insertion avec aide.",
+        },
+      });
+    expect((await send()).ok()).toBe(true);
+    expect((await journal()).days).toHaveLength(1);
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    expect((await journal()).days).toHaveLength(1);
+    page.once("dialog", (dialog) => dialog.accept());
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    expect((await journal()).days).toHaveLength(0);
+    expect((await chat()).messages).toHaveLength(2);
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    expect((await send()).ok()).toBe(true);
+    expect((await journal()).days).toHaveLength(0);
+    await page.goto("/app");
+    await expect(
+      page.getByRole("link", { name: "Raconter ma leçon" }),
+    ).toBeVisible();
+  });
+});

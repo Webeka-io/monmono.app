@@ -1,16 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import {
-  FilePenLine,
-  Mic,
-  Pause,
-  Play,
-  Send,
-  Square,
-  Trash2,
-  X,
-} from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { FilePenLine, Mic, Pause, Play, Square, Trash2, X } from "lucide-react";
 import styles from "./Voice.module.css";
 import {
   PacoBalance,
@@ -47,12 +38,10 @@ let owner: AbortController | null = null;
 type Dictation = {
   oral?: boolean;
   quotas: ReturnType<typeof usePacoQuotas>;
-  onText: (text: string) => void;
+  onText: (text: string, clip?: Blob) => void;
   onActive?: (active: boolean) => void;
-  chat?: {
-    hasDraft: boolean;
-    onSend: (text: string, clip: Blob) => void;
-  };
+  chat?: boolean;
+  hasDraft?: boolean;
 };
 export function Voice(props: Dictation) {
   const { data, userId } = useStudent();
@@ -60,27 +49,39 @@ export function Voice(props: Dictation) {
   return <RecordVoice key={userId} {...props} userId={userId} />;
 }
 
-function useClip(clip: Blob) {
+function useClip(clip?: Blob) {
   const playback = useRef<HTMLAudioElement>(null);
+  const source = useRef<{ clip: Blob; url: string } | null>(null);
+  const attach = useCallback((blob: Blob) => {
+    const audio = playback.current;
+    if (!audio || source.current?.clip === blob) return;
+    if (source.current) URL.revokeObjectURL(source.current.url);
+    const url = URL.createObjectURL(blob);
+    source.current = { clip: blob, url };
+    audio.src = url;
+  }, []);
+  useEffect(() => {
+    // Recorded or already received audio can be inspected before playback.
+    // Neither this effect nor the seek control requests a new clip.
+    if (clip) attach(clip);
+  }, [clip, attach]);
   useEffect(() => {
     const audio = playback.current;
-    if (!audio) return;
-    const url = URL.createObjectURL(clip);
-    audio.src = url;
     return () => {
-      audio.pause();
-      audio.removeAttribute("src");
-      audio.load();
-      URL.revokeObjectURL(url);
+      audio?.pause();
+      audio?.removeAttribute("src");
+      audio?.load();
+      if (source.current) URL.revokeObjectURL(source.current.url);
+      source.current = null;
     };
-  }, [clip]);
-  return playback;
+  }, []);
+  return { playback, attach };
 }
 
 type PlayerProps = { clip: Blob; label: string };
 
 function NativeVoicePlayer({ clip, label }: PlayerProps) {
-  const playback = useClip(clip);
+  const { playback } = useClip(clip);
   return (
     <audio
       controls
@@ -154,14 +155,67 @@ function Bars({ levels, played = 0 }: { levels: number[]; played?: number }) {
   );
 }
 
-export function VoicePlayer({ clip, label }: PlayerProps) {
-  const playback = useClip(clip);
+type Playback = {
+  clip?: Blob;
+  label: string;
+  requestClip?: (signal: AbortSignal) => Promise<Blob>;
+  consentId?: string;
+};
+
+// A tap is the only way to load an offer. A remount or update may restore
+// a local Blob but must never trigger synthesis or playback.
+export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
+  const { playback, attach } = useClip(clip);
+  const request = useRef<AbortController | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    return () => {
+      request.current?.abort();
+    };
+  }, []);
+  async function toggle() {
+    const audio = playback.current;
+    if (!audio || request.current || owner || document.hidden) return;
+    if (!audio.paused) return audio.pause();
+    setFailed(false);
+    if (!audio.hasAttribute("src")) {
+      let source = clip;
+      if (!source && requestClip) {
+        const controller = new AbortController();
+        request.current = controller;
+        setLoading(true);
+        try {
+          source = await requestClip(controller.signal);
+          if (controller.signal.aborted) return;
+        } catch {
+          if (!controller.signal.aborted) setUnavailable(true);
+          return;
+        } finally {
+          request.current = null;
+          if (!controller.signal.aborted) setLoading(false);
+        }
+      }
+      if (!source) return;
+      attach(source);
+    }
+    if (!document.hidden && !owner) {
+      try {
+        await audio.play();
+      } catch {
+        setFailed(true);
+      }
+    }
+  }
   const [levels, setLevels] = useState(silent);
-  const [duration, setDuration] = useState(() => durations.get(clip) || 0);
+  const [duration, setDuration] = useState(
+    () => (clip && durations.get(clip)) || 0,
+  );
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    if (!clip) return;
     let current = true;
     void waveform(clip).then((values) => {
       if (!current) return;
@@ -174,9 +228,13 @@ export function VoicePlayer({ clip, label }: PlayerProps) {
     };
   }, [clip]);
 
-  const action = playing ? "Mettre en pause" : label;
+  if (unavailable)
+    return (
+      <small role="status">Vocal indisponible. Tu peux lire la réponse.</small>
+    );
+  const action = playing ? "Mettre en pause" : !clip ? "Écouter Paco" : label;
   const played = duration ? Math.min(1, position / duration) : 0;
-  const total = clock(duration ? Math.max(1, Math.round(duration)) : 0);
+  const total = duration ? clock(Math.max(1, Math.round(duration))) : "–:––";
   return (
     <div className={styles.player}>
       <audio
@@ -206,16 +264,12 @@ export function VoicePlayer({ clip, label }: PlayerProps) {
       />
       <button
         type="button"
-        className={styles.play}
+        className={clip ? styles.play : styles.listen}
         aria-label={action}
+        aria-describedby={!clip ? consentId : undefined}
         title={action}
-        onClick={() => {
-          const audio = playback.current;
-          if (!audio) return;
-          setFailed(false);
-          if (!audio.paused) audio.pause();
-          else void audio.play().catch(() => setFailed(true));
-        }}
+        disabled={loading}
+        onClick={toggle}
       >
         {playing ? (
           <Pause aria-hidden size={17} fill="currentColor" />
@@ -227,36 +281,41 @@ export function VoicePlayer({ clip, label }: PlayerProps) {
             fill="currentColor"
           />
         )}
+        {!clip && (
+          <span role="status">{loading ? "Chargement…" : "Écouter"}</span>
+        )}
       </button>
-      <div className={styles.track}>
-        <Bars levels={levels} played={played} />
-        <span
-          className={styles.cursor}
-          aria-hidden
-          style={{ left: played * 100 + "%" }}
-        />
-        <span className={styles.time} aria-hidden>
-          {position > 0 ? clock(position) + " / " : ""}
-          {total}
-        </span>
-        <input
-          className={styles.seek}
-          type="range"
-          min={0}
-          max={duration || 1}
-          step={0.1}
-          value={Math.min(duration, position)}
-          disabled={!duration}
-          aria-label="Position du vocal"
-          aria-valuetext={clock(position) + " sur " + total}
-          onChange={(e) => {
-            const audio = playback.current;
-            if (!audio) return;
-            audio.currentTime = e.currentTarget.valueAsNumber;
-            setPosition(audio.currentTime);
-          }}
-        />
-      </div>
+      {clip && (
+        <div className={styles.track}>
+          <Bars levels={levels} played={played} />
+          <span
+            className={styles.cursor}
+            aria-hidden
+            style={{ left: played * 100 + "%" }}
+          />
+          <span className={styles.time} aria-hidden>
+            {position > 0 ? clock(position) + " / " : ""}
+            {total}
+          </span>
+          <input
+            className={styles.seek}
+            type="range"
+            min={0}
+            max={duration || 1}
+            step={0.1}
+            value={Math.min(duration, position)}
+            disabled={!duration}
+            aria-label="Position du vocal"
+            aria-valuetext={clock(position) + " sur " + total}
+            onChange={(e) => {
+              const audio = playback.current;
+              if (!audio) return;
+              audio.currentTime = e.currentTarget.valueAsNumber;
+              setPosition(audio.currentTime);
+            }}
+          />
+        </div>
+      )}
       {failed && (
         <span className={styles.alert} role="alert">
           Lecture impossible. Réessaie.
@@ -297,6 +356,7 @@ function RecordingMeter({ stream }: { stream: MediaStream }) {
 
 function RecordVoice({
   oral,
+  hasDraft,
   quotas,
   onText,
   onActive,
@@ -476,7 +536,7 @@ function RecordVoice({
     }
   }
 
-  async function transcribe(direct: boolean) {
+  async function transcribe() {
     if (
       exhausted ||
       !clip ||
@@ -503,13 +563,22 @@ function RecordVoice({
       const reply = await res.json();
       if (signal.aborted) return;
       if (res.ok && typeof reply.text === "string" && reply.text.trim()) {
-        if (direct && chat) chat.onSend(reply.text.trim(), clip.blob);
-        else onText(reply.text.trim());
+        onText(reply.text.trim(), chat ? clip.blob : undefined);
         setClip(null);
-      } else setError(reply.error || "Transcription indisponible.");
+      } else {
+        // Restore an existing draft immediately. Otherwise keep the recording
+        // and its id for an explicit retry, or let the student discard it.
+        if (chat && hasDraft) setClip(null);
+        setError(
+          reply.error ||
+            "Transcription indisponible. Tu peux écrire ton récit.",
+        );
+      }
     } catch {
-      if (!signal.aborted)
+      if (!signal.aborted) {
+        if (chat && hasDraft) setClip(null);
         setError("Transcription interrompue. Réessaie ou écris ton récit.");
+      }
     } finally {
       form.delete("audio");
       if (transcription.current === request) {
@@ -542,9 +611,6 @@ function RecordVoice({
       quotas?.transcribe.configured && quotaReached(quotas.transcribe)
         ? exhaustedMessage(quotas.transcribe)
         : "Transcription indisponible. Tu peux écrire à Paco.";
-    const sendLabel = chat.hasDraft
-      ? "Envoyer le texte et le vocal"
-      : "Envoyer le vocal à Paco";
     const cancelLabel = pending
       ? "Annuler et effacer"
       : "Effacer et recommencer";
@@ -615,23 +681,13 @@ function RecordVoice({
                 <VoicePlayer clip={clip.blob} label="Écouter mon vocal" />
                 <button
                   type="button"
-                  className={styles.tool}
-                  title="Relire avant l’envoi"
-                  aria-label="Relire avant l’envoi"
+                  className={styles.transcribe}
+                  title="Transcrire et relire avant l’envoi"
+                  aria-label="Transcrire et relire avant l’envoi"
                   disabled={exhausted}
-                  onClick={() => transcribe(false)}
+                  onClick={() => transcribe()}
                 >
-                  <FilePenLine size={20} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  className={styles.send}
-                  title={sendLabel}
-                  aria-label={sendLabel}
-                  disabled={exhausted}
-                  onClick={() => transcribe(true)}
-                >
-                  <Send size={20} aria-hidden />
+                  <FilePenLine size={17} aria-hidden /> Transcrire
                 </button>
               </>
             )}
@@ -742,7 +798,7 @@ function RecordVoice({
                   type="button"
                   className="secondary"
                   disabled={pending || exhausted}
-                  onClick={() => transcribe(false)}
+                  onClick={() => transcribe()}
                 >
                   Transcrire avec OpenAI
                 </button>

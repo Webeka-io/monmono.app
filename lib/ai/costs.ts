@@ -1,3 +1,4 @@
+import { isVoiceReply } from "./reply-totals";
 import { generationId } from "./ledger-proof";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
@@ -18,6 +19,7 @@ export type Operation = {
   tier: Plan | "trial";
   feature: string;
   session?: string;
+  replyBudget?: { monthly: number; daily: number | null };
 };
 type Context = { usage: Operation; outstanding: Set<string> };
 const active = new AsyncLocalStorage<Context>();
@@ -112,6 +114,7 @@ export async function reportAI(
   from: string,
   to: string,
   user: string,
+  maximum = Number.POSITIVE_INFINITY,
 ): Promise<AICost[]> {
   const rows: AICost[] = [];
   const seen = new Set<string>();
@@ -119,10 +122,13 @@ export async function reportAI(
     const page = reportPage.parse(
       await costAction("report", { from, to, offset, user }),
     );
+    if (rows.length + page.length > maximum) throw new ProviderIssue("budget");
     for (const row of page) {
       if (seen.has(row.id)) throw new ProviderIssue("provider");
       seen.add(row.id);
-      rows.push(row);
+      // Retain the dashboard's voice feature. The dedicated spending report
+      // separates replies by their server-owned operation/session UUID.
+      rows.push(isVoiceReply(row) ? { ...row, sessionSeconds: 0 } : row);
     }
     if (page.length < 1000) return rows;
   }
@@ -276,6 +282,7 @@ export async function provision(input: Provision): Promise<string> {
     model,
     serviceTier: route.serviceTier,
     ...(voice && { session: use.session! }),
+    ...(voice && use.replyBudget && { replyBudget: use.replyBudget }),
     ...(step === "text" && { maxInput: maxInput!, maxOutput: maxOutput! }),
     ...(step === "transcription" && { durationMs: durationMs! }),
     ...(step === "speech" && { characters: characters! }),

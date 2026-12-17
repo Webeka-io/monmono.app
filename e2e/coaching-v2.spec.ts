@@ -47,10 +47,8 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
     await button("Me connecter").click();
-    await page
-      .getByRole("link", { name: "Je viens de finir ma leçon" })
-      .click();
-    await page.waitForURL(/\/app\/debrief$/, { waitUntil: "networkidle" });
+    await expect(page).toHaveURL(/\/app$/);
+    await page.goto("/app/debrief", { waitUntil: "networkidle" });
     await page
       .getByLabel("Mon récit")
       .fill(
@@ -87,7 +85,14 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
       "C2.6",
     ]);
     await expect(page.getByText(/prise de décision/)).toBeVisible();
-    await page.getByRole("link", { name: "Préparer ma leçon" }).click();
+    await page
+      .getByRole("link", { name: "Préparer ma leçon avec Paco" })
+      .click();
+    await expect(page).toHaveURL(/intent=preparer$/);
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEditable();
+    await page.goto("/app/preparation?fiche=1");
     await expect(
       page.getByText("J’ai réussi mon créneau", { exact: true }),
     ).toBeVisible();
@@ -95,10 +100,8 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
     await expect.poll(async () => (await read()).lessonReminder).toBe(today());
     await page.getByRole("link", { name: "Accueil", exact: true }).click();
     await expect(page.getByText(/Ta leçon a lieu aujourd’hui/)).toBeVisible();
-    await page
-      .getByRole("link", { name: "Je viens de finir ma leçon" })
-      .click();
-    await page.waitForURL(/\/app\/debrief$/, { waitUntil: "networkidle" });
+    await expect(page).toHaveURL(/\/app$/);
+    await page.goto("/app/debrief", { waitUntil: "networkidle" });
     await button("On ne l’a pas travaillé").click();
     await button("Analyser ma leçon").click();
     await button("Confirmer mon bilan").click();

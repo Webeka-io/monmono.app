@@ -1,3 +1,4 @@
+import { pedagogy } from "../ai/prompts";
 import agent from "../../config/paco-vocal-v1.json";
 import { noSource, redact, safeSentence } from "../ai/safety";
 import { fold } from "../ai/stop";
@@ -64,6 +65,8 @@ export async function voiceAnswer(
         "Relis la fiche à l’écran et note ce que tu veux vérifier avec ton moniteur.",
     };
   const system =
+    pedagogy +
+    "\n" +
     agent.conversation_config.agent.prompt.prompt
       .replace("{{mode}}", mode)
       .replace("{{seconds}}", String(seconds))

@@ -33,7 +33,7 @@
 
 .slot .microphone,
 .player .play,
-.composer :is(.tool, .send, .stop) {
+.composer :is(.tool, .stop) {
   flex: none;
   display: grid;
   place-items: center;
@@ -197,4 +197,22 @@
 
 .player .alert {
   max-width: 100%;
+}
+.player .listen,
+.composer .transcribe {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 22px;
+  color: #fff;
+  background: var(--navy);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.composer .transcribe {
+  color: var(--navy);
+  background: var(--orange);
 }

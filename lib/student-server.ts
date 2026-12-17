@@ -1,9 +1,10 @@
-import { voiceMode } from "./vocal/policy";
+import { authorizedVoice } from "./vocal/policy";
 import { readJson } from "./ai/request";
 import { admin, identity, readData, sameOrigin } from "./server";
 import { studentAccess, permissions } from "./access";
 import { redirect } from "next/navigation";
-import { privateHeaders } from "@/app/auth/config";
+import { headers } from "next/headers";
+import { internalPath, privateHeaders } from "@/app/auth/config";
 import { type Data } from "./model";
 import { z } from "zod";
 export const reply = (value: unknown, status = 200) =>
@@ -39,7 +40,14 @@ export async function record(
 }
 export async function bootstrap(welcome = false) {
   const me = await identity();
-  if (!me) redirect("/connexion");
+  if (!me) {
+    const target = internalPath((await headers()).get("x-student-return"));
+    redirect(
+      target.startsWith("/app/")
+        ? "/connexion?next=" + encodeURIComponent(target)
+        : "/connexion",
+    );
+  }
   const { userId, db, email } = me;
   const { data, revision } = await readData(userId, db);
   if (data.profile.ready === welcome) redirect(welcome ? "/app" : "/bienvenue");
@@ -73,11 +81,11 @@ export async function bootstrap(welcome = false) {
     data,
     revision,
     plan,
+    voiceEnabled: authorizedVoice(userId),
     attempts,
     rights,
     billing,
     ...(interactive ? { interactive: true } : {}),
     ...(previewFiles?.length && { previewFiles }),
-    voiceEnabled: voiceMode() !== "off",
   };
 }

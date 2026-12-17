@@ -37,10 +37,12 @@ export async function POST(req: Request) {
       return failure("Vérifie ton compte et tes préférences IA.", 403);
     }
     const rights = permissions(await getPlan(account.userId));
-    if (!rights.voice || !rights.perMinute || !(await availability()).audio)
+    if (!rights.voice || !rights.perMinute)
       return failure("Dictée indisponible.", 403);
     const config = audioConfig();
     if (!config) throw new ProviderIssue("configuration");
+    if (!(await availability()).audio)
+      return failure("Transcription indisponible. Tu peux écrire ton récit.");
     const requestId = z
       .uuid()
       .nullable()

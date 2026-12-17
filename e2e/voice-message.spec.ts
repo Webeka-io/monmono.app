@@ -126,7 +126,7 @@ for (const free of [true, false]) {
         const start = button("Enregistrer un vocal");
         const preview = page.getByLabel("Écouter mon vocal", { exact: true });
         const replay = page.getByLabel("Réécouter mon vocal", { exact: true });
-        const send = button("Envoyer le vocal à Paco");
+        const transcribe = button("Transcrire et relire avant l’envoi");
         const log = page.getByRole("log");
         async function record() {
           await start.click();
@@ -152,13 +152,16 @@ for (const free of [true, false]) {
         await draft.clear();
         await record();
         expect(uploads).toBe(0);
-        await send.click();
+        await transcribe.click();
         await expect(page.locator("main").getByRole("alert")).toContainText(
           "Échec du test vocal.",
         );
         await expect(preview).toBeVisible();
         expect(questions).toHaveLength(0);
-        await send.click();
+        await transcribe.click();
+        await expect(draft).toHaveValue(transcript);
+        expect(failedTurn).toBeUndefined();
+        await button("Envoyer à Paco").click();
         await expect(
           page.getByText("Échec du test de conversation."),
         ).toBeVisible();
@@ -178,7 +181,12 @@ for (const free of [true, false]) {
         await button("Mettre en pause").click();
         await expect(replay).toBeVisible();
         expect(questions).toEqual([
-          { id: expect.any(String), conversationId: user_id, text: transcript },
+          {
+            id: expect.any(String),
+            conversationId: user_id,
+            text: transcript,
+            vocal: true,
+          },
         ]);
         expect(questions[0]).toEqual(failedTurn);
         expect(uploads).toBe(2);
@@ -197,7 +205,7 @@ for (const free of [true, false]) {
           return;
         }
         await record();
-        await button("Relire avant l’envoi").click();
+        await transcribe.click();
         await expect(draft).toHaveValue(transcript);
         expect(questions).toHaveLength(1);
         const corrected = "Comment préparer ma marche arrière ?";

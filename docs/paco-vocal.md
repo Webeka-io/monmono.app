@@ -1,10 +1,40 @@
-# Appeler Paco
+# La voix de Paco
+
+## Ce que l’élève décide
+
+Le micro permet d’enregistrer, de réécouter et d’annuler sur l’appareil. L’élève demande ensuite la transcription, peut corriger ses mots et choisit de les envoyer. La dictée et le chat ont chacun leur contrôle de droits et leur coût. Seul le texte envoyé et accepté peut constituer une preuve pour le journal, selon l’accord de l’élève.
+
+Paco conserve une seule réponse écrite dans le fil. Quand une écoute est proposée, la première demande transmet le texte contrôlé à ElevenLabs via Vercel AI Gateway. Aucun audio n’est produit à l’ouverture. Le réglage **Réponses écrites uniquement** bloque les nouvelles synthèses du fil et les appels continus. Il laisse la dictée disponible selon les droits.
+
+## Une seule occasion par jour
+
+La date du serveur suit Europe/Paris. Après l’enregistrement d’une paire complète de messages, le serveur exclut les salutations, les erreurs, les alertes et les réponses de sécurité. Il applique à la première réponse utile les contrôles de contenu, d’accès et de coût. Une liste, une réponse sensible, inachevée ou de plus de 200 unités UTF-16 reste écrite. Le texte n’est jamais tronqué ni reformulé par un second appel au modèle.
+
+La RPC de service `paco_reply_action` sérialise par compte et conserve dans `paco_reply_decisions` une décision, y compris le choix du texte. La clé unique compte/jour limite aussi les onglets et appareils concurrents. Le premier tirage éligible depuis la migration a priorité sur le mode du message. Les anciens échanges ne sont pas analysés. Les taux s’appliquent aux seules réponses admissibles.
+
+| Variable du serveur          | Défaut    | Usage                                                                        |
+| ---------------------------- | --------- | ---------------------------------------------------------------------------- |
+| `PACO_REPLY_FIRST_PERCENT`   | 80        | Premier échange éligible                                                     |
+| `PACO_REPLY_VOCAL_PERCENT`   | 50        | Autre jour, transcription envoyée                                            |
+| `PACO_REPLY_WRITTEN_PERCENT` | 25        | Autre jour, texte envoyé                                                     |
+| `PACO_REPLY_MONTHLY_CENTS`   | 0         | Enveloppe mensuelle interne commune aux réponses vocales, en centimes d’euro |
+| `PACO_REPLY_TIMBRE_VERIFIED` | désactivé | Attestation après contrôle à l’écoute de la [voix privée](eleven-vocal.md)   |
+
+Un taux hors de 0 à 100 ou non entier vaut zéro. Une enveloppe absente ou invalide ferme les propositions. Le maximum est d’une offre par jour et de huit offres par mois civil de Paris, même sans écoute. Le plafond supplémentaire de découverte est d’une offre à vie pour les comptes qui y auraient droit. Un essai pédagogique ne constitue pas un crédit d’appel.
+
+## Une écoute et une dépense au plus
+
+`POST /api/voice/listen` exige une session confirmée, la même origine, `x-student` cohérent et uniquement `{"id":"UUID du tour"}`. Le serveur relit le texte final du propriétaire, le droit, l’accord IA, la préférence, la date, le solde de voix et les plafonds. Le clic est la demande explicite de lecture. La transition atomique de l’offre vers une demande empêche un second envoi, y compris après perte de la réponse HTTP.
+
+La réservation Gateway se fait sous le verrou budgétaire existant. Une preuve d’écoute de moins de 30 secondes remplace la preuve d’appel pour la seule étape de synthèse de ce tour. Les plafonds globaux, vocaux, en dollars et l’arrêt d’urgence continuent de s’appliquer. La limite interne mensuelle s’ajoute à ces contrôles. Aucune seconde d’appel, analyse, dictée ou question n’est débitée par l’écoute. L’adaptateur conserve le justificatif de génération et solde la tentative une fois, même si le client se déconnecte. Une preuve incomplète garde la provision jusqu’au rapprochement. Voir les [formules et limites](quotas.md).
+
+Le MP3 est renvoyé en privé avec `no-store`. Seule la session courante peut le relire en mémoire. Un échec conserve le texte, sans nouvelle synthèse. Le journal de décision consigne le tour, le jour, l’offre, le geste d’écoute et l’issue technique. Il ne contient aucun enregistrement, texte ou caractéristique de la voix. Le geste indique une écoute demandée, sans affirmer que le son a été entendu en entier. Les décisions restent liées au compte pour les plafonds à vie et sont supprimées par cascade avec le compte. La comptabilité financière conserve les preuves pseudonymisées.
 
 ## Ce que l'on peut essayer
 
 Conversation libre, débrief guidé, question sur une correction déjà affichée, passage d'une vidéo accessible et trois fiches d'examen vérifiées selon les droits. Le chat et la dictée gardent chacun leur parcours et leur compteur. Aucun appel de téléphone. Aucune action de paiement sur cet écran.
 
-Le module se charge au clic sur **Appeler Paco** dans l'accueil élève, après authentification. L'appel exige l'autorisation IA, un accord vocal distinct, la confirmation que l'élève est à l'arrêt, un geste volontaire et un microphone accessible. L'autorisation refusée, l'absence de plateforme ou de minutes laisse l'écrit disponible. En simulation, le champ **Parole simulée** alimente le dialogue. Les réponses et l'onde sont simulées, sans voix de substitution. Le micro sert au contrôle de permission et de libération des pistes. Aucun son n'est envoyé au fournisseur.
+Le module se charge au clic sur **Appeler Paco** dans le menu du fil, après authentification. L'appel exige l'autorisation IA, un accord vocal distinct, la confirmation que l'élève est à l'arrêt, un geste volontaire et un microphone accessible. L'autorisation refusée, l'absence de plateforme ou de minutes laisse l'écrit disponible. En simulation, le champ **Parole simulée** alimente le dialogue. Les réponses et l'onde sont simulées, sans voix de substitution. Le micro sert au contrôle de permission et de libération des pistes. Aucun son n'est envoyé au fournisseur.
 
 Dans le débrief, corriger la transcription puis choisir **Relire mon bilan**. Les propos de Paco ne deviennent jamais des faits sur l'élève. Les passages ambigus attendent une saisie. Seule la validation explicite enregistre le bilan. L'édition d'un brouillon existant requiert une confirmation. La relecture s'appuie sur le parcours et la révision du suivi. Un conflit laisse les données existantes en place. L'abandon ne crée aucune leçon. Le récapitulatif d'une conversation libre reste facultatif.
 

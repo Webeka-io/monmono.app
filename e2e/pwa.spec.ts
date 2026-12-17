@@ -343,7 +343,7 @@ test("Sans notifications, les réglages, l’installation et le suivi restent ac
     });
     await install.click();
     await expect(install).toHaveCount(0);
-    await page.getByRole("link", { name: "Ma progression" }).click();
+    await page.getByRole("link", { name: "Progression", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/progression/);
   } finally {
     await cleanup();

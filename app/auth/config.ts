@@ -126,7 +126,17 @@ export function internalPath(next: unknown) {
     (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget|make=connexion))?$/.test(
       next,
     ) ||
-      next === "/app/videos" ||
+      /^\/app\/paco\?intent=(?:preparer|raconter|commencer|revoir&date=\d{4}-\d{2}-\d{2})$/.test(
+        next,
+      ) ||
+      /^\/app\/progression\?(?:date=\d{4}-\d{2}-\d{2}|vue=conduite|vue=defis)$/.test(
+        next,
+      ) ||
+      /^\/app\/videos(?:\?id=[A-Za-z0-9_-]{1,80})?$/.test(next) ||
+      (next.startsWith("/app/videos?video=") &&
+        z.uuid().safeParse(next.slice("/app/videos?video=".length)).success) ||
+      next === "/app/paco#preparation" ||
+      next === "/app/preparation?fiche=1" ||
       next === "/app/progression/route" ||
       next === "/premium" ||
       next === "/premium?billing=returned" ||

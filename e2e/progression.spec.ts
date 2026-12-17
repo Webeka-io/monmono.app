@@ -76,7 +76,9 @@ test("Le bilan se filtre par mois, les défis restent séparés et l’offre gra
       data: { mode: "login", email, password, next: "/app" },
     });
     expect(login.ok()).toBe(true);
-    await page.goto("/app/progression", { waitUntil: "networkidle" });
+    await page.goto("/app/progression?vue=conduite", {
+      waitUntil: "networkidle",
+    });
     const lessons = page.locator("summary").filter({ hasText: "Leçon du" });
     await expect(lessons).toHaveCount(2);
     await expect(page.getByText("12 h 30", { exact: true })).toBeVisible();

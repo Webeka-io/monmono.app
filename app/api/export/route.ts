@@ -11,6 +11,9 @@ export async function GET() {
   if (!me) return reply({}, 401);
   const { userId, email, db } = me;
   const tables = [
+    "paco_preferences",
+    "paco_days",
+    "paco_reply_decisions",
     "profiles",
     "conversations",
     "messages",
@@ -31,18 +34,28 @@ export async function GET() {
     const entries: unknown[] = [];
     for (let n = 0; ; n += 500) {
       const first =
-        table === "product_events"
-          ? "event"
-          : table === "practice_reminders"
-            ? "item_id"
-            : table === "entitlements" ||
-                table === "profiles" ||
-                table === "practice_preferences"
+        table === "paco_days"
+          ? "date"
+          : table === "paco_reply_decisions"
+            ? "practice_day"
+            : table === "paco_preferences"
               ? "user_id"
-              : "id";
+              : table === "product_events"
+                ? "event"
+                : table === "practice_reminders"
+                  ? "item_id"
+                  : table === "entitlements" ||
+                      table === "profiles" ||
+                      table === "practice_preferences"
+                    ? "user_id"
+                    : "id";
       const query = db
         .from(table)
-        .select("*")
+        .select(
+          table === "paco_reply_decisions"
+            ? "user_id,practice_day,turn_id,offered,listened_at,outcome"
+            : "*",
+        )
         .eq("user_id", userId)
         .order(first);
       if (table === "messages") query.order("role");

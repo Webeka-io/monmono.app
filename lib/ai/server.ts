@@ -7,7 +7,7 @@ import {
   getPlan,
   reserveUsage,
 } from "@/lib/access";
-import { Busy, InvalidInput } from "./request";
+import { Busy, ForgottenTurn, InvalidInput } from "./request";
 import { ProviderIssue } from "./issues";
 
 export const privateHeaders = {
@@ -76,6 +76,11 @@ export async function authorized(
       return failure(error.message, error.status);
     if (error instanceof InvalidInput)
       return failure("Vérifie le format et la taille de ton envoi.", 400);
+    if (error instanceof ForgottenTurn)
+      return failure(
+        "Ce message a été effacé avec le fil. Recharge la page pour continuer.",
+        409,
+      );
     if (error instanceof Busy)
       return failure(
         "Cette réponse est déjà en cours. Recharge le fil dans un instant.",

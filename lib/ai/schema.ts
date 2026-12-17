@@ -6,6 +6,10 @@ import { redact, safeSentence } from "./safety";
 const uuid = z.uuid();
 export const chatInput = z.strictObject({
   conversationId: uuid,
+  vocal: z.boolean().optional(),
+  localOnly: z.literal(true).optional(),
+  intent: z.enum(["raconter", "preparer", "commencer", "revoir"]).optional(),
+  date: z.iso.date().optional(),
   id: uuid,
   text: z.string().trim().min(1).max(1200),
 });
@@ -56,7 +60,7 @@ export const analysisOutput = z.strictObject({
 });
 export type Analysis = z.infer<typeof analysisOutput>;
 
-function excerptFits(excerpt: string, story: string) {
+export function excerptFits(excerpt: string, story: string) {
   return (
     !!excerpt.trim() &&
     story.includes(excerpt) &&

@@ -1,3 +1,4 @@
+import { writtenOnly } from "@/lib/voice-offer";
 import { z } from "zod";
 import { post, reply } from "@/lib/student-server";
 import { readData } from "@/lib/server";
@@ -68,6 +69,7 @@ export async function POST(req: Request) {
     const allowed =
       mode !== "off" &&
       authorizedVoice(userId) &&
+      !(await writtenOnly(userId)) &&
       !!budget &&
       (mode === "mock" ||
         (body.action !== "start" && body.action !== "read") ||

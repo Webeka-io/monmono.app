@@ -1,3 +1,4 @@
+import { writtenOnly } from "@/lib/voice-offer";
 import { getPlan } from "@/lib/access";
 import { audioConfig } from "@/lib/ai/audio";
 import {
@@ -35,10 +36,18 @@ export async function POST(req: Request) {
     const { userId, db } = me;
     const budget = voiceBudget();
     const config = audioConfig();
-    if (!budget || !realVoiceReady() || !authorizedVoice(userId) || !config)
+    if (
+      !budget ||
+      !realVoiceReady() ||
+      !authorizedVoice(userId) ||
+      !config ||
+      (await writtenOnly(userId))
+    )
       return closed();
     const input = await voiceInput(req);
     const { id, key, audio, target } = input;
+    // The finance ledger reserves this combination for a daily reply.
+    if (id.toLowerCase() === key.toLowerCase()) return denied();
     const [snapshot, grant, plan] = await Promise.all([
       readData(userId, db),
       voiceGrant(userId),
@@ -102,7 +111,8 @@ export async function POST(req: Request) {
         profile.error ||
         profile.data?.revision !== snapshot.revision ||
         currentPlan !== plan ||
-        !sameGrant(currentGrant, grant)
+        !sameGrant(currentGrant, grant) ||
+        (await writtenOnly(userId))
       )
         throw Error("VOICE_CLOSED");
       signal.throwIfAborted();

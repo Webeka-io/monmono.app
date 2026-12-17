@@ -4,6 +4,8 @@
 
 Les adaptateurs de transcription et de synthèse ont été exercés avec des réponses simulées. L’accès à la voix privée de Paco avec les crédits Gateway de Mon Mono, son rendu, la latence et la conservation des données restent à vérifier. Garder les appels fermés et conserver la version servie jusqu’à décision. Le contrôle de la voix n’empêche ni d’écrire, ni d’ouvrir séparément la dictée ou le chat après leurs propres vérifications.
 
+La voix configurée porte la référence `2obo5BDZJao0uNveDo1G`. Le modèle vidéo `eleven_v4` est indépendant de la voie conversationnelle `elevenlabs/eleven-flash-v2.5`. Les [réponses du fil](paco-vocal.md) exigent en outre une enveloppe et une validation du timbre.
+
 ## Transport et fournisseur
 
 | Mode de conversation | Conditions |

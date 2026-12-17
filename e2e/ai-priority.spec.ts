@@ -106,7 +106,7 @@ test("Paco · accord explicite, proposition IA en premier, aucun envoi automatiq
     await expect(consent).not.toBeChecked();
     await consent.check();
     expect((await read()).profile.ai).toBe(false);
-    await button("Valider mon bilan").click();
+    await button("Accéder à mon espace").click();
     await expect(page).toHaveURL(origin + "/app");
     expect((await read()).profile.ai).toBe(true);
     expect((await read()).profile.analytics).toBe(false);
@@ -142,6 +142,10 @@ test("Paco · accord explicite, proposition IA en premier, aucun envoi automatiq
     await page.goto("/app/parametres");
     await expect(consent).toBeChecked();
     await consent.uncheck();
+    page.once("dialog", async (confirmation) => {
+      expect(confirmation.message()).toMatch(/Retirer ton accord IA/);
+      await confirmation.accept();
+    });
     await button("Enregistrer mes préférences").click();
     await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
     expect((await read()).profile.ai).toBe(false);

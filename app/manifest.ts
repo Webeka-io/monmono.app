@@ -8,6 +8,11 @@ export default function manifest(): MetadataRoute.Manifest {
     lang: "fr",
     description: "Prépare ton permis B avec Paco entre deux leçons.",
     start_url: "/app",
+    shortcuts: [
+      { name: "Accueil", url: "/app" },
+      { name: "Paco", url: "/app/paco" },
+      { name: "Progression", url: "/app/progression" },
+    ],
     scope: "/",
     display: "standalone",
     orientation: "any",

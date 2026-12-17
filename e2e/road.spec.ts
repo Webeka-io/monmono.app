@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { emptyLesson } from "../lib/coach";
-import { emptyData } from "../lib/model";
+import { emptyLesson, practiceProgress } from "../lib/coach";
+import { dataSchema, emptyData } from "../lib/model";
 import { admin } from "./helpers";
 
 async function openRoad(page: Page, baseURL: string) {
@@ -38,13 +38,11 @@ async function openRoad(page: Page, baseURL: string) {
     ).toBeNull();
     const login = await page.request.post("/auth/session", {
       headers: { origin: new URL(baseURL).origin },
-      data: { mode: "login", email, password, next: "/app/progression" },
+      data: { mode: "login", email, password, next: "/app/progression/route" },
     });
     expect(login.ok()).toBe(true);
-    await page.goto("/app/progression");
-    await page.getByRole("link", { name: "Ma route" }).click();
-    await expect(page).toHaveURL(/\/app\/progression\/route$/);
-    await expect(page.locator("[data-track]")).toHaveAttribute("d", /^M/);
+    await page.goto("/app/progression/route");
+    await expect(page).toHaveURL(/\/app\/progression$/);
     await page.evaluate(() => document.fonts.ready);
     return {
       clean,
@@ -63,60 +61,16 @@ async function openRoad(page: Page, baseURL: string) {
   }
 }
 
-// Scroll the actual page. Wait for the browser to dispatch scroll and for the
-// car's frame to run before measuring it, without simulating scroll events.
-async function drive(page: Page, fraction: number) {
-  return page.evaluate(async (progress) => {
-    const root = document.documentElement;
-    window.scrollTo(0, (root.scrollHeight - innerHeight) * progress);
-    await new Promise<void>((done) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => done())),
-    );
-    const car = document.querySelector<SVGSVGElement>("[data-car]")!;
-    const box = car.getBoundingClientRect();
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    const line = document
-      .querySelector(progress === 1 ? "[data-finish]" : "[data-start]")!
-      .getBoundingClientRect();
-    const angle = new DOMMatrix(getComputedStyle(car).transform).b;
-    const collisions = Array.from(
-      document.querySelectorAll("h2, [data-state] li"),
-    ).filter((label) => {
-      const r = label.getBoundingClientRect();
-      return (
-        r.left < box.right &&
-        r.right > box.left &&
-        r.top < box.bottom &&
-        r.bottom > box.top
-      );
-    });
-    return {
-      x,
-      angle,
-      scroll: window.scrollY,
-      onScreen:
-        box.left >= 0 &&
-        box.right <= innerWidth &&
-        box.top >= 0 &&
-        box.bottom <= innerHeight,
-      distance: Math.hypot(
-        x - line.x - line.width / 2,
-        y - line.y - line.height / 2,
-      ),
-      collisions: collisions.map((el) => el.textContent),
-      overflow: root.scrollWidth > root.clientWidth,
-    };
-  }, fraction);
-}
-
+// Les anciens favoris ouvrent le journal. Le défilement et la lecture
+// d’une leçon restent sans effet sur la progression validée.
 for (const [width, height] of [
   [320, 568],
   [390, 844],
+  [430, 932],
   [768, 1024],
   [1440, 900],
 ]) {
-  test(`Route à ${width} px, virages, damier, retour et mouvement réduit`, async ({
+  test(`Ancienne route à ${width} px, journal, historique et mouvement réduit`, async ({
     page,
     baseURL,
   }) => {
@@ -130,60 +84,57 @@ for (const [width, height] of [
     try {
       const initial = await revision();
       expect(initial).toBe(1);
-      const stages = page.locator("[data-stage]");
-      await expect(stages).toHaveCount(4);
-      await expect(stages.first()).toContainText("Embrayage");
-      const second = stages.nth(1);
-      await expect(second.locator('[data-state="resolved"]')).toContainText(
-        "Giratoires",
-      );
-      await expect(second.locator('[data-state="active"]')).toContainText(
-        "Angles morts",
-      );
-      await expect(second.locator('[data-state="unknown"]')).toContainText(
-        "Manœuvres",
-      );
-      await expect(page.getByRole("navigation")).toHaveCount(0);
-      await expect(page.getByRole("link")).toHaveCount(1);
-      const original = await stages.allTextContents();
-      const start = await drive(page, 0);
-      expect(start.distance).toBeLessThan(1);
-      expect(Math.abs(start.angle)).toBeLessThan(0.01);
-      const confetti = page.locator("[data-confetti]");
-      const turns = [];
-      for (let step = 1; step <= 24; step++) {
-        const sample = await drive(page, step / 24);
-        turns.push(sample.angle);
-        expect(sample.scroll).toBeGreaterThan(start.scroll);
-        expect(sample.overflow).toBe(false);
-        expect(sample.onScreen).toBe(true);
-        expect(sample.collisions).toEqual([]);
-        if (step === 24) expect(sample.distance).toBeLessThan(1);
-        else await expect(confetti).toHaveCount(0);
+      const nav = page.getByRole("navigation", { name: "Espace élève" });
+      const archive = page.getByRole("link", {
+        name: "Leçons, heures et éléments validés",
+      });
+      for (const reducedMotion of ["no-preference", "reduce"] as const) {
+        await page.emulateMedia({ reducedMotion });
+        await page.reload();
+        await expect(
+          page.getByRole("heading", { name: "Où tu en es" }),
+        ).toBeInViewport();
+        await expect(
+          page.getByText("Penser à mes angles morts", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByText(/Raconte ta dernière leçon à Paco/),
+        ).toBeVisible();
+        await expect(
+          page.locator(
+            "[data-track], [data-car], [data-confetti], details[id^=bilan-]",
+          ),
+        ).toHaveCount(0);
+        await expect(nav.getByRole("link")).toHaveText([
+          "Accueil",
+          "Paco",
+          "Progression",
+        ]);
+        await expect(
+          nav.getByRole("link", { name: "Progression" }),
+        ).toHaveAttribute("aria-current", "page");
+        await archive.scrollIntoViewIfNeeded();
+        await expect(archive).toBeInViewport();
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
       }
-      expect(Math.min(...turns)).toBeLessThan(-0.4);
-      expect(Math.max(...turns)).toBeGreaterThan(0.4);
-      await expect(confetti).toBeVisible();
-      await expect(confetti).toHaveCSS("pointer-events", "none");
-      await expect(confetti).toHaveCount(0, { timeout: 3500 });
-      expect((await drive(page, 0)).distance).toBeLessThan(1);
-      expect((await drive(page, 1)).distance).toBeLessThan(1);
-      await expect(confetti).toHaveCount(0);
-      expect(await stages.allTextContents()).toEqual(original);
-
-      await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.reload();
-      await expect(page.locator("[data-track]")).toHaveAttribute("d", /^M/);
-      const parked = await drive(page, 0);
-      expect(parked.distance).toBeLessThan(1);
-      // The stationary car stays at the start in document coordinates.
-      expect((await drive(page, 0.6)).distance).toBeLessThan(1);
-      await drive(page, 1);
-      await expect(confetti).toHaveCount(0);
-      expect(await stages.allTextContents()).toEqual(original);
+      await archive.click();
+      await expect(page).toHaveURL(/\/app\/progression\?vue=conduite$/);
+      await expect(
+        page.getByRole("heading", { name: "Penser à mes angles morts" }),
+      ).toBeVisible();
+      const exported = await (await page.request.get("/api/export")).json();
+      const profile = dataSchema.parse(exported.profiles[0].data);
+      expect(profile.lessons).toHaveLength(2);
+      const states = practiceProgress(profile);
+      expect(states.has("embrayage")).toBe(true);
+      expect(states.get("giratoires")).toBe("resolved");
+      expect(states.get("controles")).toBe("active");
+      expect(states.get("manoeuvres")).toBe("unknown");
       expect(writes).toEqual([]);
       expect(await revision()).toBe(initial);
-      await page.getByRole("link", { name: /Retour à l’accueil/ }).click();
+      await nav.getByRole("link", { name: "Accueil" }).click();
       await expect(page).toHaveURL(/\/app$/);
     } finally {
       await clean();

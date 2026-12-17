@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { BookmarkPlus, Check, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { useStudent } from "@/components/Student";
 import { VoicePlayer } from "@/components/Voice";
 import { today, frenchDate } from "@/lib/model";
 import type { guard } from "@/lib/ai/safety";
@@ -98,16 +99,58 @@ function Typing() {
   );
 }
 
+function ReplyVoice({ id }: { id: string }) {
+  const { userId, replyAudio, setReplyAudio } = useStudent();
+  const clip = replyAudio?.id === id ? replyAudio.clip : undefined;
+  async function listen(signal: AbortSignal) {
+    const response = await fetch("/api/voice/listen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-student": userId },
+      body: JSON.stringify({ id }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
+    });
+    if (
+      !response.ok ||
+      !response.headers.get("content-type")?.startsWith("audio/")
+    )
+      throw new Error("vocal");
+    const clip = await response.blob();
+    if (signal.aborted || !clip.size) throw new Error("vocal");
+    setReplyAudio({ id, clip });
+    return clip;
+  }
+  return (
+    <div className={styles.replyVoice}>
+      <VoicePlayer
+        label="Réécouter Paco"
+        clip={clip}
+        requestClip={listen}
+        consentId={`voice-${id}`}
+      />
+      {!clip && (
+        <small id={`voice-${id}`}>
+          En écoutant, tu autorises l’envoi de cette réponse à ElevenLabs via
+          Vercel AI Gateway.
+        </small>
+      )}
+    </div>
+  );
+}
+
 export function Bubble({
   message: m,
   previous,
   generating,
+  voice,
   onReview,
   onRetry,
 }: {
   message: ChatMessage;
   previous?: ChatMessage;
   generating?: boolean;
+  voice?: boolean;
   onReview?: () => void;
   onRetry?: () => void;
 }) {
@@ -125,6 +168,9 @@ export function Bubble({
         {!mine && <Avatar />}
         <div className={styles.bubble}>
           <span className="tw:sr-only">{mine ? "Toi" : "Paco"}</span>
+          {!mine && m.status === "complete" && voice && (
+            <ReplyVoice id={m.id} />
+          )}
           {mine && m.clip ? (
             <div className={styles.voice}>
               <VoicePlayer clip={m.clip} label="Réécouter mon vocal" />

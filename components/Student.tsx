@@ -2,16 +2,10 @@
 import { useEffect, createContext, useState, useContext, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import {
-  House,
-  MessagesSquare,
-  Flag,
-  Route,
-  UserRound,
-  Clapperboard,
-} from "lucide-react";
+import { House, MessagesSquare, BookOpen, UserRound } from "lucide-react";
 import { ReminderProvider } from "./Reminders";
 import { StudentAnalytics } from "./WebAnalytics";
+import ui from "./Student.module.css";
 import { Brand } from "./Brand";
 import type { bootstrap } from "@/lib/student-server";
 import {
@@ -24,8 +18,11 @@ import {
 import { exercises } from "@/lib/catalog";
 import { firstDebrief } from "@/lib/billing/invites";
 type Current = Awaited<ReturnType<typeof bootstrap>>;
+type ReplyAudio = { id: string; clip: Blob } | null;
 type State = Current & {
   firstLessonId?: string;
+  replyAudio: ReplyAudio;
+  setReplyAudio: React.Dispatch<React.SetStateAction<ReplyAudio>>;
   save: (
     data: Data,
     event?: "preparation" | "debrief",
@@ -43,16 +40,14 @@ export function useStudent() {
 const tabs = [
   ["/app", "Accueil", House],
   ["/app/paco", "Paco", MessagesSquare],
-  ["/app/entrainement", "Entraînement", Flag],
-  ["/app/videos", "Mes vidéos", Clapperboard],
-  ["/app/progression", "Ma progression", Route],
+  ["/app/progression", "Progression", BookOpen],
 ] as const;
 function Navigation({ path }: { path: string }) {
   const { data } = useStudent();
   return (
-    <header className="top">
+    <header className={`top ${ui.header}`}>
       <div className="bar">
-        <Brand />
+        <Brand home="/app" />
         <nav aria-label="Espace élève">
           {tabs.map(([url, label, Icon]) => (
             <Link
@@ -60,27 +55,20 @@ function Navigation({ path }: { path: string }) {
               href={url}
               aria-label={label}
               aria-current={
-                path === url || (url !== "/app" && path.startsWith(url + "/"))
+                path === url ||
+                (url === "/app/progression" && path === "/app/suivi")
                   ? "page"
                   : undefined
               }
             >
               <Icon aria-hidden size={21} />
-              {url === "/app/entrainement" ? (
-                <>
-                  <span className="nav-full">{label}</span>
-                  <span className="nav-small" aria-hidden>
-                    Défis
-                  </span>
-                </>
-              ) : (
-                <span>{label}</span>
-              )}
+              <span>{label}</span>
             </Link>
           ))}
         </nav>
         <Link
           aria-label="Paramètres"
+          aria-current={path === "/app/parametres" ? "page" : undefined}
           className="profile"
           href="/app/parametres"
         >
@@ -195,6 +183,7 @@ export function StudentProvider({
   const showPrompts = !standalone && path !== "/app/progression";
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
+  const [replyAudio, setReplyAudio] = useState<ReplyAudio>(null);
   const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
   // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
@@ -363,7 +352,15 @@ export function StudentProvider({
   }
   return (
     <Context.Provider
-      value={{ ...current, firstLessonId, save, busy, attempt }}
+      value={{
+        ...current,
+        firstLessonId,
+        replyAudio,
+        setReplyAudio,
+        save,
+        busy,
+        attempt,
+      }}
     >
       {analyticsEnabled && current.data.profile.analytics && (
         <StudentAnalytics />
@@ -380,17 +377,18 @@ export function StudentProvider({
           !onRoad && <Navigation path={path} />
         )}
         <main className={standalone ? undefined : layout}>
-          {!standalone && error && (
-            <p className="panel" role="alert">
+          {!onRoad && error && (
+            <p className={inChat ? ui.chatAlert : "panel"} role="alert">
               {error}
             </p>
           )}
-          {showPrompts && <Invitation />}
+          {showPrompts && path !== "/app" && <Invitation />}
           {welcome || !showPrompts ? (
             children
           ) : (
             <ReminderProvider userId={current.userId} offer={offer}>
               {children}
+              {path === "/app" && <Invitation />}
             </ReminderProvider>
           )}
         </main>

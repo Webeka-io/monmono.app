@@ -1,0 +1,151 @@
+.journal {
+  width: min(100%, 660px);
+  display: grid;
+  margin-inline: auto;
+  gap: 1.75rem;
+}
+.journal h2 {
+  margin-bottom: 1rem;
+}
+.status {
+  background: linear-gradient(115deg, #c7f6ff, #e2f9ff);
+  border-radius: 24px;
+  padding: clamp(20px, 4vw, 30px);
+}
+.status h1 {
+  font-size: clamp(1.62rem, 4vw, 2rem);
+  margin-bottom: 0.65rem;
+}
+.status p {
+  font-size: 1.1rem;
+}
+.status small {
+  display: block;
+  margin-top: 0.75rem;
+  color: #32516a;
+}
+.empty,
+.entry {
+  background: white;
+  border-radius: 22px;
+  border: 1px solid #09143625;
+  box-shadow: 0 3px #0914360e;
+  padding: 0 clamp(16px, 4vw, 26px);
+}
+.empty {
+  padding-block: 1.45rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.entry {
+  margin-block: 0.85rem;
+  scroll-margin-block: 1rem;
+}
+.entry.entry > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 1.05rem 0;
+  list-style: none;
+  margin-bottom: 0;
+}
+.entry > summary::-webkit-details-marker {
+  display: none;
+}
+.entry time {
+  display: block;
+  font-size: 0.92rem;
+  color: #47566c;
+}
+.entry strong {
+  display: block;
+  font:
+    700 1.24rem/1.26 Poppins,
+    sans-serif;
+  letter-spacing: -0.03em;
+  margin-top: 0.16rem;
+}
+.entry[open] > summary svg {
+  transform: rotate(180deg);
+}
+.body {
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+}
+.level {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  color: #354969;
+  font-size: 0.94rem;
+}
+.level b {
+  color: var(--navy);
+  background: #e2f9ff;
+  padding: 0.25rem 0.65rem;
+  border-radius: 10px;
+}
+.body dl,
+.body dd {
+  margin: 0;
+}
+.body dl {
+  display: grid;
+  gap: 0.68rem;
+}
+.body dl:empty {
+  display: none;
+}
+.body dt {
+  font-weight: 700;
+}
+.body .chatLink,
+.archive {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-size: 0.97rem;
+  font-weight: 700;
+  justify-self: start;
+}
+.archive {
+  color: #354969;
+}
+.sources {
+  border-top: 1px solid var(--line);
+}
+.sources > summary {
+  min-height: 44px;
+  color: #47566c;
+  font-size: 0.95rem;
+}
+.sources > div {
+  margin-block: 0.85rem;
+}
+@media (max-width: 620px) {
+  .journal {
+    width: 97%;
+    gap: 1.3rem;
+  }
+  .status p {
+    font-size: 1.02rem;
+  }
+  .status {
+    padding-block: 1rem;
+  }
+  .entry.entry > summary {
+    padding-block: 0.85rem 0.55rem;
+  }
+  .body {
+    gap: 0.65rem;
+  }
+  .sources.sources > summary {
+    margin-bottom: 0;
+  }
+}

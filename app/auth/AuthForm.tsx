@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, MailCheck } from "lucide-react";
 import styles from "./auth.module.css";
@@ -13,7 +13,16 @@ const actions = {
 };
 export type Mode = keyof typeof actions;
 
+const subscribe = () => () => {};
+
 export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
+  // The endpoint accepts JSON only. A native POST before hydration loses the
+  // intended destination and would leave the learner on a JSON error page.
+  const ready = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const [pending, setPending] = useState(false);
   const [visible, setVisible] = useState(false);
   const [sent, setSent] = useState(false);
@@ -123,7 +132,7 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <button className={styles.submit} disabled={pending}>
+      <button className={styles.submit} disabled={pending || !ready}>
         {pending ? "Un instant…" : actions[mode]}{" "}
         <ArrowRight size={20} aria-hidden />
       </button>

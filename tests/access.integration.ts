@@ -179,7 +179,9 @@ test("Synchronisation de webhooks signés simulés et réservations dans Supabas
 
   process.env.PACO_V2_PREMIUM_CHAT_DAY = "1";
   process.env.PACO_RATE_PER_MINUTE = "5";
+  await assert.rejects(reserveUsage(user_id, "free", "chat"), { status: 403 });
   const first = await reserveUsage(user_id, "premium", "chat");
+  assert.equal(first.tier, "premium");
   await assert.rejects(reserveUsage(user_id, "premium", "chat"), {
     status: 429,
   });
@@ -196,4 +198,36 @@ test("Synchronisation de webhooks signés simulés et réservations dans Supabas
     .eq("user_id", user_id)
     .eq("success", true);
   assert.deepEqual(quota.data, [{ units: 68 }]);
+});
+
+test("Une réservation concurrente utilise les limites V2 du compte Découverte", async (t) => {
+  const account = await db.auth.admin.createUser({
+    email: randomUUID() + "@example.test",
+    email_confirm: true,
+  });
+  assert.ifError(account.error);
+  const userId = account.data.user!.id;
+  t.after(async () =>
+    assert.ifError((await db.auth.admin.deleteUser(userId)).error),
+  );
+  // Keep the new account outside the discovery week for this test.
+  process.env.PACO_TRIAL_START = "";
+  process.env.PACO_V2_FREE_CHAT_DAY = "1";
+  process.env.PACO_V2_FREE_ANALYSIS_MONTH = "1";
+  process.env.PACO_V2_FREE_TRANSCRIBE_LIFETIME = "1";
+
+  await assert.rejects(reserveUsage(userId, "premium", "chat"), {
+    status: 403,
+  });
+  for (const resource of ["chat", "analysis", "transcribe"] as const) {
+    const reserve = () => reserveUsage(userId, "free", resource, randomUUID());
+    const held = await reserve();
+    assert.equal(held.tier, "free");
+    await assert.rejects(reserve(), { status: 429, code: "quota" });
+    await held.release();
+    const next = await reserve();
+    await next.commit(68);
+    await next.release();
+    await assert.rejects(reserve(), { status: 429, code: "quota" });
+  }
 });

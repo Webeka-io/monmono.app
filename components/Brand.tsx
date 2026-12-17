@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-export function Brand() {
+export function Brand({ home = "/" }: { home?: string }) {
   return (
-    <Link href="/" aria-label="Mon Mono, accueil">
+    <Link href={home} aria-label="Mon Mono, accueil">
       <Image
         unoptimized
         src="/monmono/logo.png"

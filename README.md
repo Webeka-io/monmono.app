@@ -1,12 +1,12 @@
 # Mon Mono · Le permis avec Paco
 
-Application mobile en français pour préparer le permis B. La page publique reste accessible sans compte. L’élève peut essayer le défi vidéo, puis choisir de rattacher le résultat à son compte après confirmation. Le débrief relu par l’élève sert à proposer le prochain exercice et à reprendre son objectif à la leçon suivante.
+Application mobile en français pour préparer le permis B. La page publique reste accessible sans compte. L’élève peut essayer le défi vidéo, puis choisir de rattacher le résultat à son compte après confirmation. Dans l’espace élève, Accueil indique quoi travailler, Paco reçoit le récit écrit ou dicté et Progression rassemble les bilans quotidiens modifiables quand l’élève les active.
 
 Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, Supabase Auth et Postgres. Les médias, les polices et leurs licences sont dans `public/monmono/`. Aucun modèle ni paiement n’est nécessaire pour le parcours pilote de Lucas.
 
 ## Parcours du permis B
 
-- [Accueil, priorité et progression](docs/coaching-v2.md) avec préparation et débrief de la prochaine leçon.
+- [Accueil, fil et journal quotidien](docs/recette-paco.md) et [migrations à appliquer](docs/paco-migrations.md).
 - [Programme, manœuvres, erreurs et jour J](docs/programme-v2.md) et [révision de l’oral](docs/oral.md) avec ou sans IA.
 - [Catalogue, sources, relecture et échéances](docs/catalogue-v2.md). Lancer `pnpm audit:v2` pour identifier les fiches retirées. Les 32 objectifs et leurs identifiants sont propres à Mon Mono.
 - [Procédure de recette Preview](docs/preview-v2.md) pour contrôler les fournisseurs avec une base distincte et un compte jetable.
@@ -27,11 +27,13 @@ Sans configuration, la page publique et le jeu fonctionnent sur le port 3000. Le
 La fixture [Playwright Lucas](e2e/lucas.spec.ts) crée puis supprime un compte temporaire et lui donne le seul droit pilote. Pour un parcours manuel, confirmer un compte local puis utiliser [la commande d’octroi ou de révocation](docs/local.md#lucas-en-mode-pilote). Pour un compte existant en prévisualisation, utiliser les [requêtes SQL d’exploitation](docs/billing.md). Aucun bouton ne permet de changer de rôle.
 
 1. Essayer le défi, garder la réponse, confirmer l’e-mail sur le même navigateur et accepter l’import. La tentative expire après une heure. Sur un deuxième appareil, se connecter après confirmation et continuer sans import.
-2. Choisir les leçons en cours, la boîte manuelle, 12 heures initiales et la date du vendredi suivant. Les heures ne déterminent aucun niveau.
-3. Depuis « Je viens de finir ma leçon », saisir « J’ai fait deux heures. J’ai réussi mon créneau tout seul. Mon moniteur m’a dit que je regardais trop tard dans les giratoires. » Choisir « Je les vois mais je n’arrive pas à décider ». Relire et confirmer.
-4. Retourner à l’accueil, ouvrir « Pourquoi cet exercice ? », répondre à « Repérer ou décider ? » et comparer la théorie et la conduite. Reprendre le débrief après la séance suivante. « On ne l’a pas travaillé » conserve l’objectif. Un retour en autonomie conserve la trace de l’objectif atteint.
+2. Choisir les leçons en cours et la boîte manuelle. Renseigner les 12 heures initiales et la date de la prochaine leçon depuis l’avatar. Les heures ne déterminent aucun niveau.
+3. Depuis **Accueil**, choisir **Raconter ma leçon**. Activer l’aide IA puis les bilans dans le fil. Écrire « Aujourd’hui, j’ai réussi un créneau sans aide ». Corriger en envoyant « En fait il m’a guidé ». Avec les réglages locaux, les réponses et le journal fonctionnent sans prestataire.
+4. Dans **Progression**, ouvrir **Origine et corrections**. Vérifier la mention « Avec aide » et le geste à retravailler. Revenir à l’accueil puis choisir **Préparer ma leçon avec Paco**. Aucune question n’est envoyée automatiquement.
 
-Le tri local utilise des expressions françaises, donc un récit ambigu peut demander une correction manuelle. « Enregistrer le brouillon » permet de suspendre la saisie. Les étapes de relecture et les réponses de l’accueil sont enregistrées au passage à l’étape suivante. Une date passée ne confirme jamais une leçon.
+Le [compte rendu avec captures](docs/recette-paco.md) présente la recette du parcours. Le [guide du fil](docs/ai.md) décrit les accords, les limites du tri des récits et le contexte transmis. La [recette locale](docs/local.md#recette-du-parcours-élève) explique la simulation du micro, de la transcription et de la réponse vocale. Captures sur un compte fictif · [Accueil](docs/captures/accueil.png) · [Paco](docs/captures/paco.png) · [Progression](docs/captures/progression.png).
+
+Le scénario de compatibilité de Lucas vérifie aussi l’ancien débrief sur `/app/debrief`, les exercices sur `/app/entrainement` et les leçons validées sur `/app/suivi`. Les heures et objectifs confirmés restent indépendants des bilans de Paco.
 
 ## Studio Paco
 

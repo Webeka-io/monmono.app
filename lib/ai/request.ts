@@ -1,5 +1,6 @@
 export class InvalidInput extends Error {}
 export class Busy extends Error {}
+export class ForgottenTurn extends Error {}
 
 export async function boundedBody(
   request: Request,

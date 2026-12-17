@@ -1,0 +1,48 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import manifest from "../app/manifest";
+import { studentGoal } from "../lib/journal/priority";
+import { emptyData } from "../lib/model";
+import { reconcile } from "../lib/journal/facts";
+
+test("Le raccourci de l’application ouvre l’accueil et suit la navigation élève", () => {
+  const config = manifest();
+  assert.equal(config.start_url, "/app");
+  assert.deepEqual(
+    config.shortcuts?.map(({ name, url }) => [name, url]),
+    [
+      ["Accueil", "/app"],
+      ["Paco", "/app/paco"],
+      ["Progression", "/app/progression"],
+    ],
+  );
+});
+
+test("L’accueil et le fil privilégient l’objectif confirmé du jour et oublient une suggestion supprimée", () => {
+  const profile = emptyData();
+  const [day] = reconcile([], {
+    id: "fd01c420-ce59-4236-a739-5c0ba10c1785",
+    created_at: "2026-03-19T13:42:00.000Z",
+    revision: 2,
+    text: "Aujourd’hui, j’ai réussi deux insertions sans rappel.",
+  });
+  assert.ok(day);
+  assert.equal(studentGoal(profile), null);
+  assert.match(studentGoal(profile, day)?.goal ?? "", /insérer/);
+  const confirmed = {
+    id: "cc7aee3d-f6a7-4e88-bf58-87cd63624ae9",
+    date: day.date,
+    kind: "goal",
+    text: "Revoir les contrôles",
+    skill: "controles",
+    origin: "chat",
+  } as const;
+  profile.notes.push(confirmed);
+  assert.deepEqual(studentGoal(profile, day), {
+    goal: confirmed.text,
+    confirmed: true,
+  });
+  profile.notes[0] = { ...confirmed, date: "2026-03-15" };
+  assert.equal(studentGoal(profile, day)?.confirmed, false);
+  assert.equal(studentGoal(profile)?.goal, confirmed.text);
+});
