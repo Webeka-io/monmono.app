@@ -57,11 +57,12 @@ export function Renewal() {
 export function Free({
   userId,
   activity,
-}: Pick<Details, "userId" | "activity">) {
-  const href = userId ? activity : "/#rubriques";
+  canSignUp,
+}: Pick<Details, "userId" | "activity" | "canSignUp">) {
+  const href = userId ? activity : canSignUp ? "/inscription" : "/#rubriques";
   return (
     <Link href={href} prefetch={false}>
-      Continuer gratuitement
+      {canSignUp ? "Créer mon compte gratuit" : "Continuer gratuitement"}
     </Link>
   );
 }

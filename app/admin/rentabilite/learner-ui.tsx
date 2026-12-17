@@ -12,8 +12,8 @@ import s from "./panel.module.css";
 import a from "./learners.module.css";
 
 export const access: Record<Tier, string> = {
-  free: "Gratuit",
-  trial: "Essai",
+  free: "Freemium",
+  trial: "Ancien essai Premium",
   pilot: "Pilote",
   premium: "Premium",
 };

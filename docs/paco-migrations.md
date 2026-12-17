@@ -16,6 +16,10 @@ Pour revenir à la version précédente, suspendre les nouvelles synthèses et l
 
 Pour restaurer, exécuter `restore_paco_goals.sql`, `restore_paco_reply_turns.sql`, puis `restore_paco_reply_gateway.sql` dans ce même répertoire. Remettre le code compatible. Contrôler les droits de lecture, la réécoute d’un fichier existant et l’historique avant de rouvrir les écritures. Les budgets et attestations restent à la charge du propriétaire. Ne pas rejouer les migrations d’installation. Le test de repli combiné de `tests/voice-reply.integration.ts` vérifie la conservation des données.
 
+## Freemium dès l’inscription
+
+Après 00700 et les contrôles de reprise, appliquer séparément [00800](../supabase/migrations/20261218000800_freemium.sql) au moteur de quotas. Cette migration ne modifie ni le registre vocal ni la réservation Gateway. Voir [les règles de bascule et de repli](billing.md#freemium-dès-linscription).
+
 ## Base historique du journal avant 00500
 
 Le parcours élève ajoute trois migrations après les 25 migrations historiques de `main` à `2265504`. La dernière version antérieure attendue est `20261217135634_paco_gateway_usd_limit.sql`. Les schémas de facturation, les quotas, le registre vocal et le contrôle de dépenses Gateway doivent déjà être présents. Aucun tarif ni compte de démonstration n’est créé par ces trois scripts.

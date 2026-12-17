@@ -297,14 +297,6 @@ export function StudentProvider({
     if (welcome || onRoad) return;
     const controller = new AbortController();
     let pending = false;
-    let timer: number | undefined;
-    function scheduleExpiry(until?: string | null, now = Date.now()) {
-      window.clearTimeout(timer);
-      if (!until) return;
-      const delay = Date.parse(until) - now;
-      if (!Number.isFinite(delay)) return;
-      timer = window.setTimeout(refresh, Math.max(1000, delay + 500));
-    }
     const refresh = async () => {
       if (document.hidden || pending || !navigator.onLine) return;
       pending = true;
@@ -324,10 +316,6 @@ export function StudentProvider({
         if (!response.ok) return;
         const { plan, rights, billing } = await response.json();
         if (!controller.signal.aborted && plan && rights && billing) {
-          // A timer only requests a fresh server decision. It cannot grant or
-          // revoke access based on the student's device clock.
-          const serverTime = Date.parse(response.headers.get("date") ?? "");
-          scheduleExpiry(billing.trialUntil, serverTime || Date.now());
           set((c) => ({
             ...c,
             plan,
@@ -342,18 +330,16 @@ export function StudentProvider({
         pending = false;
       }
     };
-    scheduleExpiry(initial.billing.trialUntil);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
       controller.abort();
-      window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [welcome, onRoad, initial.userId, initial.billing.trialUntil]);
+  }, [welcome, onRoad, initial.userId]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",

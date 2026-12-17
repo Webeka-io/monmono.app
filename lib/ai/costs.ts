@@ -16,7 +16,7 @@ export type Operation = {
   id: string;
   userId: string;
   plan: Plan;
-  tier: Plan | "trial";
+  tier: Plan;
   feature: string;
   session?: string;
   replyBudget?: { monthly: number; daily: number | null };

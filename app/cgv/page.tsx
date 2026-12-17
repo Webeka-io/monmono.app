@@ -3,7 +3,6 @@ import { CommercePage, Contact, membership } from "@/components/CommercePage";
 import s from "@/components/commerce.module.css";
 import { catalogue, codes } from "@/lib/billing/catalogue";
 import { approvedTerms, seller, termsRevision } from "@/lib/billing/commerce";
-import { offer } from "@/lib/billing/offer";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -80,9 +79,9 @@ export default function TermsPage() {
           ))}
         </dl>
         <p>
-          La découverte de {offer.trialDays} jours se fait sans carte. Elle
-          prend fin automatiquement et ne déclenche aucun achat. Le compte
-          gratuit reste accessible.
+          L’inscription ouvre un compte gratuit sans limite de durée et sans
+          carte bancaire. Elle ne déclenche aucun abonnement. L’accès à Premium
+          commence après confirmation du paiement.
         </p>
         <p>
           Les limites d’utilisation sont indiquées dans le comparatif. Un

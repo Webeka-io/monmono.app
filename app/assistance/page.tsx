@@ -31,11 +31,13 @@ export default function HelpPage() {
       <section>
         <h2>Questions fréquentes</h2>
         <details>
-          <summary>La découverte devient-elle payante&nbsp;?</summary>
+          <summary>
+            Mon compte peut-il devenir payant automatiquement&nbsp;?
+          </summary>
           <p>
-            Non. Au bout de sept jours, tu retrouves le compte gratuit. La
-            découverte ne demande aucune carte. Un abonnement nécessite un choix
-            de formule et une confirmation du paiement.
+            Non. Dès l’inscription, tu as un compte gratuit sans limite de durée
+            et sans carte bancaire. Premium s’active uniquement si tu choisis un
+            abonnement et que ton paiement est confirmé.
           </p>
         </details>
         <details>

@@ -1,5 +1,4 @@
 import "server-only";
-import { trialOpen } from "@/lib/billing/trial";
 import { quotaRules } from "@/lib/billing/quotas";
 import { invoiceFacts } from "@/lib/billing/finance";
 import { coverageAI, reportAI, stressRates } from "@/lib/ai/costs";
@@ -78,7 +77,6 @@ export async function overview(userId: string, input: Filters) {
       journal: records?.journal ?? [],
       tariffs: {
         ...tariffs,
-        trialOpen: trialOpen(),
         quotas: { free: quotaRules("free"), premium: quotaRules("premium") },
       },
     },

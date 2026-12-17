@@ -72,9 +72,8 @@ if (env.VERCEL_ENV === "preview") {
       (env.PACO_VOICE_MODE !== "live" ||
         (gatewayRoute("speech").ok &&
           gatewayRoute("transcription").ok &&
-          gatewayRoute("chat").ok)) &&
-      Number.isFinite(Date.parse(env.PACO_TRIAL_START || "")),
-    "TRIAL",
+          gatewayRoute("chat").ok)),
+    "AI_CONFIGURATION",
   );
   requireRelease(
     env.PACO_PUBLISH_ENABLED !== "true" &&

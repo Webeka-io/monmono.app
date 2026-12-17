@@ -7,7 +7,7 @@ Les deux canaux sont **désactivés par défaut**. Aucun envoi réel ni aucune a
 | Canal      | Événement              | Action vérifiée et dédoublonnage                                                                                                                          |
 | ---------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Navigateur | `PageView`             | Une vue de l’accueil ou de la page publique Premium réellement affichée. Pas de vue sur les retours Stripe, pages privées, modales ou changements d’ancre |
-| Serveur    | `CompleteRegistration` | Une fois par nouveau compte après confirmation de l’adresse. Aucune valeur financière                                                                     |
+| Serveur    | `CompleteRegistration` | Une fois à la confirmation de l’adresse du nouveau compte Freemium. Aucune valeur financière                                                                     |
 | Serveur    | `InitiateCheckout`     | Une fois par session Checkout Premium validée au départ vers Stripe. Total du panier vérifié en EUR                                                         |
 | Serveur    | `Subscribe`            | Première facture réellement payée, abonnement actif et droits enregistrés. Une fois par nouvel abonné, pour le montant TTC vérifié en EUR                |
 

@@ -62,7 +62,7 @@ const receipt = {
 const operation = {
   userId: randomUUID(),
   id: row.operation,
-  tier: "trial" as const,
+  tier: "premium" as const,
   plan: "premium" as const,
   feature: "chat",
 };
@@ -242,7 +242,7 @@ test("Réservation associée à la session, preuve précoce et règlement rejou�
     ["reserve", "bind", "settle", "settle", "result", "reserve"],
   );
   const reservation = calls[0].p_input;
-  assert.equal(reservation.tier, "trial");
+  assert.equal(reservation.tier, "premium");
   assert.equal(reservation.user, operation.userId);
   assert.equal(reservation.operation, operation.id);
   assert.equal(reservation.bucket, "text");

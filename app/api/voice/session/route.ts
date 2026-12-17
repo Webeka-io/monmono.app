@@ -2,7 +2,7 @@ import { writtenOnly } from "@/lib/voice-offer";
 import { z } from "zod";
 import { post, reply } from "@/lib/student-server";
 import { readData } from "@/lib/server";
-import { getPlan, permissions } from "@/lib/access";
+import { permissions } from "@/lib/access";
 import { voiceBudgetAvailable } from "@/lib/ai/coach-budget";
 import { checkSynthesis } from "@/lib/vocal/synthesis";
 import { targetSchema, type VoiceStart } from "@/lib/vocal/types";
@@ -92,8 +92,7 @@ export async function POST(req: Request) {
     }
     if (mode === "off") return unavailableReply();
     if (body.action === "start") {
-      // Trial access to a learning activity does not grant paid voice minutes.
-      const contentPlan = await getPlan(userId);
+      const contentPlan = credit.plan;
       if (body.target.mode === "exam" && !permissions(contentPlan).exam)
         return unauth();
       const context = await voiceContext(

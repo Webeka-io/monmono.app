@@ -2,7 +2,7 @@
 
 Pour encaisser sur le site public, suivre le [guide de production directe](stripe-production.md).
 
-La clé API seule ne débloque pas les ventes. Commence dans le [Dashboard Stripe](https://dashboard.stripe.com/) en **bac à sable**, avec des comptes fictifs. L’essai de sept jours est géré par Mon Mono séparément. Il ne demande ni carte ni compte Stripe.
+La clé API seule ne débloque pas les ventes. Commence dans le [Dashboard Stripe](https://dashboard.stripe.com/) en **bac à sable**, avec des comptes fictifs. Le nouveau compte démarre en Freemium, sans carte. Les droits Premium demandent un paiement vérifié.
 
 ## 1. Choisir le bon environnement
 
@@ -47,7 +47,7 @@ L’élève paie le total de la période. Si `STRIPE_PRICE_ID` existe déjà, il
 
 Contrôle le compte, le catalogue et le portail avec `pnpm stripe:catalogue --check` dans l’environnement de test. Cette commande utilise uniquement des GET et ne crée aucune session. Les vérifications du bac à sable ne prouvent pas les droits de la [clé restreinte de production](stripe-production.md#droits-de-la-clé-restreinte).
 
-Pour une recette de paiement en bac à sable, active `BILLING_SALES_ENABLED=true` uniquement en local et redémarre le serveur. Essaie les trois durées sur des comptes de test distincts hors essai. Utilise uniquement les [moyens de paiement de test Stripe](https://docs.stripe.com/testing). Vérifie dans Stripe un seul abonnement et une livraison HTTP 2xx. Dans Mon Mono, vérifie le montant, la date de fin, la facture puis la résiliation. Un simple retour de Checkout ne suffit pas à ouvrir les droits. Referme les ventes locales après la recette.
+Pour une recette de paiement en bac à sable, active `BILLING_SALES_ENABLED=true` uniquement en local et redémarre le serveur. Teste les trois durées sur des comptes Freemium distincts, confirmés et hors pilote. Vérifie que le compte reste en Freemium après un abandon ou un paiement refusé. Utilise uniquement les [moyens de paiement de test Stripe](https://docs.stripe.com/testing). Vérifie dans Stripe un seul abonnement et une livraison HTTP 2xx. Dans Mon Mono, vérifie le montant, la date de fin, la facture puis la résiliation. Un simple retour de Checkout ne suffit pas à ouvrir les droits. Referme les ventes locales après la recette.
 
 ## 5. Conditions pour un futur lancement
 

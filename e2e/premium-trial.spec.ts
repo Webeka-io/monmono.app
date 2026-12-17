@@ -3,10 +3,10 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { Client } from "pg";
-import { admin } from "./helpers";
+import { admin, expectStudentPlan } from "./helpers";
 import { emptyData } from "../lib/model";
 
-test("Essai Premium · sept jours sans achat, deux minutes à vie y compris après échéance", async ({
+test("Freemium · droits gratuits dès l’inscription malgré l’ancien drapeau d’essai", async ({
   page,
 }) => {
   const db = admin(); // Refuses everything except the local Supabase cluster.
@@ -20,7 +20,6 @@ test("Essai Premium · sept jours sans achat, deux minutes à vie y compris apr�
   if (account.error) throw account.error;
   const user = account.data.user;
   const day = 86400000;
-  const until = new Date(Date.parse(user.created_at) + 7 * day).toISOString();
   const origin = "http://127.0.0.1:3228";
   const server = spawn(
     process.execPath,
@@ -37,13 +36,18 @@ test("Essai Premium · sept jours sans achat, deux minutes à vie y compris apr�
       env: {
         ...process.env,
         APP_URL: origin,
+        // A stale deployment setting used to grant this new account seven days.
         PACO_TRIAL_START: new Date(Date.now() - 10 * day).toISOString(),
+        PILOT_ENABLED: "false",
         PACO_VOICE_MODE: "mock",
+        PACO_REPLY_MOCK: "true",
+        PACO_AI_MODE: "off",
         PACO_VOICE_MONTHLY_BUDGET_CENTS: "10000",
         PACO_VOICE_MAX_BASE_MICROS: "500",
         PACO_VOICE_MAX_SECOND_MICROS: "100",
         PACO_PUSH_MODE: "off",
         BILLING_ENABLED: "false",
+        BILLING_SALES_ENABLED: "false",
         META_PIXEL_ENABLED: "false",
         META_CAPI_ENABLED: "false",
         PACO_APP_ENABLED: "false",
@@ -62,6 +66,11 @@ test("Essai Premium · sept jours sans achat, deux minutes à vie y compris apr�
     database: "postgres",
   });
   const headers = { origin, "x-student": user.id };
+  // The independent, one-use dictation allowance can still be called an essai.
+  const noTrial = () =>
+    expect(page.locator("main")).not.toContainText(
+      /(?:7|sept)\s+jours (?:de Premium|offerts|gratuits)|essai Premium|essayer Premium gratuitement|ton essai se termine|fin de l[’']essai|essai compris/i,
+    );
   const balance = async () => {
     const response = await page.request.post(origin + "/api/voice/session", {
       headers,
@@ -95,46 +104,55 @@ test("Essai Premium · sept jours sans achat, deux minutes à vie y compris apr�
       )
       .toBe(200);
     await page.goto(origin + "/premium");
+    const signup = page.getByRole("link", { name: "Créer mon compte gratuit" });
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 844 });
-      await expect(
-        page.getByText("7 jours de Premium offerts dès ton inscription."),
-      ).toBeVisible();
+      await expect(signup).toBeVisible();
+      await noTrial();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
     }
-    await page
-      .getByRole("link", { name: "Essayer Premium gratuitement" })
-      .click();
+    await signup.click();
     await expect(page).toHaveURL(origin + "/inscription");
-    await expect(page.locator("main")).toContainText(
-      "Sans carte ni prélèvement",
-    );
-    await expect(page.locator("main")).toContainText(
-      "2 minutes à vie, essai compris",
-    );
+    await expect(
+      page.getByRole("button", { name: "Créer mon compte" }),
+    ).toBeVisible();
+    await expect(page.locator("main")).toContainText("sans limite de durée");
+    await noTrial();
     const login = await page.request.post(origin + "/auth/session", {
       headers: { origin },
       data: { mode: "login", email, password, next: "/app" },
     });
     expect(login.ok()).toBe(true);
+    await expectStudentPlan(page, origin, user.id, "free");
     await page.goto(origin + "/premium");
-    await expect(page.locator("main time")).toHaveAttribute("datetime", until);
+    await expect(
+      page.getByRole("link", { name: "Continuer gratuitement" }),
+    ).toHaveAttribute("href", /^\/app(?:\/|$)/);
+    await expect(
+      page.getByRole("row", { name: /Vocaux de Paco dans le fil/ }),
+    ).toContainText(/5 vocaux et 1\s000 caractères à vie par compte/);
+    await noTrial();
     await expect(
       page.getByRole("button", { name: /Choisir [136] mois à/ }),
     ).toHaveCount(0);
-    await page.getByRole("link", { name: "Voir ma formule" }).click();
+    await page.goto(origin + "/app/parametres#mon-abonnement");
     const sub = page.locator("#mon-abonnement");
     await expect(
-      sub.getByRole("heading", { name: "Essai Premium · 7 jours" }),
+      sub.getByRole("heading", { name: "Formule gratuite" }),
     ).toBeVisible();
-    await expect(sub.locator("time")).toHaveAttribute("datetime", until);
+    await expect(sub).toContainText("sans limite de durée");
     await expect(sub).toContainText("2 min 00 s restantes");
-    await expect(sub).toContainText("entraînements personnalisés");
-    await expect(sub.getByRole("button")).toHaveCount(0);
+    const replies = sub
+      .locator(".paco-usage > div")
+      .filter({ hasText: "Vocaux du fil" });
+    await expect(replies).toContainText("5 sur 5");
+    await expect(replies).toContainText(/1\s000 sur 1\s000/);
+    await expect(replies).toContainText("À vie sur ce compte");
+    await noTrial();
     expect(await balance()).toMatchObject({ plan: "free", remaining: 120 });
-    // Only the disposable local account is aged. Its 31 used seconds must survive the transition.
+    // Crossing the former seven-day boundary must not reset either balance.
     await sql.query(
       "insert into paco_voice.credits(student,tier,used) values($1,'free',31)",
       [user.id],
@@ -144,12 +162,13 @@ test("Essai Premium · sept jours sans achat, deux minutes à vie y compris apr�
       "update auth.users set created_at=now()-interval '8 days' where id=$1",
       [user.id],
     );
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.reload();
     await expect(
       sub.getByRole("heading", { name: "Formule gratuite" }),
     ).toBeVisible();
     await expect(sub).toContainText("1 min 29 s restantes");
-    await expect(sub.locator("time")).toHaveCount(0);
+    await noTrial();
+    await expectStudentPlan(page, origin, user.id, "free");
     expect(await balance()).toMatchObject({ plan: "free", remaining: 89 });
   } finally {
     await sql.end();

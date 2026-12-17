@@ -1,5 +1,4 @@
 import { writtenOnly } from "@/lib/voice-offer";
-import { getPlan } from "@/lib/access";
 import { audioConfig } from "@/lib/ai/audio";
 import {
   claimTurn,
@@ -46,16 +45,16 @@ export async function POST(req: Request) {
       return closed();
     const input = await voiceInput(req);
     const { id, key, audio, target } = input;
-    // The finance ledger reserves this combination for a daily reply.
+    // The finance ledger reserves this combination for a chat reply.
     if (id.toLowerCase() === key.toLowerCase()) return denied();
-    const [snapshot, grant, plan] = await Promise.all([
+    const [snapshot, grant] = await Promise.all([
       readData(userId, db),
       voiceGrant(userId),
-      getPlan(userId),
     ]);
     if (!snapshot.data.profile.ready || !snapshot.data.profile.ai)
       return denied();
     const { credit } = grant;
+    const plan = credit.plan;
     const pulse = () =>
       voiceLedger(userId, credit, budget, { action: "heartbeat", id });
     const state = await pulse();
@@ -90,14 +89,13 @@ export async function POST(req: Request) {
     // between providers. No context from a previous revision is reusable.
     async function stillActive() {
       signal.throwIfAborted();
-      const [now, profile, currentPlan, currentGrant] = await Promise.all([
+      const [now, profile, currentGrant] = await Promise.all([
         pulse(),
         db
           .from("profiles")
           .select("revision")
           .eq("user_id", userId)
           .maybeSingle(),
-        getPlan(userId),
         voiceGrant(userId),
       ]);
       if (
@@ -110,7 +108,6 @@ export async function POST(req: Request) {
         now.session.id !== id ||
         profile.error ||
         profile.data?.revision !== snapshot.revision ||
-        currentPlan !== plan ||
         !sameGrant(currentGrant, grant) ||
         (await writtenOnly(userId))
       )
@@ -123,8 +120,7 @@ export async function POST(req: Request) {
         session: id,
         userId,
         plan,
-        tier:
-          credit.plan === "free" && plan === "premium" ? "trial" : credit.plan,
+        tier: plan,
         feature: "voice",
       },
       async () =>

@@ -67,7 +67,7 @@ export default function Action({ details }: { details: Details }) {
       </>
     );
   }
-  if (billing.pilot || billing.trialUntil) {
+  if (billing.pilot) {
     return (
       <div className={s.actions}>
         <Link prefetch={false} className={s.primary} href={activity}>
@@ -120,13 +120,7 @@ export function Offers({ details }: { details: Details }) {
     selectedOffer ?? "premium_3m",
   );
   const current = catalogue[selected];
-  if (
-    billing.subscribed ||
-    billing.active ||
-    billing.pilot ||
-    billing.trialUntil
-  )
-    return null;
+  if (billing.subscribed || billing.active || billing.pilot) return null;
   return (
     <section id="offres" className={s.offers} aria-labelledby="plans-heading">
       <h2 id="plans-heading">Une formule, trois durées</h2>

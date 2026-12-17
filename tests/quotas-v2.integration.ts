@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { prepareQuotas, migrateQuotas } from "./quota-fixtures";
 import { Pool } from "pg";
 import { quotaRules, type Resource } from "@/lib/billing/quotas";
@@ -74,6 +75,9 @@ test("V2 — migration avec historique et concurrence PostgreSQL", async (t) => 
       [premium],
     );
     await migrateQuotas(sql);
+    await sql.query(
+      readFileSync("supabase/migrations/20261218000800_freemium.sql", "utf8"),
+    );
     assert.equal(
       (await sql.query("select count(*) n from public.quotas")).rows[0].n,
       "3",
@@ -306,26 +310,28 @@ test("V2 — migration avec historique et concurrence PostgreSQL", async (t) => 
       (await run(free, {}, paidTime, "premium")).analysis.remaining,
       29,
     );
-    const trial = await user();
+    const newcomer = await user();
     await sql.query(
       "update auth.users set email='test@example.test',created_at='2032-03-01 11:30Z',email_confirmed_at='2032-03-01 12:00Z' where id=$1",
-      [trial],
+      [newcomer],
     );
-    const grant = { trialStart: "2032-03-01T00:00:00Z" };
+    const stale = { trialStart: "2032-03-01T00:00:00Z" };
+    const signup = "2032-03-01T12:00:00Z";
     assert.equal(
-      (
-        await run(
-          trial,
-          { ...grant, ...request("chat") },
-          "2032-03-08T11:29:59Z",
-          "premium",
-        )
-      ).tier,
-      "trial",
+      (await run(newcomer, { ...stale, ...request("chat") }, signup, "premium"))
+        .error,
+      "refresh",
     );
+    const firstUse = await run(
+      newcomer,
+      { ...stale, ...request("transcribe") },
+      signup,
+    );
+    assert.equal(firstUse.tier, "free");
+    assert.equal(await finish(firstUse.id), true);
     assert.equal(
-      (await run(trial, grant, "2032-03-08T11:30:00Z")).chat.remaining,
-      3,
+      (await run(newcomer, stale, "2032-03-08T11:30:00Z")).transcribe.remaining,
+      0,
     );
 
     const orphan = await user();

@@ -179,7 +179,7 @@ async function verify() {
     session: input.id,
     userId: student,
     plan: "premium",
-    tier: "trial",
+    tier: "premium",
     feature: "voice",
   } as const;
   const dictation = () => ({
@@ -439,7 +439,7 @@ async function verify() {
           r.session === input.id &&
           r.user === student &&
           r.bucket === "voice" &&
-          r.tier === "trial",
+          r.tier === "premium",
       ),
     );
     assert.deepEqual(routes, [

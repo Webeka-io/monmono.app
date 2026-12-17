@@ -1,6 +1,5 @@
 import "server-only";
 import { z } from "zod";
-import { getPlan } from "./access";
 import { billingScope, permissions } from "./billing/policy";
 import { gatewayScope } from "./ai/gateway";
 import { monthlyCaps, withUsageBudget } from "./ai/costs";
@@ -82,8 +81,7 @@ export async function writtenOnly(userId: string) {
   return !(await action(userId, "allowed").catch(() => null))?.allowed;
 }
 
-// The verified paid grant (or pilot) determines generation credit. A trial
-// may add access to history but must never renew the free lifetime allowance.
+// Use one verified grant for both history access and generation allowances.
 async function rights(userId: string) {
   const { plan } = await voiceCredit(userId);
   return {
@@ -109,10 +107,7 @@ export async function replyConfigured(userId: string) {
 }
 async function grant(userId: string) {
   if (!authorizedReply(userId)) return null;
-  const [verified, history] = await Promise.all([
-    rights(userId),
-    getPlan(userId),
-  ]);
+  const verified = await rights(userId);
   const { daily } = voiceLimits();
   if (
     !mockReply() &&
@@ -123,7 +118,7 @@ async function grant(userId: string) {
   return {
     ...verified,
     mock: mockReply(),
-    history: permissions(history).fullHistory ? 30 : 6,
+    history: permissions(verified.tier).fullHistory ? 30 : 6,
     rate: permissions(verified.tier).perMinute,
     scope: gatewayScope(),
     caps: monthlyCaps(),

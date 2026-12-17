@@ -17,7 +17,7 @@ export class AccessError extends Error {
 type Env = Record<string, string | undefined>;
 
 // Shared with the worker, which packages billing policy without the web pages.
-export const termsRevision = "2026-12-17-v1";
+export const termsRevision = "2026-12-17-v2";
 
 // Only fields explicitly supplied for publication. Never copy a contact from
 // the account owner's login, SMTP credentials or the Stripe dashboard.
@@ -282,6 +282,7 @@ type Entitlement = {
   stripe_mode?: "test" | "live" | null;
   paid_from?: string | null;
   paid_until?: string | null;
+  invoice_id?: string | null;
 };
 export function selectPlan(
   row: Entitlement | null,
@@ -296,10 +297,13 @@ export function selectPlan(
       (!options.scope || row.stripe_mode !== options.scope))
   )
     return fallback;
+  // Stored grants have a verified paid_until (including historical grants).
+  // A freshly verified Stripe snapshot instead carries the paid invoice ID.
+  // An active status and future renewal date alone are insufficient.
   const paidEnd =
     "paid_until" in row
       ? row.paid_until
-      : row.status === "active"
+      : row.status === "active" && row.invoice_id
         ? row.current_period_end
         : null;
   if (

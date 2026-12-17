@@ -303,15 +303,15 @@ function Details({
       <details className={s.block}>
         <summary>Épuisement complet des quotas</summary>
         <p>
-          Projection sur 31 jours. Chaque nouveau compte gratuit utilise ses
-          essais uniques de dictée et d’appel. Les autres comptes gratuits les
-          ont déjà épuisés. Tous utilisent leurs quotas de formation.
-          {tariffs?.trialOpen &&
-            " Les nouveaux élèves ont aussi sept jours d’essai Premium. Le direct reste limité à deux minutes au total par compte gratuit."}
+          Projection sur 31 jours. Les nouveaux comptes démarrent en Freemium.
+          Seuls les abonnés payants utilisent les quotas Premium. Le calcul
+          suppose que tous les élèves épuisent leurs quotas mensuels et que
+          seuls les nouveaux comptes Freemium ont encore leurs crédits de dictée
+          et d’appel à vie.
         </p>
         <div className={s.fields}>
           <label className={s.field}>
-            Nouveaux gratuits du mois (sur {qty(r.free)})
+            Nouveaux comptes Freemium du mois (sur {qty(r.free)})
             <CountInput
               min={0}
               max={r.free}
@@ -544,7 +544,7 @@ export default function Simulator({
         <h3>Coûts IA par élève et par mois</h3>
         <div className={s.fields}>
           {cash("Premium", "paidAi")}
-          {cash("Découverte", "freeAi")}
+          {cash("Freemium", "freeAi")}
           <label className={s.field}>
             Paco Vocal
             <select
@@ -577,7 +577,7 @@ export default function Simulator({
                 <legend>
                   {group === "paidVoice"
                     ? "Premium · 20 min par mois"
-                    : "Découverte · 2 min à vie"}
+                    : "Freemium · 2 min à vie"}
                 </legend>
                 <div className={s.fields}>
                   <Field

@@ -12,11 +12,8 @@ console.log(
         ...quotaRules("pilot"),
         voiceMonthlySeconds: allowance("pilot"),
       },
-      discovery: {
-        ...quotaRules("premium"),
-        days: offer.trialDays,
-        voiceSharedWithFree: true,
-      },
+      // These adjustable limits live in Postgres. This diagnostic stays offline.
+      replyLimitsSource: "public.paco_reply_limits()",
       obsoleteVariablesIgnored: [
         "PACO_FREE_CHAT_LIMIT",
         "PACO_CHAT_LIMIT",

@@ -48,7 +48,7 @@ Ouvre le [Catalogue de produits](https://dashboard.stripe.com/products). Réutil
 
 Pour le trimestre et le semestre, choisis une fréquence personnalisée en **mois**, avec un intervalle de 3 ou 6. Copie les trois identifiants distincts. L’élève paie le total de sa période en une fois. Le renouvellement est automatique.
 
-**À retenir** Aucun lien de paiement à créer. Le site ouvre Stripe Checkout après la confirmation de l’élève. Les sept jours de découverte se règlent dans Mon Mono, sans carte.
+**À retenir** Aucun lien de paiement à créer. Le site ouvre Stripe Checkout après la confirmation de l’élève. Le compte démarre en Freemium, sans carte. Seul un paiement vérifié ouvre les droits Premium pour la période réglée.
 
 ## Relier les paiements au site
 
@@ -153,12 +153,12 @@ Les trois pages sont intégrées à Mon Mono. Les valeurs à enregistrer en Prod
 
 ```dotenv
 BILLING_CGV_URL=https://www.monmono.app/cgv
-BILLING_CGV_VERSION=2026-12-17-v1
+BILLING_CGV_VERSION=2026-12-17-v2
 BILLING_SUPPORT_URL=https://www.monmono.app/assistance
 BILLING_WITHDRAWAL_URL=https://www.monmono.app/retractation
 ```
 
-Le numéro de version identifie le texte en cours de validation. Toute nouvelle rédaction contractuelle demande une révision de `termsRevision` dans `lib/billing/policy.ts`, la mise à jour de la variable et une nouvelle validation. Vérifie le texte complet avec le vendeur et conserve une copie datée de chaque version.
+Le numéro de version identifie le texte en cours de validation. Garde `BILLING_LEGAL_APPROVED=false` et les ventes fermées jusqu’à validation de cette version. Toute nouvelle rédaction contractuelle demande une révision de `termsRevision` dans `lib/billing/policy.ts`, la mise à jour de la variable et une nouvelle validation. Vérifie le texte complet avec le vendeur et conserve une copie datée de chaque version.
 
 Les neuf champs publics décrits dans `.env.example` renseignent l'identité et la forme du vendeur, son immatriculation, son adresse, la mention fiscale, le courriel et le téléphone du support, puis le nom, l'adresse et le site HTTPS du médiateur compétent. Renseigne exclusivement des coordonnées destinées à la publication. Le formulaire de rétractation reprend les coordonnées du vendeur. Vérifie le parcours en ligne et l'accusé de réception.
 
@@ -167,7 +167,7 @@ Publie les pages HTTPS de ton activité et fais valider leurs contenus, dont le 
 | Variable Vercel          | Valeur à saisir ou à récupérer                                                                                       |
 |--------------------------|----------------------------------------------------------------------------------------------------------------------|
 | `BILLING_CGV_URL`        | Adresse publique des CGV approuvées                                                                                  |
-| `BILLING_CGV_VERSION`    | Version datée, par exemple `2026-12-17-v1` · 64 caractères max. Lettres non accentuées, chiffres, point, tiret ou \_ |
+| `BILLING_CGV_VERSION`    | Version datée, par exemple `2026-12-17-v2` · 64 caractères max. Lettres non accentuées, chiffres, point, tiret ou \_ |
 | `BILLING_SUPPORT_URL`    | Lien HTTPS vers ton assistance                                                                                       |
 | `BILLING_WITHDRAWAL_URL` | Lien HTTPS vers la procédure de rétractation                                                                         |
 | `BILLING_EMAIL_FROM`     | Adresse autorisée terminant par `@monmono.app`, sans nom d’affichage                                                 |
@@ -177,7 +177,7 @@ Publie les pages HTTPS de ton activité et fais valider leurs contenus, dont le 
 
 ## 9 Mets la bonne version en ligne
 
-Après contrôle du schéma et des deux migrations Gateway, sélectionne `MONMONO_BILLING_SCHEMA=20261217130000`. Le script de déploiement distingue trois situations.
+Après contrôle des deux migrations Gateway et du [schéma Freemium](lancement.md#version-et-base), sélectionne `MONMONO_BILLING_SCHEMA=20261217130000`. Le script de déploiement distingue trois situations.
 
 - Sans `BILLING_LIVE_AUTHORIZED`, la connexion Stripe réelle reste désactivée.
 - Avec `BILLING_LIVE_AUTHORIZED=true` et `BILLING_SALES_ENABLED=false`, la gestion des abonnements et la réception des notifications signées sont disponibles. Les clients Stripe extérieurs au registre de Mon Mono sont ignorés.
@@ -199,7 +199,7 @@ Pour contrôler les autres lectures, utilise uniquement des identifiants déjà 
 
 **Ouverture ultérieure, uniquement après autorisation explicite**
 
-Passe uniquement `BILLING_SALES_ENABLED` à `true`. Enregistre puis ouvre **Deployments → … → Redeploy** sur la bonne version Production. Dès sa mise en ligne, les paiements sont réels. Sur [/premium](https://www.monmono.app/premium), les boutons visent un compte gratuit confirmé, profil terminé, hors pilote et hors essai. Un tarif absent peut signaler un prix mal configuré.
+Passe uniquement `BILLING_SALES_ENABLED` à `true`. Enregistre puis ouvre **Deployments → … → Redeploy** sur la bonne version Production. Dès sa mise en ligne, les paiements sont réels. Sur [/premium](https://www.monmono.app/premium), les boutons visent un compte Freemium confirmé, profil terminé et hors pilote. Un tarif absent peut signaler un prix mal configuré.
 
 **Première vente** Surveille la facture payée, les réponses 2xx dans Workbench et le droit Premium avec son échéance dans Mon Mono. Si le paiement est encaissé sans droit, ne fais pas payer une deuxième fois. Rapproche la facture et le webhook.
 

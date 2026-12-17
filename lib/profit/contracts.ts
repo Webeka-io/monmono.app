@@ -112,7 +112,6 @@ export type Period = {
   channel?: string | null;
 };
 export type StressRates = {
-  trialOpen?: boolean;
   quotas?: Record<"free" | "premium", ReturnType<typeof quotaRules>>;
   chat?: number;
   analysis?: number;

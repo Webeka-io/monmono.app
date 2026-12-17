@@ -2,7 +2,7 @@ import { z } from "zod";
 import { replyAvailable } from "@/lib/vocal/reply-access";
 import { replyConfigured } from "@/lib/voice-offer";
 import { availability } from "@/lib/ai/costs";
-import { admin, identity, readData } from "@/lib/server";
+import { admin, configured, identity, readData } from "@/lib/server";
 import { billingOptions, publicMembership } from "@/lib/access";
 import { gatewaySettings } from "@/lib/ai/config";
 import { audioConfig } from "@/lib/ai/audio";
@@ -90,15 +90,13 @@ export async function getPremiumPage() {
   );
   return {
     userId,
+    canSignUp: !userId && !unavailable && configured(),
     billing,
     context: intent.context,
     selectedOffer: intent.offer,
     termsVersion: config?.termsVersion,
     availableOffers,
-    activity: activityFor(
-      intent,
-      billing.active || billing.pilot || !!billing.trialUntil,
-    ),
+    activity: activityFor(intent, billing.active || billing.pilot),
     replies: !!replyLimits && replies,
     replyLimits,
     voice: budget.voice && authorizedVoice(userId ?? "") && !!voiceBudget(),

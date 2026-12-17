@@ -6,7 +6,7 @@
 
 Exécuter `pnpm quotas:show` depuis la racine. La commande charge les valeurs du processus et les complète avec `.env.local` s’il existe. La sortie indique la version `launch-2`, les capacités par formule et les noms des anciennes variables encore présentes. Elle ne contient aucune clé et n’interroge ni Stripe ni les fournisseurs.
 
-| Fonction | Découverte | Premium 1, 3 ou 6 mois et pilote |
+| Fonction | Freemium | Premium 1, 3 ou 6 mois et pilote |
 | --- | --- | --- |
 | Message au coach | 3 par jour et 30 par mois | 30 par jour et 300 par mois |
 | Analyse ou correction IA isolée à l’oral | 2 par mois | 30 par mois |
@@ -52,7 +52,7 @@ Le serveur identifie le compte depuis la session. PostgreSQL relit les droits, u
 
 Les jours et les mois gratuits ou pilotes suivent l’heure de Paris. Les mois Premium suivent l’ancre UTC initiale de Stripe, à l’intérieur de la période acquittée. Chaque intervalle comprend son début et exclut sa fin. Le 31 janvier à 13 h 15 UTC conduit au 28 ou 29 février à 13 h 15 UTC, puis au 31 mars à 13 h 15 UTC. Un semestre ouvre six enveloppes de 20 minutes, chacune à sa date. Aucune durée inutilisée ne se reporte. Un accès historique payé sans début vérifiable conserve ses droits jusqu’à l’échéance enregistrée, avec des plafonds écrits mensuels civils. Une facture et des bornes vérifiées restent nécessaires pour le direct Premium.
 
-Un abonnement payé a priorité sur le pilote. Une résiliation programmée conserve l’accès acquis. Le retour au gratuit retrouve les compteurs de cette formule, y compris les essais à vie. Une régularisation dans le même mois payé reprend le solde de ce mois. Si la semaine de découverte est activée par `PACO_TRIAL_START`, les nouveaux comptes confirmés disposent des capacités pédagogiques Premium pendant les 168 heures qui suivent leur création. L’essai conserve les 120 secondes de direct et le solde de vocaux à vie du compte gratuit. La semaine de découverte et le pilote ne créent aucun abonnement.
+Un abonnement payé a priorité sur le pilote. Une résiliation programmée conserve l’accès acquis. Le retour au gratuit retrouve les compteurs de cette formule, y compris les essais à vie. Une régularisation dans le même mois payé reprend le solde de ce mois. Le Freemium s’applique dès la création du compte et dès le prochain contrôle pour les anciens essais. La [migration des droits](billing.md#freemium-dès-linscription) conserve les opérations historiques et les consommations gratuites à vie. Le pilote reste un accès interne distinct.
 
 Le défi du jour provient des défis approuvés et publiés pour les deux types de boîte. La sélection dépend de la date à Paris. Les nouvelles publications rejoignent la rotation au prochain minuit. À l’ouverture du catalogue, le premier défi est disponible immédiatement. Un contenu retiré cesse d’être accessible. Revoir la question ou recommencer ne remplace jamais le premier résultat et ne consomme aucun nouveau crédit.
 

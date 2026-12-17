@@ -1,6 +1,6 @@
 # Mon Mono Premium, droits et facturation Stripe
 
-La [migration Gateway](gateway-monmono.md) est indépendante des ventes et du portail dédié. Conserver les réglages Stripe, `BILLING_SALES_ENABLED=false`, la date UTC de découverte et la version des quotas. Une réservation IA, un rapprochement et un export de rentabilité ne passent jamais commande. Sur la base historique, contrôler les objets existants avant d’envisager une migration.
+La [migration Gateway](gateway-monmono.md) est indépendante des ventes et du portail dédié. Conserver les réglages Stripe, `BILLING_SALES_ENABLED=false` et la version des quotas. Une réservation IA, un rapprochement et un export de rentabilité ne passent jamais commande. Sur la base historique, contrôler les objets existants avant d’envisager une migration.
 
 [Configurer Stripe en production](stripe-production.md) · [Préparer une branche de test séparée](stripe-demarrage.md) · [Vérifier le lancement](lancement.md)
 
@@ -16,19 +16,19 @@ Le catalogue partagé de `lib/billing/catalogue.ts` associe trois durées à un 
 
 Les équivalents mensuels servent à comparer les prix. Aucun achat annuel, essai payant, recharge vocale ou dépassement automatique. La résiliation se trouve dans [Paramètres → Mon abonnement](/app/parametres#mon-abonnement), avant le profil. Le compte gratuit et les bilans restent accessibles après la fin des droits payés, dans les limites de la formule gratuite.
 
-## Sept jours de découverte
+## Freemium dès l’inscription
 
-Définir `PACO_TRIAL_START` côté serveur à l’instant de lancement de l’offre, en UTC au format ISO 8601 terminé par `Z`. Conserver cette date lors des redéploiements. Une valeur vide ou invalide désactive l’essai, y compris pour les comptes en cours de découverte.
+Tout compte élève démarre gratuitement, sans carte ni abonnement. Les comptes qui bénéficiaient de l’ancien essai passent en Freemium dès la prochaine vérification des droits. L’âge du compte, la confirmation de l’adresse et le retour de la page de paiement ne donnent aucun droit Premium. Seule une période payée vérifiée par le serveur ouvre Premium. À son échéance, l’élève retrouve son solde gratuit restant.
 
-Les comptes gratuits existants bénéficient de 168 heures à partir du lancement. Pour les inscriptions ultérieures, ces 168 heures commencent à la création du compte Supabase Auth. L’accès exige une adresse e-mail confirmée. Une reconnexion, une confirmation tardive ou un changement du profil ne décale jamais la fin de l’essai. À l’échéance, le compte retrouve automatiquement ses droits gratuits. Les accès Pilote et les périodes payées gardent leurs propres règles.
+Les [limites des vocaux de Paco](quotas.md) sont de **5 vocaux et 1 000 caractères au total à vie** en Freemium, puis de **200 vocaux et 30 000 caractères par mois de service payé** en Premium. Le premier plafond atteint bloque la génération. Les réécoutes restent gratuites. Les appels en direct et la dictée ont chacun leur propre compteur.
 
-L’élève peut utiliser les fonctions pédagogiques Premium disponibles et les quotas correspondants. Les appels à Paco consomment les **deux minutes gratuites à vie**, tous modes confondus. Le reliquat reste identique après l’essai. Seule une période payée vérifiée donne accès aux vingt minutes mensuelles. La dictée utilise son propre quota.
+Pour la mise à jour, retirer `PACO_TRIAL_START` des anciennes instances avant la bascule. Après 00700 et les contrôles historiques de reprise, appliquer [00800](../supabase/migrations/20261218000800_freemium.sql) selon le [guide de lancement](lancement.md). Les opérations des anciens essais restent dans l’historique. La migration ne réinitialise aucun solde et préserve les droits payés et pilotes. En cas de [repli](../supabase/rollback/20261218000800_freemium.sql), laisser l’ancienne variable absente.
 
-Le serveur vérifie les droits à chaque demande. Il n’inscrit aucun abonnement, ne demande aucune carte et ne déclenche aucun prélèvement. Les essais ne produisent aucune conversion d’achat. Les tests `tests/premium-trial.test.ts`, `tests/premium-trial.integration.ts` et `e2e/premium-trial.spec.ts` couvrent les bornes temporelles, l’identité et le retour à l’offre gratuite.
+Les CGV actualisées portent la version `2026-12-17-v2`. Faire valider cette révision avant d’ouvrir les ventes réelles. Les tests `tests/freemium.test.ts`, `tests/premium-trial.integration.ts` et `e2e/premium-trial.spec.ts` vérifient les droits et la désactivation de l’ancienne configuration.
 
 ## Pilote sans paiement
 
-Le serveur identifie le compte Supabase puis lit ses droits sous RLS. Le visiteur dispose des contenus publics. L’offre gratuite donne accès au premier bilan, au débrief texte, au dernier objectif, au défi du jour et aux questions dans la limite prévue. Le pilote et Premium débloquent le suivi complet, la personnalisation, le vocal et la préparation à l’examen. Les services IA et audio demandent leurs propres accès et l’accord de l’élève.
+Le serveur identifie le compte Supabase puis lit ses droits sous RLS. Le visiteur dispose des contenus publics. L’offre gratuite donne accès au premier bilan, au débrief texte, au dernier objectif, au défi du jour et aux questions dans la limite prévue. Le pilote interne et Premium débloquent le suivi complet, la personnalisation et la préparation à l’examen. Les quotas vocaux dépendent de la formule. Les services IA et audio demandent leurs propres accès et l’accord de l’élève.
 
 Le mode pilote exige à la fois `PILOT_ENABLED=true` et un droit individuel en base. Dans l’éditeur SQL privé du projet de test, remplacer le paramètre par l’UUID du compte Auth existant. Ne pas exécuter ces instructions dans le navigateur élève.
 

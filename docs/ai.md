@@ -6,14 +6,15 @@ Les appels des élèves partent des Route Handlers Node. Pour utiliser le débri
 
 L’accord IA est facultatif. Il se donne au dernier écran du bilan initial, depuis les paramètres ou dans l’activité. Les nouveaux comptes commencent avec la case décochée. Une fois l’accord enregistré, l’IA devient le premier choix si le service et le solde le permettent. L’élève décide de chaque envoi. Retirer l’accord dans les paramètres bloque les demandes suivantes. L’accord vocal, les permissions du micro, la mesure d’usage et la publicité restent indépendants. Voir le [parcours élève](parcours-ia.md) et la [notice de traitement](privacy.md).
 
-| Fonction               | Découverte                | Premium et pilote                                        |
+| Fonction               | Freemium                  | Premium et pilote                                        |
 | ---------------------- | ------------------------- | -------------------------------------------------------- |
 | Questions écrites      | 3 par jour et 30 par mois | 30 par jour et 300 par mois                              |
 | Analyses de leçon      | 2 par mois                | 30 par mois, partagées avec les corrections IA de l’oral |
 | Dictée                 | 1 essai à vie par compte  | 10 par jour et 30 par mois                               |
+| Vocaux de Paco         | 5 et 1 000 caractères à vie | 200 et 30 000 caractères par mois                       |
 | Conversation en direct | 120 secondes à vie        | 1 200 secondes par mois, pilote réductible               |
 
-Le premier plafond atteint s’applique. L’essai Premium de sept jours conserve uniquement les 120 secondes de découverte pour les appels, sans cumul. Les jours et les mois gratuits suivent Paris. Les offres payées reçoivent une enveloppe par mois anniversaire UTC, même si plusieurs mois ont été payés ensemble. Les soldes sont affichés en heure de Paris, sans report. La fréquence par défaut est de cinq tentatives par minute et par fonction IA. Le réglage se fait avec les variables `PACO_V2_*` et `PACO_RATE_PER_MINUTE`. Voir [les règles versionnées](quotas.md). L’envoi d’une dictée puis du texte corrigé pour analyse consomme séparément les deux services. Les tours d’un [appel](paco-vocal.md) relèvent du compteur vocal.
+Le premier plafond atteint s’applique. Les vocaux du fil sont limités à la fois en nombre et en caractères cumulés. Leur réécoute est gratuite. Les appels en direct et la dictée ont leurs propres compteurs. Les jours et les mois gratuits suivent Paris. Les offres payées reçoivent une enveloppe par mois anniversaire UTC, même si plusieurs mois ont été payés ensemble. Les soldes sont affichés en heure de Paris, sans report. La fréquence par défaut est de cinq tentatives par minute et par fonction IA. Le réglage se fait avec les variables `PACO_V2_*` et `PACO_RATE_PER_MINUTE`. Voir [les règles versionnées](quotas.md). L’envoi d’une dictée puis du texte corrigé pour analyse consomme séparément les deux services. Les tours d’un [appel](paco-vocal.md) relèvent du compteur vocal.
 
 ## Routage et financement
 
