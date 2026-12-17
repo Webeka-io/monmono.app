@@ -239,6 +239,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
   cdp.on("Network.responseReceived", ({ requestId, response }) => {
     const entry = requests.get(requestId);
     if (!entry) return;
+    entry.status = response.status;
     if (response.status >= 400) {
       errors++;
       const key = response.status + " " + entry.route;
@@ -469,7 +470,26 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
         );
       } catch (e) {
         const failed = e.name === "TimeoutError" ? "timeout" : "interaction";
-        save({ scenario: current, failed, stage, errors });
+        // The renderer may also be unable to take a screenshot. Retain the
+        // network progress observed by CDP, without raw routes or headers.
+        const observed = [...requests.values()];
+        save({
+          scenario: current,
+          failed,
+          stage,
+          errors,
+          partial: {
+            started: observed.length,
+            received: observed.filter((r) => r.status).length,
+            finished: observed.filter((r) => r.finished).length,
+            document: observed.find((r) => r.type === "Document")?.status,
+            scripts: observed.filter((r) => r.type === "Script" && r.finished)
+              .length,
+            session: observed
+              .filter((r) => r.route === "/api/session")
+              .map((r) => r.status ?? null),
+          },
+        });
         const steps = landing
           ? flow === "guest"
             ? ["public", "media"]
