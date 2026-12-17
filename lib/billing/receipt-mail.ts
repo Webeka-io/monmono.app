@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { admin } from "@/lib/server";
+import { receiptSenderReady } from "./commerce";
 import { billingConfig, billingScope } from "./policy";
 import { claimMail, finishMail, type BillingRequest } from "./sync";
 
@@ -50,18 +51,9 @@ type Db = ReturnType<typeof admin>;
 type Delivery = "mail" | "simulate-mail";
 
 function sender() {
-  const {
-    BILLING_EMAIL_ENABLED: enabled,
-    BILLING_RESEND_KEY: key,
-    BILLING_EMAIL_FROM: from,
-  } = process.env;
-  return billingConfig()?.mode === "live" &&
-    enabled === "true" &&
-    key &&
-    /^re_[A-Za-z0-9._-]{8,}$/.test(key) &&
-    from &&
-    z.email().safeParse(from).success &&
-    /@monmono\.app$/i.test(from)
+  const key = process.env.BILLING_RESEND_KEY;
+  const from = process.env.BILLING_EMAIL_FROM;
+  return billingConfig()?.mode === "live" && key && from && receiptSenderReady()
     ? { key, from }
     : null;
 }

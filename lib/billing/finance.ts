@@ -151,6 +151,40 @@ async function update(
   throw Error("finance_busy");
 }
 
+function financeAccount(config: BillingConfig, event: EventRef) {
+  if (event.account !== config.account || event.mode !== config.mode)
+    throw Error("finance_account");
+  if (!config.account && (config.mode !== "test" || config.prices))
+    throw Error("finance_account");
+  return config.account;
+}
+
+// A signed event can belong to another application on the same Stripe account.
+// Unlike load, peek never writes. It checks finance_sync after account erasure.
+export async function knownBillingCustomer(
+  config: BillingConfig,
+  event: EventRef,
+) {
+  const account = financeAccount(config, event);
+  if (!account) return true; // Legacy monthly sandbox without an invoice book.
+  const row = await ledger<ReadState>("peek", {
+    account,
+    mode: config.mode,
+    customer: event.customerId,
+  });
+  if (isDeepStrictEqual(row, { pending: true })) return false;
+  const digest = /^[0-9a-f]{64}$/;
+  if (
+    row.pending !== undefined ||
+    typeof row.owner !== "string" ||
+    !digest.test(row.owner) ||
+    typeof row.marker !== "string" ||
+    !digest.test(row.marker)
+  )
+    throw Error("finance_scope");
+  return true;
+}
+
 // Called after the signature check and account resolution. Checkout and
 // entitlement sync proceed independently of optional ad measurement.
 export async function recordFinance(
@@ -159,13 +193,7 @@ export async function recordFinance(
   stripe: Stripe,
   store: Store = ledger,
 ) {
-  if (config.mode === "test" && !config.account && !config.prices) return; // old monthly sandbox
-  if (
-    !config.account ||
-    event.account !== config.account ||
-    event.mode !== config.mode
-  )
-    throw Error("finance_account");
+  if (!financeAccount(config, event)) return; // old monthly sandbox
   await update(config, stripe, event.customerId, store, false, event);
 }
 

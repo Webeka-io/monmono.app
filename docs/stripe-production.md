@@ -126,6 +126,19 @@ Si les lignes suivantes existent déjà dans Vercel, mets-les en cohérence avec
 
 ## 8 Prépare les documents et les confirmations
 
+Les trois pages sont intégrées à Mon Mono. Les valeurs à enregistrer en Production sont les suivantes.
+
+```dotenv
+BILLING_CGV_URL=https://www.monmono.app/cgv
+BILLING_CGV_VERSION=2026-12-17-v1
+BILLING_SUPPORT_URL=https://www.monmono.app/assistance
+BILLING_WITHDRAWAL_URL=https://www.monmono.app/retractation
+```
+
+Le numéro de version identifie le texte en cours de validation. Toute nouvelle rédaction contractuelle demande une révision de `termsRevision` dans `lib/billing/commerce.ts`, la mise à jour de la variable et une nouvelle validation. Vérifie le texte complet avec le vendeur et conserve une copie datée de chaque version.
+
+Les neuf champs publics décrits dans `.env.example` renseignent l'identité et la forme du vendeur, son immatriculation, son adresse, la mention fiscale, le courriel et le téléphone du support, puis le nom, l'adresse et le site HTTPS du médiateur compétent. Renseigne exclusivement des coordonnées destinées à la publication. Le formulaire de rétractation reprend les coordonnées du vendeur. Vérifie le parcours en ligne et l'accusé de réception.
+
 Publie les pages HTTPS de ton activité et fais valider leurs contenus, dont le prix TTC, la fréquence, le renouvellement, l’assistance et le droit de rétractation. Dans [Resend → Domains](https://resend.com/domains), vérifie le domaine **monmono.app** puis crée une [clé d’envoi](https://resend.com/api-keys). Ajoute dans Vercel les réglages ci-dessous.
 
 | Variable Vercel          | Valeur à saisir ou à récupérer                                                                                       |
@@ -140,6 +153,14 @@ Publie les pages HTTPS de ton activité et fais valider leurs contenus, dont le 
 | `BILLING_LEGAL_APPROVED` | `true` uniquement après validation juridique réelle                                                                  |
 
 ## 9 Mets la bonne version en ligne
+
+Après contrôle du schéma et des deux migrations Gateway, sélectionne `MONMONO_BILLING_SCHEMA=20261217130000`. Le script de déploiement distingue trois situations.
+
+- Sans `BILLING_LIVE_AUTHORIZED`, la connexion Stripe réelle reste désactivée.
+- Avec `BILLING_LIVE_AUTHORIZED=true` et `BILLING_SALES_ENABLED=false`, la gestion des abonnements et la réception des notifications signées sont disponibles. Les clients Stripe extérieurs au registre de Mon Mono sont ignorés.
+- Avec les deux indicateurs à `true`, la compilation exige en plus les trois liens exacts, la version, les mentions publiques, l'approbation réelle des CGV et les paramètres d'envoi. Le contrôle automatique de format ne prouve ni la conformité juridique ni la livraison des messages. Vérifie ces éléments avant l'activation.
+
+Un changement de variable prend effet à la mise en service d'un nouveau déploiement. Contrôle le domaine public après la promotion.
 
 Avant la fusion, rapproche les migrations de MonMono avec le dépôt. Applique uniquement les migrations manquantes dans l’ordre, après sauvegarde. Les cinq nouvelles migrations du 17 décembre couvrent contrats, quotas, factures, coûts et rentabilité. Préserve les données existantes.
 

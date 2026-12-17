@@ -1,3 +1,4 @@
+import { approvedTerms, receiptSenderReady } from "./commerce";
 import { quotaRules } from "./quotas";
 import { codes, type OfferCode } from "./catalogue";
 
@@ -191,10 +192,9 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
         cgv &&
         support &&
         withdrawal &&
-        env.BILLING_EMAIL_ENABLED === "true" &&
-        env.BILLING_RESEND_KEY &&
-        env.BILLING_EMAIL_FROM?.endsWith("@monmono.app") &&
-        env.BILLING_LEGAL_APPROVED === "true"
+        receiptSenderReady(env) &&
+        env.BILLING_LEGAL_APPROVED === "true" &&
+        (new URL(cgv).hostname !== "www.monmono.app" || approvedTerms(env))
       ));
   return {
     mode,

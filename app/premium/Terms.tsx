@@ -13,21 +13,27 @@ export function Terms({
 }: Pick<Details, "cgv" | "support" | "withdrawal"> & { recap?: boolean }) {
   return (
     <div className={s.terms}>
-      {cgv && (
+      {cgv ? (
         <a rel="noreferrer" href={cgv}>
           CGV
         </a>
+      ) : (
+        <Link href="/cgv">CGV</Link>
       )}
-      {withdrawal && (
+      {withdrawal ? (
         <a rel="noreferrer" href={withdrawal}>
           Se rétracter
         </a>
+      ) : (
+        <Link href="/retractation">Se rétracter</Link>
       )}
       <Link href="/confidentialite">Confidentialité</Link>
-      {support && (
+      {support ? (
         <a rel="noreferrer" href={support}>
           Contacter le support
         </a>
+      ) : (
+        <Link href="/assistance">Assistance</Link>
       )}
       {!recap && (
         <Link prefetch={false} href={settings}>
