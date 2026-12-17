@@ -18,6 +18,7 @@ const titles = {
 };
 const resources = Object.keys(titles) as Resource[];
 type Balances = QuotaSummary & {
+  replyAudio?: boolean;
   replies?: (ReplyBalance & { configured: boolean }) | null;
 };
 type Snapshot = Balances | null | undefined;

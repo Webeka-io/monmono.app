@@ -105,6 +105,16 @@ async function simulate() {
         "off",
       );
       assert.equal(new Headers(init?.headers).get("ai-model-id"), replyModel);
+      assert.equal(data.providerOptions.gateway.byok, undefined);
+      if (simulation === "missingVoice")
+        return Response.json(
+          {
+            error: {
+              message: "A voice with voice_id was not found. (voice_not_found)",
+            },
+          },
+          { status: 404 },
+        );
       if (simulation === "refused" || simulation === "timeout")
         return Response.json(
           { error: { message: "refus" } },
@@ -142,6 +152,7 @@ async function simulate() {
     assert.equal(requests, 0);
     assert.equal(await synth("ok"), audio.toString("base64"));
     for (const mode of [
+      "missingVoice",
       "refused",
       "timeout",
       "disconnected",
@@ -154,10 +165,11 @@ async function simulate() {
       "revoked",
     ])
       await assert.rejects(synth(mode));
-    assert.equal(requests, 9);
-    assert.equal(dispatched, 9);
+    assert.equal(requests, 10);
+    assert.equal(dispatched, 10);
     assert.deepEqual(settlements, [
       "success",
+      "failed",
       "failed",
       "failed",
       "failed",
@@ -167,7 +179,7 @@ async function simulate() {
       "success",
       "aborted",
     ]);
-    assert.deepEqual(outcomes, ["accepted", ...Array(8).fill("rejected")]);
+    assert.deepEqual(outcomes, ["accepted", ...Array(9).fill("rejected")]);
   } finally {
     if (failure) throw failure;
   }

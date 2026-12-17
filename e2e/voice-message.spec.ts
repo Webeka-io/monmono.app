@@ -63,7 +63,7 @@ for (const free of [true, false]) {
               resetAt: null,
             };
           }
-          return route.fulfill({ json: limits });
+          return route.fulfill({ json: { ...limits, replyAudio: false } });
         });
         const uploadIds: string[] = [];
         const questions: {
@@ -124,6 +124,17 @@ for (const free of [true, false]) {
         const button = (name: string) =>
           page.getByRole("button", { name, exact: true });
         const start = button("Enregistrer un vocal");
+        await expect(start).toBeVisible();
+        await button("Infos de la conversation").click();
+        const info = page.getByRole("dialog");
+        await expect(info).toContainText(
+          "Paco répond par écrit pour le moment.",
+        );
+        await expect(info).toContainText(
+          "Tu peux toujours dicter tes messages.",
+        );
+        await expect(info).not.toContainText("première écoute");
+        await button("Fermer").click();
         const preview = page.getByLabel("Écouter mon vocal", { exact: true });
         const replay = page.getByLabel("Réécouter mon vocal", { exact: true });
         const transcribe = button("Transcrire et relire avant l’envoi");

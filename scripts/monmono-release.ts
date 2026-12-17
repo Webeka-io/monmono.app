@@ -4,6 +4,7 @@
 import { authConfig } from "../app/auth/config";
 import { previewFingerprint } from "../lib/ai/preview";
 import { gatewayRoute } from "../lib/ai/gateway";
+import { voiceReleaseReady } from "../lib/vocal/release";
 import { checkCommerceRelease } from "../lib/billing/commerce-release";
 import { validStripeKey, validWebhookSecret } from "../lib/billing/policy";
 
@@ -64,15 +65,13 @@ if (env.VERCEL_ENV === "preview") {
             "analysis",
             "transcription",
             "speech",
+            "reply",
             "studio",
             "studioSearch",
             "alignment",
           ] as const
         ).some((task) => gatewayRoute(task).ok))) &&
-      (env.PACO_VOICE_MODE !== "live" ||
-        (gatewayRoute("speech").ok &&
-          gatewayRoute("transcription").ok &&
-          gatewayRoute("chat").ok)),
+      voiceReleaseReady(env),
     "AI_CONFIGURATION",
   );
   requireRelease(

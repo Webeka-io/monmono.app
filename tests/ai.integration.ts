@@ -105,6 +105,8 @@ test("API IA, Supabase et Next locaux, contrôles et indisponibilité sans prest
     assert.equal(quotaResponse.status, 200);
     assert.match(quotaResponse.headers.get("cache-control") || "", /no-store/);
     const quota = await quotaResponse.json();
+    assert.equal(quota.replyAudio, false);
+    assert.equal(quota.replies, undefined);
     assert.equal(quota.chat.remaining, 3);
     assert.equal(quota.chat.configured, false);
     assert.equal(quota.analysis.remaining, 2);

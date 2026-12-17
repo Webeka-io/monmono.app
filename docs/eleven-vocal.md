@@ -2,7 +2,11 @@
 
 ## État de la migration
 
-Les adaptateurs de transcription et de synthèse ont été exercés avec des réponses simulées. L’accès à la voix privée de Paco avec les crédits Gateway de Mon Mono, son rendu, la latence et la conservation des données restent à vérifier. Garder les appels fermés et conserver la version servie jusqu’à décision. Le contrôle de la voix n’empêche ni d’écrire, ni d’ouvrir séparément la dictée ou le chat après leurs propres vérifications.
+Le 18 décembre 2026, heure de Paris, le compte ElevenLabs relié a bien retrouvé « Mon Mono - Paco » sous la référence du kit. Un contrôle isolé avec l’identité OIDC de développement du projet Mon Mono a envoyé une phrase française fictive de 90 caractères à `elevenlabs/eleven-v4` via Gateway. Le fournisseur a répondu **HTTP 404 `voice_not_found`** avec les identifiants système de Vercel. Aucun son reçu, aucun timbre validé. Le rapport Gateway consulté après le refus ne montrait aucune dépense v4. Le prix catalogue de 0,0072 USD pour cette phrase reste une estimation.
+
+La décision est de garder les crédits Vercel et les réponses écrites. Ne pas ajouter de clé ElevenLabs, de BYOK ou de voix de secours. La dictée et le chat gardent leurs propres contrôles. Le menu du fil signale le mode écrit et rappelle la possibilité de dicter quand elle est disponible. La lecture de cet état ne demande aucune synthèse.
+
+Pour ouvrir la voix, obtenir de Vercel et d’ElevenLabs l’accès à cette référence privée depuis le compte système Gateway, sans la rendre publique. Vérifier la confidentialité de la route et les droits, puis essayer une phrase fictive dans l’enveloppe de contrôle disponible. Exiger une réponse avec le bon modèle et la bonne voix, une preuve de coût sans BYOK ni relance et une écoute validée par le titulaire. Enregistrer le tarif et le change vérifiés dans le registre et fixer les enveloppes avant toute ouverture. Un identifiant ou un extrait du catalogue ne remplit pas ces conditions.
 
 La voix configurée est **Mon Mono - Paco**. Le serveur compare `PACO_GATEWAY_PRIVATE_VOICE_ID` à la référence privée du kit. Les appels continus conservent Flash. Le fil de discussion possède sa propre route pour Eleven v4 standard. Le worker vidéo garde sa configuration existante.
 
@@ -38,7 +42,9 @@ L’application conserve les contrôles d’identité, de confidentialité et de
 | `test` | Preview Vercel de Mon Mono, Supabase de test isolé et compte présent dans `PACO_VOICE_TEST_USER_IDS`. |
 | `live` | Production Mon Mono et compte éligible. Nécessite une décision de mise en service distincte. |
 
-`PACO_VOICE_MODE` contrôle les appels. `PACO_VOICE_TRANSPORT=direct` signifie que chaque prise de parole va du navigateur au serveur Mon Mono. Le serveur utilise exclusivement `PACO_AI_MODE=gateway`. Le navigateur ne reçoit aucun jeton de prestataire. Le client WebRTC Agents et l’émission de jetons ont été retirés. Les anciens paramètres Agents, les clés OpenAI et `ELEVENLABS_API_KEY` ne donnent accès à aucun appel.
+`PACO_VOICE_MODE` contrôle les deux usages de la voix de Paco. En mode `live`, la publication vérifie séparément chaque usage déclaré. Pour ouvrir uniquement le fil après validation, activer `PACO_GATEWAY_VERIFIED_REPLY_V4` et garder `PACO_GATEWAY_VERIFIED_SPEECH=false`. Flash et la transcription ne sont alors pas requis pour écouter une réponse. Si les deux usages sont déclarés, les deux doivent être prêts. Sans usage validé, laisser `PACO_VOICE_MODE=off` ou absent. Pour suspendre les deux, remettre le mode sur `off`, redéployer et vérifier le domaine.
+
+`PACO_VOICE_TRANSPORT=direct` signifie que chaque prise de parole va du navigateur au serveur Mon Mono. Le serveur utilise exclusivement `PACO_AI_MODE=gateway`. Le navigateur ne reçoit aucun jeton de prestataire. Le client WebRTC Agents et l’émission de jetons ont été retirés. Les anciens paramètres Agents, les clés OpenAI et `ELEVENLABS_API_KEY` ne donnent accès à aucun appel.
 
 ## Vérifications préalables
 
