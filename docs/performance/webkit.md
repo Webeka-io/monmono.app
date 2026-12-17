@@ -168,3 +168,5 @@ await modal.getByLabel("Revoir la scène").evaluate((el, mode) => {
   }, true);
 }, mode);
 ```
+
+Le passage à 19/20 a repris la commande de la section session avec `--output=test-results/safe-wk-3`. Après le correctif vidéo, les trois répétitions ciblées ont réussi, puis la suite mobile complète a obtenu 20/20, y compris le premier geste, la rotation, les deux scénarios de session et le contrôle du défi sans affaiblir les assertions. Une vérification sur iOS physique reste souhaitable.
