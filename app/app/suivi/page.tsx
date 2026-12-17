@@ -1,6 +1,10 @@
-import { progressSummary } from "@/lib/v2/coaching-server";
-import Progression from "./Progress";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { journalPath } from "@/lib/journal/paths";
 
-export default async function ProgressPage() {
-  return <Progression initial={await progressSummary()} />;
+export default async function LegacyHistory({
+  searchParams,
+}: PageProps<"/app/suivi">) {
+  const { date } = await searchParams;
+  redirect(journalPath(z.iso.date().safeParse(date).data, true));
 }

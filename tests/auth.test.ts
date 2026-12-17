@@ -69,26 +69,60 @@ test("Les favoris des anciennes vues de progression rouvrent uniquement le journ
     "/app/progression?vue=defis",
     "/app/progression?vue=conduite",
   ]) {
-    assert.equal(internalPath(path), "/app/progression");
+    const journal = "/app/progression?tab=progression";
+    assert.equal(internalPath(path), journal);
+    const dated = path + (path.includes("?") ? "&" : "?") + "date=2028-02-29";
+    assert.equal(internalPath(dated), journal + "&date=2028-02-29");
   }
+  assert.equal(
+    internalPath("/app/progression?date=2026-03-19&vue=defis"),
+    "/app/progression?tab=progression&date=2026-03-19",
+  );
+});
+
+test("Le suivi reste déplié après reconnexion et la préparation ouvre le fil", () => {
+  const suivi = "/app/progression?tab=progression&section=suivi#suivi";
+  assert.equal(internalPath("/app/suivi"), suivi);
+  assert.equal(internalPath(suivi), suivi);
+  // Le serveur ne reçoit pas le fragment quand on suit le favori directement.
+  assert.equal(internalPath(suivi.split("#")[0]), suivi);
+  assert.equal(
+    internalPath("/app/suivi?date=2026-03-19"),
+    "/app/progression?tab=progression&date=2026-03-19&section=suivi#suivi",
+  );
+  for (const path of ["/app/preparation", "/app/paco#preparation"])
+    assert.equal(internalPath(path), "/app/paco?intent=preparer");
 });
 
 test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
   for (const path of [
     "/bienvenue",
     "/app/debrief",
-    "/app/preparation",
+    "/app/debrief?objectif=C2.6",
     "/app/progression",
-    "/app/suivi",
+    "/app/progression?tab=objectifs",
+    "/app/progression?tab=progression",
+    "/app/progression?tab=progression&date=2026-03-19",
+    "/app/paco",
+    "/app/paco?intent=preparer",
+    "/app/paco?intent=raconter",
     "/app/paco?intent=commencer",
     "/app/paco?intent=revoir&date=2026-03-19",
     "/app/preparation?fiche=1",
     "/app/progression?date=2026-03-19",
     "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f",
     "/app/videos?id=paco-app-13",
+    "/app/videos?id=paco-app-14&theme=giratoires&format=erreur&groupe=C2&suivi=objectif",
+    "/app/videos?theme=priorites",
     "/app/entrainement/cycliste",
+    "/app/entrainement/erreurs",
+    "/app/entrainement/examen",
+    "/app/entrainement/manoeuvres?fiche=creneau&scene=3",
+    "/app/entrainement/programme/C2.6?exercice=mm-c2-6-s2",
+    "/app/entrainement/oral?notion=ps-22",
+    "/app/entrainement/oral?id=5945dc6a-9c4c-44c5-8744-1da1fb954b9f",
   ]) {
-    assert.equal(internalPath(path), path);
+    assert.equal(internalPath(path), path, path);
   }
   for (const path of [
     null,
@@ -102,7 +136,28 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app/progression?vue=defis&next=//example.org",
     "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f&next=/premium",
     "/app/videos?video=invalid",
+    "/app/videos?id=paco-app-14&theme=priorites&theme=stress",
+    "/app/videos?theme=autre",
+    "/app/videos?id=paco-app-14&next=example",
+    "/app/entrainement/inexistant",
+    "/app/entrainement/programme/C2.9",
+    "/app/entrainement/programme/C2.6?exercice=mm-c2-1-s2",
+    "/app/entrainement/manoeuvres?fiche=creneau&scene=4",
+    "/app/debrief?objectif=C4.8",
+    "/app/paco?intent=revoir&date=2026-02-29",
+    "/app/paco?intent=revoir",
+    "/app/paco?intent=envoyer",
+    "/app/paco?intent=preparer&date=2026-03-19",
+    "/app/progression?tab=conduite",
+    "/app/progression?tab=objectifs&tab=progression",
+    "/app/progression?tab=progression&date=2026-02-29",
+    "/app/progression?date=2026-03-19&date=2026-03-21",
+    "/app/progression?tab=progression#//example.org",
+    "/app/progression?tab=progression&section=autre",
+    "/app/progression/route?next=/app/progression/route",
+    "/app/suivi?date=2026-03-19&next=//example.org",
+    "/bienvenue?next=/bienvenue",
   ]) {
-    assert.equal(internalPath(path), "/app");
+    assert.equal(internalPath(path), "/app", String(path));
   }
 });

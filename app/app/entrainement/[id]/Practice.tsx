@@ -1,6 +1,7 @@
 "use client";
 import { ActivityVideo } from "@/components/ActivityVideo";
 import Link from "next/link";
+import { suiviPath } from "@/lib/journal/paths";
 import type { Exercise } from "@/lib/catalog";
 import { ExercisePlayer } from "@/components/ExercisePlayer";
 import { useStudent } from "@/components/Student";
@@ -36,7 +37,7 @@ export default function Practice({ exercise }: { exercise: Exercise }) {
           <ActivityVideo kind="exercise" id={exercise.id} />
         )}
       </section>
-      <Link className="secondary" href="/app/suivi">
+      <Link className="secondary" href={suiviPath}>
         Retour à mon suivi
       </Link>
     </div>

@@ -1,5 +1,10 @@
 import { redirect } from "next/navigation";
+import { z } from "zod";
+import { journalPath } from "@/lib/journal/paths";
 
-export default function LegacyLink() {
-  redirect("/app/progression");
+export default async function LegacyLink({
+  searchParams,
+}: PageProps<"/app/progression/route">) {
+  const { date } = await searchParams;
+  redirect(journalPath(z.iso.date().safeParse(date).data));
 }

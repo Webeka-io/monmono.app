@@ -64,8 +64,8 @@ export default function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         <strong>Vérifie tes e-mails</strong>
         {mode === "signup" ? (
           <p>
-            Ouvre le lien de confirmation dans ce navigateur pour retrouver ton
-            résultat. Si tu as déjà un compte, connecte-toi.
+            Ouvre le lien de confirmation dans ce navigateur pour accéder à ton
+            espace. Si tu as déjà un compte, connecte-toi.
           </p>
         ) : (
           <p>

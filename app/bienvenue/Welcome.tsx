@@ -8,7 +8,11 @@ import { PacoChoice } from "@/components/PacoConsent";
 
 const subscribe = () => () => {};
 
-export default function Welcome({ premium = false }: { premium?: boolean }) {
+export default function Welcome({
+  destination,
+}: {
+  destination: "/app" | "/premium" | "/app/paco";
+}) {
   const readyToEdit = useSyncExternalStore(
     subscribe,
     () => true,
@@ -22,7 +26,7 @@ export default function Welcome({ premium = false }: { premium?: boolean }) {
       onSubmit={async (event) => {
         event.preventDefault();
         if (await save({ ...data, profile: { ...profile, ready: true } }))
-          location.replace(premium ? "/premium" : "/app");
+          location.replace(destination);
       }}
     >
       <div className="greeting">

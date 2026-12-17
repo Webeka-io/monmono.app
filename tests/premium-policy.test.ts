@@ -5,6 +5,17 @@ import { activityFor, seal, unseal } from "../lib/billing/intent";
 import { selectPlan, billingConfig, billingScope } from "../lib/billing/policy";
 import { internalPath } from "../app/auth/config";
 
+test("Le retour du suivi cible le journal après paiement ou annulation", () => {
+  for (const paid of [true, false]) {
+    const activity = activityFor({ context: "progress" }, paid);
+    assert.equal(
+      activity,
+      "/app/progression?tab=progression&section=suivi#suivi",
+    );
+    assert.equal(internalPath(activity), activity);
+  }
+});
+
 test("Intention temporaire liée au compte, reprise fermée, confirmation de paiement sans pouvoir de redirection", () => {
   const user = randomUUID(),
     key = randomUUID(),

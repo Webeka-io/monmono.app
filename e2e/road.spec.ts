@@ -42,7 +42,7 @@ async function openRoad(page: Page, baseURL: string) {
     });
     expect(login.ok()).toBe(true);
     await page.goto("/app/progression/route");
-    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
     await page.evaluate(() => document.fonts.ready);
     return {
       clean,
@@ -70,7 +70,7 @@ for (const [width, height] of [
   [768, 1024],
   [1440, 900],
 ]) {
-  test(`Ancienne route à ${width} px, journal seul et mouvement réduit`, async ({
+  test(`Ancienne route à ${width} px, onglet Progression et mouvement réduit`, async ({
     page,
     baseURL,
   }) => {
@@ -114,16 +114,19 @@ for (const [width, height] of [
         await journal.scrollIntoViewIfNeeded();
         await expect(journal).toBeInViewport();
         await expect(page.locator('a[href*="vue="]')).toHaveCount(0);
+        await expect(page.locator("#suivi")).toHaveJSProperty("open", false);
         await expect(
-          page.getByText("Leçons, heures et éléments validés"),
-        ).toHaveCount(0);
+          page
+            .getByRole("navigation", { name: "Suivi de mes leçons" })
+            .getByRole("link", { name: "Progression" }),
+        ).toHaveAttribute("aria-current", "page");
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(width);
       }
       for (const view of ["conduite", "defis"]) {
         await page.goto("/app/progression?vue=" + view);
-        await expect(page).toHaveURL(/\/app\/progression$/);
+        await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
         await expect(journal).toBeVisible();
         await expect(
           page.getByText("Penser à mes angles morts", { exact: true }),

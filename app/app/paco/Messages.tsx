@@ -1,4 +1,5 @@
-import Image from "next/image";
+import { MessageFrame } from "./MessageFrame";
+export { Avatar } from "./MessageFrame";
 import { BookmarkPlus, Check, ChevronDown, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useStudent } from "@/components/Student";
@@ -19,20 +20,6 @@ export type ChatMessage = {
   source?: Notice["source"];
   clip?: Blob;
 };
-
-export function Avatar() {
-  return (
-    <span className={styles.avatar} aria-hidden="true">
-      <Image
-        src="/monmono/paco-conseil.webp"
-        unoptimized
-        width={168}
-        height={112}
-        alt=""
-      />
-    </span>
-  );
-}
 
 export function Sheet({
   title,
@@ -164,74 +151,73 @@ export function Bubble({
           {date === today() ? "Aujourd’hui" : frenchDate(date)}
         </div>
       )}
-      <div className={styles.line} data-message={m.role}>
-        {!mine && <Avatar />}
-        <div className={styles.bubble}>
-          <span className="tw:sr-only">{mine ? "Toi" : "Paco"}</span>
-          {!mine && m.status === "complete" && voice && (
-            <ReplyVoice id={m.id} />
-          )}
-          {mine && m.clip ? (
-            <div className={styles.voice}>
-              <VoicePlayer clip={m.clip} label="Réécouter mon vocal" />
-              <details>
-                <summary>
-                  Transcription <ChevronDown size={14} aria-hidden />
-                </summary>
-                <p>{m.content}</p>
-              </details>
-            </div>
-          ) : m.content ? (
-            <p>{m.content}</p>
-          ) : null}
-          {m.source && (
-            <a
-              className="link"
-              href={m.source.url}
-              target="_blank"
-              rel="noreferrer"
+      <MessageFrame
+        role={m.role}
+        action={
+          mine &&
+          onReview && (
+            <button
+              type="button"
+              aria-label="Ajouter à mon suivi"
+              title="Ajouter à mon suivi"
+              className={styles.bookmark}
+              onClick={onReview}
             >
-              Fiche officielle · {m.source.id}
-            </a>
-          )}
-          {typing && <Typing />}
-          {!mine && !typing && m.status !== "complete" && (
-            <div className={styles.interrupted}>
-              {m.status === "interrupted"
-                ? "Réponse interrompue."
-                : "Réponse en attente."}
-              {onRetry && (
-                <button type="button" className="link" onClick={onRetry}>
-                  {m.status === "interrupted" && !m.uncertain
-                    ? "Préparer un nouvel envoi"
-                    : "Reprendre"}
-                </button>
-              )}
-            </div>
-          )}
-          {!typing && date && (
-            <div className={styles.stamp}>
-              <time dateTime={m.created_at}>
-                {clock.format(new Date(m.created_at!))}
-              </time>
-              {mine && m.status === "complete" && !m.local && (
-                <Check size={15} strokeWidth={2.5} aria-label="Envoyé" />
-              )}
-            </div>
-          )}
-        </div>
-        {mine && onReview && (
-          <button
-            type="button"
-            aria-label="Ajouter à mon suivi"
-            title="Ajouter à mon suivi"
-            className={styles.bookmark}
-            onClick={onReview}
+              <BookmarkPlus size={17} aria-hidden />
+            </button>
+          )
+        }
+      >
+        {!mine && m.status === "complete" && voice && <ReplyVoice id={m.id} />}
+        {mine && m.clip ? (
+          <div className={styles.voice}>
+            <VoicePlayer clip={m.clip} label="Réécouter mon vocal" />
+            <details>
+              <summary>
+                Transcription <ChevronDown size={14} aria-hidden />
+              </summary>
+              <p>{m.content}</p>
+            </details>
+          </div>
+        ) : m.content ? (
+          <p>{m.content}</p>
+        ) : null}
+        {m.source && (
+          <a
+            className="link"
+            href={m.source.url}
+            target="_blank"
+            rel="noreferrer"
           >
-            <BookmarkPlus size={17} aria-hidden />
-          </button>
+            Fiche officielle · {m.source.id}
+          </a>
         )}
-      </div>
+        {typing && <Typing />}
+        {!mine && !typing && m.status !== "complete" && (
+          <div className={styles.interrupted}>
+            {m.status === "interrupted"
+              ? "Réponse interrompue."
+              : "Réponse en attente."}
+            {onRetry && (
+              <button type="button" className="link" onClick={onRetry}>
+                {m.status === "interrupted" && !m.uncertain
+                  ? "Préparer un nouvel envoi"
+                  : "Reprendre"}
+              </button>
+            )}
+          </div>
+        )}
+        {!typing && date && (
+          <div className={styles.stamp}>
+            <time dateTime={m.created_at}>
+              {clock.format(new Date(m.created_at!))}
+            </time>
+            {mine && m.status === "complete" && !m.local && (
+              <Check size={15} strokeWidth={2.5} aria-label="Envoyé" />
+            )}
+          </div>
+        )}
+      </MessageFrame>
     </>
   );
 }

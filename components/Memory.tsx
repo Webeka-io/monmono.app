@@ -1,7 +1,7 @@
 "use client";
 
 import { Dictate } from "@/components/Dictate";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { duration, lessonActivity } from "@/lib/progression";
 import { Pencil, Trash2 } from "lucide-react";
 import { useStudent } from "./Student";
@@ -313,6 +313,20 @@ export function Lessons({ archive = false }: { archive?: boolean }) {
   const { data, rights } = useStudent();
   const [limit, setLimit] = useState(4);
   const [month, setMonth] = useState("");
+  useEffect(() => {
+    if (!archive) return;
+    function openReport() {
+      if (!location.hash.startsWith("#lesson-")) return;
+      const record = document.getElementById(location.hash.slice(1));
+      if (record instanceof HTMLDetailsElement) {
+        record.open = true;
+        record.scrollIntoView();
+      }
+    }
+    openReport();
+    window.addEventListener("hashchange", openReport);
+    return () => window.removeEventListener("hashchange", openReport);
+  }, [archive]);
   // Only the account archive is paged. Objective links in Mon suivi must
   // always be able to open a specific lesson, including an older one.
   const months =

@@ -109,11 +109,11 @@ export default function PrivacyPage() {
           compétence et n’ajoute aucune heure.
         </p>
         <p>
-          Dans <Link href="/app/progression">Progression</Link>, tu peux
-          vérifier les extraits, corriger la date ou le contenu et supprimer un
-          bilan. Effacer le fil, désactiver les bilans ou retirer ton accord IA
-          efface le journal de Paco. Les leçons et notes que tu as validées
-          restent accessibles.
+          Dans <Link href="/app/progression?tab=progression">Progression</Link>,
+          tu peux vérifier les extraits, corriger la date ou le contenu et
+          supprimer un bilan. Effacer le fil, désactiver les bilans ou retirer
+          ton accord IA efface le journal de Paco. Les leçons et notes que tu as
+          validées restent accessibles.
         </p>
         <h2>Si tu dictes un message</h2>
         <p>

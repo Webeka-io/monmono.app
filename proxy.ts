@@ -101,6 +101,7 @@ export const config = {
     "/",
     "/auth/:path*",
     "/premium",
+    "/defis",
     "/connexion",
     "/inscription",
     "/app/:path*",

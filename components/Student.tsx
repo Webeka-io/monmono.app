@@ -172,10 +172,11 @@ export function StudentProvider({
   analyticsEnabled?: boolean;
 }) {
   const path = usePathname();
-  const onRoad = path === "/app/progression/route";
   const inChat = path === "/app/paco";
-  const standalone = onRoad || inChat;
-  const showPrompts = !standalone && path !== "/app/progression";
+  // Les anciens favoris peuvent monter brièvement le layout avant la
+  // redirection de Next. Ils ne doivent pas lancer la synchronisation push.
+  const showPrompts =
+    !inChat && !path.startsWith("/app/progression") && path !== "/app/suivi";
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
   const [replyAudio, setReplyAudio] = useState<ReplyAudio>(null);
@@ -223,7 +224,7 @@ export function StudentProvider({
     };
   }, []);
   useEffect(() => {
-    if (welcome || onRoad) return;
+    if (welcome) return;
     const controller = new AbortController();
     let pending = false;
     let timer: number | undefined;
@@ -280,7 +281,7 @@ export function StudentProvider({
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [welcome, onRoad, initial.userId, initial.billing.trialUntil]);
+  }, [welcome, initial.userId, initial.billing.trialUntil]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",
@@ -369,10 +370,10 @@ export function StudentProvider({
             </form>
           </div>
         ) : (
-          !onRoad && <Navigation path={path} />
+          <Navigation path={path} />
         )}
-        <main className={standalone ? undefined : layout}>
-          {!onRoad && error && (
+        <main className={inChat ? undefined : layout}>
+          {error && (
             <p className={inChat ? ui.chatAlert : "panel"} role="alert">
               {error}
             </p>

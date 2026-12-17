@@ -3,12 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ReservedOption, FirstDebrief } from "@/components/PremiumInvite";
-import { Objectives, type ProgressSummary } from "./Objectives";
-import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
+import { Training, type ProgressSummary } from "./Training";
+import ui from "./journal.module.css";
+import {
+  Award,
+  ChevronDown,
+  Heart,
+  MessageSquareQuote,
+  Route,
+} from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { Lessons, noteOrigins } from "@/components/Memory";
-import { exercises, skills } from "@/lib/catalog";
-import { activeGoal, theoryHistory } from "@/lib/coach";
+import { exercises } from "@/lib/catalog";
+import { theoryHistory } from "@/lib/coach";
 import { available } from "@/lib/practice";
 import {
   drivingObservations,
@@ -211,47 +218,15 @@ function ChallengeHistory() {
   );
 }
 
-export default function Progression({
-  initial: summary,
-}: {
-  initial: ProgressSummary;
-}) {
+function Records({ summary }: { summary: ProgressSummary }) {
   const { data, rights } = useStudent();
-  const goal = activeGoal(data);
   const initial = data.profile.initialMinutes;
   const { minutes, timed } = lessonActivity(data.lessons, today());
   return (
     <>
-      <h1>Mon suivi</h1>
-      <Link href="/app/progression" className="link">
-        Retour à mes bilans
-      </Link>
       <FirstDebrief />
-      <section className="panel stack">
-        <h2>
-          <Flag /> Prochain objectif
-        </h2>
-        {goal ? (
-          <>
-            <p>
-              <strong>{goal.goal}</strong>
-              {goal.objectiveId &&
-                rights.personalized &&
-                " · " + goal.objectiveId}
-            </p>
-            <small className="muted">
-              {skills[goal.skill]} · Validé par toi le {frenchDate(goal.date)}
-            </small>
-            {goal.question && <p className="quote">{goal.question}</p>}
-            {!rights.fullHistory && <ReservedOption context="progress" />}
-          </>
-        ) : (
-          <p>
-            Aucun objectif ouvert. Tu peux en choisir un à la fin de ton
-            débrief.
-          </p>
-        )}
-        <Link href="/app/debrief" className="primary">
+      <div className="row">
+        <Link href="/app/debrief" className="secondary">
           {data.draft ? "Reprendre mon débrief" : "Faire mon débrief"}
         </Link>
         {rights.exam && data.profile.stage === "retry" && (
@@ -259,8 +234,8 @@ export default function Progression({
             Revenir sur mon examen
           </Link>
         )}
-      </section>
-      <Objectives initial={summary} />
+      </div>
+      <Training initial={summary} />
       {rights.fullHistory ? (
         <>
           <SkillHistory />
@@ -286,14 +261,51 @@ export default function Progression({
           <Lessons />
         </>
       ) : (
-        <p className="panel">
-          L’historique complet est accessible avec les offres Pilote et Premium.
-        </p>
+        <div className="panel stack">
+          <p>
+            L’historique complet est accessible avec les offres Pilote et
+            Premium.
+          </p>
+          <ReservedOption context="progress" />
+        </div>
       )}
-      <Link href="/app/parametres" className="link">
+      <Link href="/app/parametres#souvenirs" className="link">
         Corriger ou oublier un souvenir
       </Link>
       <ChallengeHistory />
     </>
+  );
+}
+
+export default function History({
+  initial,
+  expanded,
+}: {
+  initial: ProgressSummary;
+  expanded: boolean;
+}) {
+  // Avoid mounting all lessons and attempts on a normal journal visit.
+  // Keep the editors mounted once opened, so folding does not discard a draft.
+  const [loaded, setLoaded] = useState(expanded);
+  return (
+    <details
+      id="suivi"
+      className={ui.history}
+      open={expanded}
+      onToggle={(event) => {
+        if (event.currentTarget.open) setLoaded(true);
+      }}
+    >
+      <summary>
+        <h2>Mon suivi</h2>
+        <ChevronDown size={20} aria-hidden />
+        <span>Repères de formation, heures, leçons validées et exercices</span>
+      </summary>
+      {(expanded || loaded) && (
+        <div className="stack">
+          <Records summary={initial} />
+        </div>
+      )}
+    </details>
   );
 }

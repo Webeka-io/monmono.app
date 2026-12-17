@@ -38,7 +38,9 @@ export async function record(
     .upsert({ user_id: userId, event, ref }, { ignoreDuplicates: true });
   if (error) console.error("METRIC_WRITE", error.code);
 }
-export async function bootstrap(welcome = false) {
+// Le layout et les pages d’entraînement peuvent être rendus en parallèle.
+// Les deux doivent conserver la même destination en cas de reconnexion.
+export async function requireStudent() {
   const me = await identity();
   if (!me) {
     const target = internalPath((await headers()).get("x-student-return"));
@@ -48,9 +50,19 @@ export async function bootstrap(welcome = false) {
         : "/connexion",
     );
   }
-  const { userId, db, email } = me;
+  return me;
+}
+
+export async function bootstrap(welcome = false) {
+  const { userId, db, email } = await requireStudent();
   const { data, revision } = await readData(userId, db);
-  if (data.profile.ready === welcome) redirect(welcome ? "/app" : "/bienvenue");
+  if (data.profile.ready === welcome) {
+    if (welcome) redirect("/app");
+    const target = internalPath((await headers()).get("x-student-return"));
+    redirect(
+      target === "/app/paco" ? "/bienvenue?next=%2Fapp%2Fpaco" : "/bienvenue",
+    );
+  }
   const { plan, billing } = await studentAccess(userId);
   const rights = permissions(plan);
   const { data: attempts, error } = await db

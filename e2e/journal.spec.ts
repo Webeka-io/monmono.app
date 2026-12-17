@@ -36,7 +36,10 @@ async function checkLayout(page: Page, name: string, action: string) {
     await page.setViewportSize({ width, height });
     await expect(nav).toBeInViewport({ ratio: 0.99 });
     await expect(
-      page.getByRole("link", { name: action, exact: true }),
+      (action === "Progression" ? nav : page).getByRole("link", {
+        name: action,
+        exact: true,
+      }),
     ).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -71,9 +74,9 @@ test("Nouvel élève, navigation clavier et aucun envoi à l’ouverture", async
           paid.push(r.url());
       });
       await page.goto("/app");
-      const start = page.getByRole("link", { name: "Raconter ma leçon" });
+      const start = page.getByRole("link", { name: "Parler à Paco" });
       await expect(page.getByText(/Salut, moi c’est Paco/)).toBeVisible();
-      await checkLayout(page, "premiere-visite", "Raconter ma leçon");
+      await checkLayout(page, "premiere-visite", "Parler à Paco");
       const nav = page.getByRole("navigation", { name: "Espace élève" });
       await nav.getByRole("link", { name: "Accueil" }).focus();
       await page.keyboard.press("Tab");
@@ -83,11 +86,33 @@ test("Nouvel élève, navigation clavier et aucun envoi à l’ouverture", async
         nav.getByRole("link", { name: "Progression" }),
       ).toBeFocused();
       await page.keyboard.press("Enter");
+      const tabs = page.getByRole("navigation", {
+        name: "Suivi de mes leçons",
+      });
+      await expect(tabs.getByRole("link")).toHaveText([
+        "Objectifs",
+        "Progression",
+      ]);
+      await expect(
+        tabs.getByRole("link", { name: "Objectifs" }),
+      ).toHaveAttribute("aria-current", "page");
+      await expect(
+        page.getByText(/Tu n’as pas encore d’objectif/),
+      ).toBeVisible();
+      await checkLayout(page, "premier-objectif", "Parler à Paco");
+      await tabs.getByRole("link", { name: "Objectifs" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(
+        tabs.getByRole("link", { name: "Progression" }),
+      ).toBeFocused();
+      await page.keyboard.press("Enter");
       await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
       await checkLayout(page, "premier-bilan", "Parler à Paco");
       await nav.getByRole("link", { name: "Accueil" }).click();
+      await expect(page).toHaveURL(/\/app$/);
+      await expect(start).toHaveAttribute("href", "/app/paco");
       await start.press("Enter");
-      await expect(page).toHaveURL(/intent=raconter/);
+      await expect(page).toHaveURL(/\/app\/paco$/);
       await expect(
         page.getByRole("textbox", { name: "Message", exact: true }),
       ).toBeEditable();
@@ -288,10 +313,23 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     await page.goto("/app");
     await expect(page.getByText(/créneau/i).first()).toBeVisible();
     await checkLayout(page, "accueil", "Préparer ma leçon avec Paco");
+    await expect(page.getByText(/Raconter ma (dernière )?leçon/)).toHaveCount(
+      0,
+    );
+    const objective = "Travailler tes repères pendant le créneau";
+    await expect(page.getByText(objective, { exact: true })).toHaveCount(1);
+    await page.getByRole("link", { name: "Voir mes objectifs" }).click();
+    await expect(page).toHaveURL(/\/app\/progression\?tab=objectifs$/);
+    await expect(page.getByText(objective, { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Accueil", exact: true }).click();
     await page.getByRole("link", { name: "Voir mon bilan" }).click();
+    await expect(page).toHaveURL(
+      origin + "/app/progression?tab=progression&date=" + today(),
+    );
     await expect(
       page.getByRole("heading", { name: "Où tu en es" }),
     ).toBeVisible();
+    await expect(page.getByText(objective, { exact: true })).toBeVisible();
     await expect(
       page.getByRole("link", { name: "En reparler avec Paco" }),
     ).toBeVisible();
@@ -315,7 +353,7 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     });
     expect(stale.ok()).toBe(false);
     expect((await journal()).days).toEqual(latest.days);
-    await page.goto("/app/progression");
+    await page.goto("/app/progression?tab=progression");
     const details = page.getByText("Origine et corrections");
     await details.click();
     await expect(page.getByText(/En fait il m’a guidé/)).toBeVisible();
@@ -344,13 +382,27 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     );
     expect(posts).toHaveLength(3);
     await page.goto("/app/progression");
+    await expect(
+      page.getByText(/choix du moment pour t’insérer/),
+    ).toBeVisible();
+    await expect(page.getByText(objective)).toHaveCount(0);
+    await page.goto("/app/progression?date=" + yesterday);
+    await expect(page.locator("#bilan-" + yesterday)).toHaveJSProperty(
+      "open",
+      true,
+    );
     await details.click();
     page.once("dialog", (dialog) => dialog.accept());
     await button("Supprimer le bilan").click();
     await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+    await page.goto("/app/progression");
+    await expect(page.getByText(/Tu n’as pas encore d’objectif/)).toBeVisible();
+    await expect(page.getByText(/choix du moment pour t’insérer/)).toHaveCount(
+      0,
+    );
     await page.goto("/app");
     await expect(
-      page.getByRole("link", { name: "Raconter ma leçon" }),
+      page.getByRole("link", { name: "Parler à Paco" }),
     ).toBeVisible();
     expect((await journal()).days).toHaveLength(0);
   });
@@ -504,7 +556,7 @@ test("Journal en cours de chargement, erreur réseau et reprise sans données in
         await gate.promise;
         return route.fulfill({ status: 503, json: { error: "Essai local." } });
       });
-      await page.goto("/app/progression");
+      await page.goto("/app/progression?tab=progression");
       await expect(
         page.getByRole("status").filter({ hasText: /Ouverture de tes bilans/ }),
       ).toBeVisible();
