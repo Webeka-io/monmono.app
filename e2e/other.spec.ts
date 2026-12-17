@@ -94,6 +94,11 @@ test("Première leçon en automatique sans date, brouillon et retour sans perte"
     await expect(invitation).toBeVisible();
     await page.getByRole("link", { name: "Ma progression" }).click();
     await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(
+      page.getByRole("heading", { name: "Ma progression" }),
+    ).toBeVisible();
+    await expect(invitation).toHaveCount(0);
+    await page.getByRole("link", { name: "Ma route" }).click();
     await expect(page.getByRole("navigation")).toHaveCount(0);
     await expect(invitation).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(/embrayage/i);

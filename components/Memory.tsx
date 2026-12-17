@@ -308,18 +308,52 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
   );
 }
 
-export function Lessons() {
+export function Lessons({
+  pageSize,
+  filter,
+}: {
+  pageSize?: number;
+  filter?: { month: string; label: string; reset: () => void };
+}) {
   const { data } = useStudent();
+  const [limit, setLimit] = useState(pageSize);
+  const lessons = filter
+    ? data.lessons.filter((lesson) => lesson.date.startsWith(filter.month))
+    : data.lessons;
   return (
     <section className="panel stack" id="lecons">
       <h2>Historique des leçons</h2>
-      {!data.lessons.length && <p>Aucune leçon confirmée pour le moment.</p>}
-      {[...data.lessons]
+      {filter && (
+        <div className="row spread">
+          <strong>{filter.label}</strong>
+          <button type="button" className="link" onClick={filter.reset}>
+            Tous les mois
+          </button>
+        </div>
+      )}
+      {!lessons.length && (
+        <p>
+          {filter
+            ? "Aucune leçon confirmée ce mois-ci."
+            : "Aucune leçon confirmée pour le moment."}
+        </p>
+      )}
+      {[...lessons]
         .reverse()
         .sort((a, b) => b.date.localeCompare(a.date))
+        .slice(0, limit)
         .map((lesson) => (
           <LessonRecord key={lesson.id} lesson={lesson} />
         ))}
+      {pageSize && limit && limit < lessons.length && (
+        <button
+          type="button"
+          className="link"
+          onClick={() => setLimit(limit + pageSize)}
+        >
+          Voir les leçons précédentes
+        </button>
+      )}
     </section>
   );
 }
@@ -328,7 +362,7 @@ export function Memory() {
   const { data } = useStudent();
   return (
     <div className="stack">
-      <section className="panel stack">
+      <section className="panel stack" id="souvenirs">
         <h2>Ce que Paco retient de moi</h2>
         <p>
           Tu peux corriger ou retirer tes observations et tes objectifs. Oublier

@@ -69,6 +69,7 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app/debrief",
     "/app/preparation",
     "/app/progression",
+    "/app/progression/route",
     "/app/suivi",
     "/app/entrainement/cycliste",
   ]) {

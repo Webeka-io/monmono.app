@@ -127,6 +127,7 @@ export function internalPath(next: unknown) {
       next,
     ) ||
       next === "/app/videos" ||
+      next === "/app/progression/route" ||
       next === "/premium" ||
       next === "/premium?billing=returned" ||
       next === "/app/parametres#mon-abonnement")

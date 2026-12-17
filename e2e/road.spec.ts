@@ -42,6 +42,8 @@ async function openRoad(page: Page, baseURL: string) {
     });
     expect(login.ok()).toBe(true);
     await page.goto("/app/progression");
+    await page.getByRole("link", { name: "Ma route" }).click();
+    await expect(page).toHaveURL(/\/app\/progression\/route$/);
     await expect(page.locator("[data-track]")).toHaveAttribute("d", /^M/);
     await page.evaluate(() => document.fonts.ready);
     return {

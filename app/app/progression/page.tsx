@@ -1,140 +1,227 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, Check, IdCard } from "lucide-react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import {
+  ArrowRight,
+  CarFront,
+  ChevronDown,
+  Flag,
+  LockKeyhole,
+  MessageCirclePlus,
+  MessagesSquare,
+  Route,
+  Trophy,
+} from "lucide-react";
 import { useStudent } from "@/components/Student";
-import { practiceProgress, type PracticeState } from "@/lib/coach";
-import type { Skill } from "@/lib/catalog";
-import { connectRoad } from "./road";
-import { RoadCar } from "./RoadCar";
-import styles from "./road.module.css";
+import { skills } from "@/lib/catalog";
+import { activeGoal } from "@/lib/coach";
+import { frenchDate, today } from "@/lib/model";
+import { DrivingSummary, DrivingTime } from "./Driving";
+import { ChallengeHistory } from "./Challenges";
+import styles from "./progression.module.css";
 
-type Theme = Exclude<Skill, "stress" | "examen">;
-const labels: Record<Theme, string> = {
-  installation: "Installation",
-  commandes: "Commandes",
-  embrayage: "Embrayage",
-  trajectoire: "Trajectoire",
-  controles: "Angles morts",
-  allure: "Allure",
-  priorites: "Priorités",
-  giratoires: "Giratoires",
-  manoeuvres: "Manœuvres",
-  anticipation: "Anticipation",
-  insertion: "Insertion",
-  voies: "Voies rapides",
-  autonomie: "Autonomie",
-};
-
-const stages = [
-  {
-    title: "Maîtriser la voiture",
-    themes: ["installation", "commandes", "embrayage", "trajectoire"],
-  },
-  {
-    title: "Circuler au quotidien",
-    themes: ["controles", "allure", "priorites", "giratoires", "manoeuvres"],
-  },
-  {
-    title: "Gérer les situations complexes",
-    themes: ["anticipation", "insertion", "voies"],
-  },
-  { title: "Conduire en autonomie", themes: ["autonomie"] },
-] satisfies { title: string; themes: Theme[] }[];
-
-const states = {
-  resolved: "Réussi seul",
-  active: "En cours",
-  unknown: "Non renseigné",
-} satisfies Record<PracticeState, string>;
-
-function Skills({
-  themes,
-  progress,
-}: {
-  themes: Theme[];
-  progress: ReadonlyMap<Skill, PracticeState>;
-}) {
-  return (["resolved", "active", "unknown"] as const).map((state) => {
-    const group = themes.filter((theme) => progress.get(theme) === state);
-    if (!group.length) return null;
-    return (
-      <div key={state} className={styles.group} data-state={state}>
-        {state !== "unknown" && <div aria-hidden="true">{states[state]}</div>}
-        <ul role="list">
-          {group.map((theme) => (
-            <li key={theme}>
-              <span className={styles.dot} aria-hidden="true">
-                {state === "resolved" && <Check size="75%" strokeWidth={4} />}
-              </span>
-              <span>
-                {labels[theme]}
-                <span className="tw:sr-only"> — {states[state]}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+function NextStep({ goal }: { goal: ReturnType<typeof activeGoal> }) {
+  const { data, rights } = useStudent();
+  const { stage, nextLesson } = data.profile;
+  const first = stage === "beginner" && !data.lessons.length;
+  const retry = rights.exam && stage === "retry";
+  const prepareFirst = !data.draft && !goal && (first || retry);
+  const [expanded, setExpanded] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const longGoal = goal && (goal.goal.length > 100 || goal.goal.includes("\n"));
+  const title =
+    goal?.goal ||
+    (data.draft
+      ? "Ton débrief t’attend"
+      : first
+        ? "Avant ta première leçon"
+        : retry
+          ? "Prépare ton prochain passage"
+          : "Choisis ton prochain objectif");
+  const hint = data.draft
+    ? "Reprends ton récit pour compléter ton bilan."
+    : first
+      ? "Prépare avec Paco une question à poser à ton moniteur sur ton installation au volant."
+      : retry
+        ? "Note ce que tu veux retravailler après l’examen."
+        : "Après ta leçon, note une réussite et un point à retravailler dans ton débrief.";
+  const debrief = (
+    <Link
+      className={prepareFirst ? styles.action : "primary"}
+      href="/app/debrief"
+    >
+      <MessageCirclePlus size={20} aria-hidden />
+      {data.draft ? "Reprendre mon débrief" : "Faire mon débrief"}
+    </Link>
+  );
+  const preparation =
+    retry && !goal ? (
+      <Link
+        href="/app/entrainement#examen"
+        className={prepareFirst ? "primary" : styles.action}
+      >
+        Revenir sur mon examen <ArrowRight size={17} aria-hidden />
+      </Link>
+    ) : goal?.question ? (
+      <button
+        type="button"
+        className={styles.action}
+        aria-expanded={preparing}
+        aria-controls="question"
+        onClick={() => setPreparing(!preparing)}
+      >
+        Préparer ma leçon <ChevronDown size={18} aria-hidden />
+      </button>
+    ) : (
+      <Link
+        href="/app/preparation"
+        className={prepareFirst ? "primary" : styles.action}
+      >
+        Préparer ma leçon <ArrowRight size={17} aria-hidden />
+      </Link>
     );
-  });
+  return (
+    <section className={styles.next}>
+      <div className={styles.scene}>
+        <div className={styles.art} aria-hidden="true">
+          <Image
+            unoptimized
+            src="/monmono/paco-complice.webp"
+            width={1122}
+            height={1402}
+            loading="eager"
+            alt=""
+          />
+          <svg
+            viewBox="0 0 56 48"
+            fill="none"
+            stroke="white"
+            strokeWidth="5"
+            strokeLinecap="round"
+          >
+            <path d="M37 20 32 4M24 28 5 17M21 42 8 43" />
+          </svg>
+        </div>
+        <div className={styles.focus}>
+          <span className={styles.tag}>
+            <Flag size={16} aria-hidden />{" "}
+            {goal ? "Prochain objectif" : "Prochaine étape"}
+          </span>
+          <h2 className={longGoal && !expanded ? styles.clamp : undefined}>
+            {title}
+          </h2>
+          {longGoal && (
+            <button
+              className={styles.inline}
+              onClick={() => setExpanded(!expanded)}
+              aria-expanded={expanded}
+            >
+              {expanded ? "Réduire" : "Lire tout l’objectif"}
+            </button>
+          )}
+          <p>
+            {goal
+              ? `${skills[goal.skill]} · Validé par toi le ${frenchDate(goal.date)}`
+              : hint}
+          </p>
+        </div>
+        <div className={styles.actions}>
+          {prepareFirst ? preparation : debrief}
+          {prepareFirst ? debrief : preparation}
+        </div>
+      </div>
+      {goal?.question && (
+        <div id="question" hidden={!preparing} className={styles.question}>
+          <strong>
+            <MessagesSquare size={19} aria-hidden /> À demander à ton moniteur
+            {nextLesson &&
+              nextLesson >= today() &&
+              ` le ${frenchDate(nextLesson)}`}
+          </strong>
+          <p>{goal.question}</p>
+          <Link href="/app/preparation" className="link">
+            Voir ma fiche de préparation <ArrowRight size={16} aria-hidden />
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Driving() {
+  const { data, rights } = useStudent();
+  const goal = activeGoal(data);
+  return (
+    <>
+      <NextStep key={goal?.id} goal={goal} />
+      {rights.fullHistory ? (
+        <div className={styles.overview}>
+          <DrivingSummary />
+          <DrivingTime />
+        </div>
+      ) : (
+        <section className={`panel ${styles.access}`}>
+          <LockKeyhole aria-hidden />
+          <div>
+            <h2>Historique des leçons</h2>
+            <p>
+              Ton offre inclut le dernier objectif et le débrief. Les offres
+              Pilote et Premium donnent accès au bilan détaillé et à
+              l’historique complet.
+            </p>
+          </div>
+        </section>
+      )}
+      <div className={styles.tools}>
+        <Link href="/app/parametres#souvenirs" className="link">
+          Corriger ou oublier un souvenir
+        </Link>
+        {rights.exam && data.profile.stage === "retry" && goal && (
+          <Link href="/app/entrainement#examen" className="link">
+            Revenir sur mon examen
+          </Link>
+        )}
+      </div>
+    </>
+  );
 }
 
 export default function Progression() {
-  const { data } = useStudent();
-  const progress = practiceProgress(data);
-  const road = useRef<HTMLDivElement>(null);
-  const track = useId();
-
-  useLayoutEffect(() => connectRoad(road.current!), []);
-
+  const challenges = useSearchParams().get("vue") === "defis";
   return (
-    <div className={styles.route} ref={road}>
-      <h1 className="tw:sr-only">Ma route vers le permis</h1>
-      <svg className={styles.surface} aria-hidden="true" fill="none">
-        <defs>
-          <path id={track} data-track="" />
-        </defs>
-        <use href={`#${track}`} className={styles.shoulder} />
-        <use href={`#${track}`} className={styles.asphalt} />
-        <use href={`#${track}`} className={styles.edges} />
-        <use href={`#${track}`} className={styles.lane} />
-        <use href={`#${track}`} className={styles.dashes} />
-      </svg>
-      <Link
-        href="/app"
-        prefetch={false}
-        aria-label="Départ — Retour à l’accueil"
-        className={styles.sign}
-      >
-        <ArrowLeft aria-hidden="true" strokeWidth={3} />
-        Départ
-      </Link>
-      <div className={styles.start} data-start="" aria-hidden="true" />
-      <ol
-        className={styles.steps}
-        role="list"
-        aria-label="Compétences pratiques"
-      >
-        {stages.map(({ title, themes }, index) => (
-          <li key={title} className={styles.step} data-stage="">
-            <div className={styles.text}>
-              <h2>
-                <span className={styles.bend} data-bend="">
-                  <span className={styles.marker}>C{index + 1}</span>
-                </span>{" "}
-                {title}
-              </h2>
-              <Skills themes={themes} progress={progress} />
-            </div>
-          </li>
-        ))}
-      </ol>
-      <div className={styles.finish} data-finish="" aria-hidden="true" />
-      <div className={styles.sign}>
-        <IdCard aria-hidden="true" /> Permis
+    <div className={styles.page}>
+      <div className={styles.heading}>
+        <h1>
+          Ma <span>progression</span>
+        </h1>
+        <div
+          role="group"
+          aria-label="Vue de la progression"
+          className={styles.views}
+        >
+          <Link
+            aria-current={!challenges ? "page" : undefined}
+            href="/app/progression"
+            scroll={false}
+          >
+            <CarFront aria-hidden size={19} /> Conduite
+          </Link>
+          <Link
+            aria-current={challenges ? "page" : undefined}
+            href="/app/progression?vue=defis"
+            scroll={false}
+          >
+            <Trophy aria-hidden size={18} /> Défis
+          </Link>
+          <Link href="/app/progression/route" prefetch={false}>
+            <Route aria-hidden size={18} /> Ma route
+          </Link>
+        </div>
       </div>
-      <RoadCar />
+      {challenges ? <ChallengeHistory /> : <Driving />}
     </div>
   );
 }

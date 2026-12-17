@@ -186,16 +186,17 @@ export function StudentProvider({
   welcome?: boolean;
 }) {
   const path = usePathname();
-  const onRoad = path === "/app/progression";
+  const onRoad = path === "/app/progression/route";
   const inChat = path === "/app/paco";
   const standalone = onRoad || inChat;
+  const showPrompts = !standalone && path !== "/app/progression";
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
   const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
   // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
   useEffect(() => {
-    if (welcome || standalone) return;
+    if (welcome || !showPrompts) return;
     try {
       const pending = sessionStorage.getItem("monmono-import-offer");
       if (pending === initial.userId) {
@@ -208,7 +209,7 @@ export function StudentProvider({
     } catch {
       /* Le stockage navigateur est facultatif. */
     }
-  }, [welcome, standalone, initial.userId]);
+  }, [welcome, showPrompts, initial.userId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -378,8 +379,8 @@ export function StudentProvider({
               {error}
             </p>
           )}
-          {!standalone && <Invitation />}
-          {welcome || standalone ? (
+          {showPrompts && <Invitation />}
+          {welcome || !showPrompts ? (
             children
           ) : (
             <ReminderProvider userId={current.userId} offer={offer}>
