@@ -315,12 +315,14 @@ export function StudentProvider({
     scheduleExpiry(initial.billing.trialUntil);
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
+    window.addEventListener("mm:check-session", refresh);
     window.addEventListener("online", refresh);
     return () => {
       controller.abort();
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("mm:check-session", refresh);
       window.removeEventListener("online", refresh);
     };
   }, [welcome, onRoad, initial.userId, initial.billing.trialUntil, reads]);

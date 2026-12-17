@@ -48,6 +48,7 @@ export function useJournal(userId: string, date?: string, seed?: HomeSeed) {
           }));
         if (seq !== request.current.seq) return;
         if (res.status === 401 || res.status === 403) {
+          window.dispatchEvent(new Event("mm:check-session"));
           set({ ...empty, userId });
           warn("Compte à vérifier. Recharge ton espace.");
           return;
