@@ -1,153 +1,114 @@
 import "server-only";
-import { z } from "zod";
+import { generateSpeech } from "ai";
 import agent from "../../config/paco-vocal-v1.json";
-import { measureSpeech } from "../ai/costs";
-import { reserveEleven } from "../ai/coach-budget";
+import { asIssue, ProviderIssue } from "../ai/issues";
+import { metered } from "../ai/metered";
+import { realVoiceReady } from "./policy";
 
-const { voice_id: voice, model_id: model } = agent.conversation_config.tts;
-const base = "https://api.elevenlabs.io/v1/";
-const profile = z.object({
-  voice_id: z.literal(voice),
-  is_owner: z.literal(true),
-  sharing: z
-    .object({
-      status: z.literal("disabled"),
-      rate: z.literal(0).nullish(),
-      fiat_rate: z.literal(0).nullish(),
-    })
-    .nullable(),
-});
-const atMostOne = z.number().positive().max(1);
-const rate = z.object({
-  model_id: z.literal(model),
-  can_do_text_to_speech: z.literal(true),
-  token_cost_factor: atMostOne.optional(),
-  model_rates: z.object({
-    character_cost_multiplier: atMostOne,
-    cost_discount_multiplier: atMostOne.optional(),
-  }),
-});
-const included = z.object({
-  status: z.enum(["active", "trialing", "free"]),
-  character_count: z.int().nonnegative(),
-  character_limit: z.int().positive(),
-  max_credit_limit_extension: z.literal(0),
-  max_character_limit_extension: z.literal(0).nullish(),
-  allowed_to_extend_character_limit: z.literal(false).optional(),
-  current_overage: z.object({ amount: z.string().regex(/^0+(?:\.0+)?$/) }),
-});
+const { voice_id: voice } = agent.conversation_config.tts;
 
-function key() {
-  const value = process.env.ELEVENLABS_API_KEY?.trim();
+// Local preflight only. No account lookup with a provider key, generated
+// sample, or account-level billing side effect when opening the dialog.
+export async function checkSynthesis(signal: AbortSignal, characters = 1) {
+  signal.throwIfAborted();
   if (
-    !value ||
-    model !== "eleven_flash_v2_5" ||
-    voice !== "2obo5BDZJao0uNveDo1G"
+    !realVoiceReady() ||
+    !Number.isSafeInteger(characters) ||
+    characters < 1 ||
+    characters > 240
   )
-    throw Error("VOICE_CONFIG");
-  return value;
+    throw new ProviderIssue("configuration");
 }
 
-// Only fixed paths and status codes can enter a diagnostic. Never propagate
-// credentials, account metadata, provider bodies or synthesized speech.
-export async function checkSynthesis(signal: AbortSignal, credits = 1) {
-  const secret = key();
-  if (!Number.isSafeInteger(credits) || credits < 1 || credits > 240)
-    throw Error("VOICE_CONFIG");
-  async function read(
-    path: string,
-    label: "PROFILE" | "RATES" | "PLAN",
-  ): Promise<unknown> {
-    signal.throwIfAborted();
-    const failure = "VOICE_" + label;
-    const result = await fetch(base + path, {
-      method: "GET",
-      headers: { "xi-api-key": secret },
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
-    }).catch(() => {
-      throw Error(failure);
-    });
-    if (!result.ok || result.redirected)
-      throw Error(failure + "_" + result.status);
-    return result.json().catch(() => {
-      throw Error(failure);
-    });
+// Reject an empty ID3 tag or a different codec disguised as an MP3. Check
+// MPEG-1, Layer III, 128 kbit/s, 44.1 kHz and two complete contiguous frames.
+function validAudio(bytes: Uint8Array) {
+  if (bytes.length > 1_000_000) return false;
+  let start = 0;
+  if (bytes[0] === 73 && bytes[1] === 68 && bytes[2] === 51) {
+    if (bytes.length < 10 || bytes.subarray(6, 10).some((n) => n > 127))
+      return false;
+    const tagSize = bytes.subarray(6, 10).reduce((n, b) => n * 128 + b, 0);
+    start = 10 + tagSize + (bytes[3] === 4 && bytes[5] & 16 ? 10 : 0);
   }
-  const [detail, models, plan] = await Promise.all([
-    read("voices/" + voice, "PROFILE"),
-    read("models", "RATES"),
-    read("user/subscription", "PLAN"),
-  ]);
-  if (!profile.safeParse(detail).success) throw Error("VOICE_PROFILE");
-  const matches = Array.isArray(models)
-    ? models.filter((m) => m?.model_id === model)
-    : [];
-  if (matches.length !== 1 || !rate.safeParse(matches[0]).success)
-    throw Error("VOICE_RATES");
-  const subscription = included.safeParse(plan);
-  if (!subscription.success) throw Error("VOICE_PLAN");
-  if (
-    subscription.data.character_limit - subscription.data.character_count <
-    credits
-  )
-    throw Error("VOICE_CREDIT");
+  for (let frame = 0; frame < 2; frame++) {
+    if (
+      bytes[start] !== 255 ||
+      (bytes[start + 1] & 254) !== 250 ||
+      (bytes[start + 2] & 252) !== 144
+    )
+      return false;
+    start += 417 + ((bytes[start + 2] >> 1) & 1);
+    if (start > bytes.length) return false;
+  }
+  return true;
 }
 
-// One short response only. No raw microphone data, learner text, conversation
-// token or previous/next text is sent to the speech synthesizer.
 export async function synthesize(
   text: string,
   signal: AbortSignal,
-  stillActive?: () => Promise<void>,
+  stillActive: () => Promise<void>,
 ): Promise<string> {
   const phrase = text.trim().normalize("NFC");
   await checkSynthesis(signal, phrase.length);
-  await stillActive?.();
+  await stillActive();
   signal.throwIfAborted();
-  // Reserve one full credit per UTF-16 code unit even on discounted plans.
-  const attempt = await reserveEleven(phrase.length);
-  signal.throwIfAborted();
-  const response = await fetch(
-    base + "text-to-speech/" + voice + "?output_format=mp3_44100_128",
-    {
-      method: "POST",
-      headers: {
-        "xi-api-key": key(),
-        "Content-Type": "application/json",
-        Accept: "audio/mpeg",
+  const abortSignal = AbortSignal.any([signal, AbortSignal.timeout(9000)]);
+  try {
+    return await metered(
+      "speech",
+      { signal: abortSignal, characters: phrase.length },
+      async ({ gateway, route, providerOptions, capture }) => {
+        if (route.model !== "elevenlabs/eleven-flash-v2.5")
+          throw new ProviderIssue("model");
+        const model = gateway.speechModel(route.model);
+        const result = await generateSpeech({
+          model: {
+            specificationVersion: model.specificationVersion,
+            modelId: model.modelId,
+            provider: model.provider,
+            async doGenerate(request) {
+              const raw = await model.doGenerate(request);
+              // Capture usage before the public SDK drops it. Never let
+              // provider warnings (which may echo input) reach SDK logs.
+              await capture(raw);
+              if (raw.warnings.length) throw new ProviderIssue("policy");
+              const details = raw.providerMetadata?.elevenlabs;
+              if (details?.voiceId != null && details.voiceId !== voice)
+                throw new ProviderIssue("model");
+              if (
+                details?.outputFormat != null &&
+                details.outputFormat !== "mp3_44100_128"
+              )
+                throw new ProviderIssue("invalid_output");
+              if (raw.audio.length > 1_333_336)
+                throw new ProviderIssue("invalid_output");
+              return raw;
+            },
+          },
+          text: phrase,
+          voice,
+          language: "fr",
+          outputFormat: "mp3_44100_128",
+          providerOptions: {
+            ...providerOptions,
+            elevenlabs: { applyTextNormalization: "off", enableLogging: false },
+          },
+          abortSignal,
+          maxRetries: 0,
+          telemetry: {
+            isEnabled: false,
+            recordInputs: false,
+            recordOutputs: false,
+          },
+        });
+        abortSignal.throwIfAborted();
+        const bytes = result.audio.uint8Array;
+        if (!validAudio(bytes)) throw new ProviderIssue("invalid_output");
+        return Buffer.from(bytes).toString("base64");
       },
-      body: JSON.stringify({
-        model_id: model,
-        language_code: "fr",
-        text: phrase,
-        apply_text_normalization: "off",
-      }),
-      signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
-      redirect: "error",
-      cache: "no-store",
-    },
-  ).catch(() => {
-    throw Error("VOICE_TTS");
-  });
-  await measureSpeech(attempt, response);
-  if (!response.ok || response.redirected)
-    throw Error("VOICE_TTS_" + response.status);
-  if (!/^audio\/(mpeg|mp3)\b/i.test(response.headers.get("content-type") ?? ""))
-    throw Error("VOICE_FORMAT");
-  const bytes = Buffer.from(
-    await response.arrayBuffer().catch(() => {
-      throw Error("VOICE_FORMAT");
-    }),
-  );
-  if (
-    bytes.length < 128 ||
-    bytes.length > 1_000_000 ||
-    (bytes.toString("latin1", 0, 3) !== "ID3" &&
-      !(bytes[0] === 255 && (bytes[1] & 224) === 224))
-  )
-    throw Error("VOICE_FORMAT");
-  signal.throwIfAborted();
-  return bytes.toString("base64");
+    );
+  } catch (error) {
+    throw asIssue(error);
+  }
 }

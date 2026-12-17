@@ -59,7 +59,8 @@ export default function PrivacyPage() {
         <p>
           Tu peux remplir ton bilan à la main. Si tu actives l’IA, ta question
           ou ton récit et quelques éléments utiles de ton suivi et de tes
-          échanges récents sont transmis à OpenAI pour préparer sa réponse.
+          échanges récents sont transmis à OpenAI via Vercel AI Gateway pour
+          préparer sa réponse.
         </p>
         <p>
           Paco peut se tromper. Relis ses suggestions avant de les ajouter. Les
@@ -68,8 +69,9 @@ export default function PrivacyPage() {
         <p>
           Tu peux réviser les questions de l’examen et comparer tes réponses
           toi-même. Si tu as autorisé l’IA et que tu demandes une correction, ta
-          réponse et les critères de cette question sont transmis à OpenAI. Un
-          geste reste à vérifier en voiture, à l’arrêt avec ton moniteur.
+          réponse et les critères de cette question sont transmis à OpenAI via
+          Vercel AI Gateway. Un geste reste à vérifier en voiture, à l’arrêt
+          avec ton moniteur.
         </p>
         <p>
           Pour reprendre une série, Mon Mono garde les étapes terminées, les
@@ -77,12 +79,19 @@ export default function PrivacyPage() {
           l’oral et le son ne font pas partie de cet historique. Tu peux effacer
           les entraînements et leurs rappels dans les paramètres.
         </p>
+        <p>
+          Pour suivre les dépenses de Paco, les administrateurs autorisés
+          peuvent consulter par compte les dates, les types d’utilisation, les
+          quantités, les coûts et les références techniques. Ce registre ne
+          contient ni ton audio, ni tes textes, ni les réponses de Paco.
+        </p>
         <h2>Si tu dictes un message</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
           l’effacer avant l’envoi. Quand tu choisis « Transcrire avec OpenAI »,
-          Mon Mono transmet le son à OpenAI pour obtenir le texte. Tu peux
-          ensuite le corriger.
+          Mon Mono transmet le son à OpenAI via Vercel AI Gateway pour obtenir
+          le texte. Tu peux le corriger ou l’effacer. La transcription seule ne
+          déclenche aucune analyse.
         </p>
         <p>
           Mon Mono ne conserve pas le fichier audio. Le texte peut rester dans
@@ -99,21 +108,23 @@ export default function PrivacyPage() {
           toujours écrire ton bilan toi-même.
         </p>
         <p>
-          Pendant un appel, OpenAI transcrit ta voix et prépare une réponse à
-          partir de ta question et de quelques échanges récents. ElevenLabs
-          reçoit seulement le texte de la réponse pour le lire avec la voix de
-          Paco. Évite les noms, lieux précis et coordonnées. Selon ta demande,
-          Paco peut utiliser ton type de boîte, le thème de ton objectif actif,
-          une correction déjà affichée, un passage vidéo ou les fiches
-          d’entraînement. Ton historique complet reste dans Mon Mono. En
-          simulation locale, aucun son ne quitte ton appareil.
+          Pendant un appel, Vercel AI Gateway fait suivre chaque prise de parole
+          à OpenAI pour la transcription. Si nécessaire, OpenAI prépare une
+          réponse à partir de ta question et de trois échanges récents au plus.
+          Via cette même passerelle, ElevenLabs reçoit seulement le texte de la
+          réponse pour le lire avec la voix de Paco. Évite les noms, lieux
+          précis et coordonnées. Selon ta demande, Paco peut utiliser ton type
+          de boîte, le thème de ton objectif actif, une correction déjà
+          affichée, un passage vidéo ou les fiches d’entraînement. Ton
+          historique complet reste dans Mon Mono. En simulation locale, aucun
+          son ne quitte ton appareil.
         </p>
         <p>
           Mon Mono ne conserve ni enregistrement de l’appel ni transcription
           intégrale. Tu choisis ce que tu reprends à l’écrit et ce que tu
-          valides dans ton suivi. OpenAI et ElevenLabs peuvent conserver des
-          données techniques ou du contenu selon leurs paramètres de sécurité et
-          de confidentialité.
+          valides dans ton suivi. Vercel, OpenAI et ElevenLabs peuvent conserver
+          des données techniques ou du contenu selon leurs paramètres de
+          sécurité et de confidentialité.
         </p>
         <p>
           Tu peux{" "}
@@ -125,9 +136,9 @@ export default function PrivacyPage() {
           durées utilisées par formule.
         </p>
         <p>
-          Le nettoyage automatique retire les données techniques 30 jours après
-          le décompte définitif et les compteurs mensuels 90 jours après la
-          période concernée, une fois les appels réglés. L’accord et les
+          Le nettoyage automatique retire les données de session vocale 30 jours
+          après le décompte définitif et les compteurs mensuels 90 jours après
+          la période concernée, une fois les appels réglés. L’accord et les
           compteurs à vie restent liés à ton compte jusqu’à sa suppression. Les
           totaux anonymes sont conservés 13 mois. Un montant en attente de
           vérification reste réservé jusqu’à sa résolution.

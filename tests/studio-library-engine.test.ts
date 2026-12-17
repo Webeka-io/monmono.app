@@ -1,4 +1,4 @@
-import { readVoice } from "./studio-voice-fixture";
+import { aligned, reserved, studioEnv } from "./studio-voice-fixture";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, mkdir } from "node:fs/promises";
@@ -11,7 +11,7 @@ import {
   renderLibrary,
   verifyPacoV2,
 } from "../worker/engine/library";
-import { prepareVoice, voiceId, verifyKit } from "../worker/engine";
+import { prepareVoice, verifyKit } from "../worker/engine";
 import { captions } from "../worker/engine/quality";
 
 test("Chaque format pilote son propre plan et chaque défi conserve le replay après la réaction", () => {
@@ -82,7 +82,7 @@ test("Kit initial et mise à jour des poses vérifiés indépendamment avant syn
   );
 });
 
-test("Voix · mesure réelle uniquement après écriture d’une prise alignée", async (t) => {
+test("Voix · mesure avant le contrôle métier et une seule fois par prise", async (t) => {
   const cache = await mkdtemp(join(tmpdir(), "paco-usage-"));
   t.after(() => rm(cache, { recursive: true, force: true }));
   const notes: unknown[] = [];
@@ -91,28 +91,12 @@ test("Voix · mesure réelle uniquement après écriture d’une prise alignée"
     charge: async (n: number, key: string) => {
       assert.match(key, /^[0-9a-f]{64}$/);
       notes.push(n);
-      return async (actual?: number) => {
-        notes.push(actual);
-      };
+      return reserved((m) => notes.push(m));
     },
   };
   const provider = {
-    id: voiceId,
-    key: "simulation",
-    send: async (url: string | URL | Request, init?: RequestInit) =>
-      init?.method === "GET"
-        ? readVoice(url)
-        : Response.json(
-            {
-              audio_base64: "A".repeat(128),
-              alignment: {
-                characters: ["O", "k"],
-                character_start_times_seconds: [0, 0.16],
-                character_end_times_seconds: [0.16, 0.22],
-              },
-            },
-            { headers: { "character-cost": "1" } },
-          ),
+    env: studioEnv(),
+    send: async () => Response.json(aligned("Ok")),
   };
   const part = { kind: "advice" as const, text: "Ok" };
   await prepareVoice(part, opts, cache, provider);
@@ -121,5 +105,12 @@ test("Voix · mesure réelle uniquement après écriture d’une prise alignée"
     prepareVoice({ ...part, text: "Incohérent" }, opts, cache, provider),
     /alignement/,
   );
-  assert.deepEqual(notes, [2, 1, 10]);
+  assert.deepEqual(notes, [
+    2,
+    "id gen_voice",
+    "coût 1",
+    10,
+    "id gen_voice",
+    "coût 1",
+  ]);
 });

@@ -18,7 +18,11 @@ export class ProviderIssue extends Error {
 }
 
 export function asIssue(error: unknown): ProviderIssue {
-  if (error instanceof ProviderIssue) return error;
+  let source = error;
+  for (let depth = 0; depth < 4 && source instanceof Error; depth++) {
+    if (source instanceof ProviderIssue) return source;
+    source = source.cause;
+  }
   const { name, message, statusCode } =
     typeof error === "object" && error !== null
       ? (error as { name?: string; message?: string; statusCode?: number })

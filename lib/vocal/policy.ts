@@ -1,7 +1,9 @@
 import { catalogue, type OfferCode } from "../billing/catalogue";
 import { z } from "zod";
+import { legacySchema } from "../billing/policy";
 import { voiceBudgetReady } from "../ai/coach-budget";
-import { directCredentials } from "../ai/config";
+import { audioConfig } from "../ai/audio-config";
+import agent from "../../config/paco-vocal-v1.json";
 import type { Credit, VoiceState } from "./ledger";
 import type { VoiceInfo } from "./types";
 import type { Plan } from "@/lib/billing/policy";
@@ -11,6 +13,7 @@ export { offer };
 export const unavailable =
   "Les appels à Paco sont temporairement indisponibles. Tes minutes restantes sont conservées.";
 export function voiceMode(env: Env = process.env): VoiceInfo["mode"] {
+  if (legacySchema(env)) return "off";
   const mode = env.PACO_VOICE_MODE;
   if (
     mode === "mock" &&
@@ -35,14 +38,20 @@ export function voiceMode(env: Env = process.env): VoiceInfo["mode"] {
     return "live";
   return "off";
 }
-// Direct calls use one bounded server request per turn. No client token.
+// "direct" only means browser → Mon Mono, never a provider connection.
+// Voice ownership and rights cannot be inferred from Gateway model listings.
 export function realVoiceReady(env: Env = process.env): boolean {
   const mode = voiceMode(env);
+  const tts = agent.conversation_config.tts;
   return (
     (mode === "live" || mode === "test") &&
     env.PACO_VOICE_TRANSPORT === "direct" &&
-    !!directCredentials(env) &&
-    !!env.ELEVENLABS_API_KEY?.trim() &&
+    tts.model_id === "eleven_flash_v2_5" &&
+    tts.voice_id === "2obo5BDZJao0uNveDo1G" &&
+    env.PACO_GATEWAY_PRIVATE_VOICE_ID === tts.voice_id &&
+    env.PACO_GATEWAY_VOICE_RIGHTS_VERIFIED === "true" &&
+    env.PACO_SPEECH_MODEL === "elevenlabs/eleven-flash-v2.5" &&
+    !!audioConfig(env) &&
     voiceBudgetReady(env)
   );
 }

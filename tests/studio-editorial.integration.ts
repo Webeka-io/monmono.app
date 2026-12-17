@@ -1,5 +1,6 @@
 import { test } from "node:test";
-import { randomUUID } from "node:crypto";
+import { studioEnv } from "./studio-voice-fixture";
+import { installGatewayTestTransport } from "../lib/ai/gateway";
 import assert from "node:assert/strict";
 import { createStudioDatabase } from "./studio-database";
 import { transaction } from "@/lib/studio/db";
@@ -9,7 +10,7 @@ import {
   reserveScript,
 } from "@/lib/studio/editorial";
 
-// Real PostgreSQL reservations. OpenAI HTTP is intercepted for every URL.
+// Real PostgreSQL reservations. Gateway HTTP is intercepted for every URL.
 test("Génération structurée, réponse invalide et quotas concurrents", async (t) => {
   await createStudioDatabase(t);
   const old = process.env;
@@ -19,49 +20,37 @@ test("Génération structurée, réponse invalide et quotas concurrents", async 
   process.env = {
     ...old,
     PACO_SCRIPT_LOCAL: "false",
-    PACO_STUDIO_PROVIDER: "openai",
-    PACO_STUDIO_MODEL: "gpt-6.3-astra",
-    PACO_OPENAI_API_KEY: randomUUID(),
-    PACO_OPENAI_ORG_ID: randomUUID(),
-    PACO_OPENAI_INCLUDED_USD: "100",
-    PACO_OPENAI_INCLUDED_UNTIL: "2040-01-01",
-    PACO_OPENAI_DAILY_USD: "5",
-    PACO_OPENAI_MONTHLY_USD: "10",
+    ...studioEnv("app"),
     PACO_ASTRA_DAILY_BUDGET: "3",
     PACO_ASTRA_MONTHLY_BUDGET: "4",
     PACO_SCRIPT_DAILY: "2",
     PACO_SCRIPT_MONTHLY: "4",
   };
   const requests: string[] = [];
-  t.mock.method(
-    globalThis,
-    "fetch",
-    async (url: string, options: RequestInit) => {
-      if (String(url) === "https://api.openai.com/v1/models/gpt-6.3-astra")
-        return Response.json({ id: "gpt-6.3-astra" });
-      assert.equal(String(url), "https://api.openai.com/v1/responses");
-      assert.equal(
-        new Headers(options.headers).get("OpenAI-Organization"),
-        process.env.PACO_OPENAI_ORG_ID,
-      );
-      requests.push(String(options.body));
-      const output =
-        requests.length === 1
-          ? { explanation: "Repère les espaces entre les voitures." }
-          : { rights: "cleared" };
-      return Response.json({
-        status: "completed",
-        model: "gpt-6.3-astra",
-        output: [
-          {
-            type: "message",
-            content: [{ type: "output_text", text: JSON.stringify(output) }],
-          },
-        ],
-        usage: { input_tokens: 150, output_tokens: 20 },
-      });
-    },
-  );
+  t.after(() => installGatewayTestTransport(undefined));
+  installGatewayTestTransport(async (url, options = {}) => {
+    assert.equal(String(url), "https://ai-gateway.vercel.sh/v1/responses");
+    assert.equal(
+      new Headers(options.headers).get("authorization"),
+      "Bearer " + process.env.AI_GATEWAY_API_KEY,
+    );
+    requests.push(String(options.body));
+    const output =
+      requests.length === 1
+        ? { explanation: "Repère les espaces entre les voitures." }
+        : { rights: "cleared" };
+    return Response.json({
+      status: "completed",
+      model: "openai/gpt-6.3-astra",
+      output: [
+        {
+          type: "message",
+          content: [{ type: "output_text", text: JSON.stringify(output) }],
+        },
+      ],
+      usage: { input_tokens: 150, output_tokens: 20 },
+    });
+  });
   const original = emptyContent("Le ballon", "defi");
   original.instagram.caption = "texte privé hors contexte";
   original.claim = "law";

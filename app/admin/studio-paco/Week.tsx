@@ -1,3 +1,4 @@
+import { generationReady } from "@/lib/studio/generation-ready";
 import { useState } from "react";
 import Image from "next/image";
 import {
@@ -635,9 +636,14 @@ export function Week({
                 </div>
               )}
             </div>
-            {!s.settings.preparation && (
+            {(!s.settings.preparation ||
+              (admin &&
+                !generationReady(s.settings.health, new Date(s.now)))) && (
               <p className="week-off">
-                <PauseCircle size={16} /> Préparation automatique désactivée.{" "}
+                <PauseCircle size={16} />{" "}
+                {s.settings.preparation
+                  ? "Préparation programmée, en attente des contrôles du service vidéo."
+                  : "Préparation automatique désactivée."}{" "}
                 <button className="link" onClick={() => go("settings")}>
                   Réglages
                 </button>

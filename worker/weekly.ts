@@ -7,6 +7,7 @@ import { planEpisodes } from "../lib/studio/planning";
 import type { Content, Proposal, Rubric } from "../lib/studio/types";
 import { exportExists } from "../lib/studio/storage";
 import { exactRender } from "../lib/studio/weekly-review";
+import { generationReady } from "../lib/studio/generation-ready";
 import { productionChecks } from "./library";
 import { billing } from "./budget";
 import { remind } from "./reminders";
@@ -145,7 +146,7 @@ async function reconcile(now: Date) {
     );
   }
 }
-async function claim(now: Date) {
+async function claim(now: Date, requireHealth: boolean) {
   return worker(async (db) => {
     await db.query("select pg_advisory_xact_lock(9240027,42)");
     const {
@@ -175,6 +176,12 @@ async function claim(now: Date) {
  where state='writing' and lease_until<=$1`,
       [now],
     );
+    if (requireHealth) {
+      const health = await db.query(
+        "select component,checked_at,ok from studio.paco_heartbeats",
+      );
+      if (!generationReady(health.rows, now)) return { clock };
+    }
     // Une seule rédaction simultanée pour tenir compte des sujets du même lot.
     const {
       rows: [work],
@@ -294,12 +301,17 @@ export async function weeklyTick(
   now = new Date(),
   generate: typeof generateEpisode = generateEpisode,
   capture?: Parameters<typeof remind>[2],
+  signal?: AbortSignal,
 ) {
   const started = Date.now();
   const current = () =>
     new Date(now.getTime() + Math.max(0, Date.now() - started));
   await reconcile(now);
-  const { clock, work: w, history } = await claim(now);
+  const {
+    clock,
+    work: w,
+    history,
+  } = await claim(now, generate === generateEpisode);
   if (clock.reminder) await remind(clock.monday, now, capture);
   if (!w) return;
   try {
@@ -317,7 +329,9 @@ export async function weeklyTick(
       correction: w.instruction || undefined,
       history: history ?? [],
       ...billing(scope, undefined, (db) => checkWriter(db, w, current())),
-      signal: AbortSignal.timeout(480000),
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(480000)])
+        : AbortSignal.timeout(480000),
     });
     const c = contentSchema.parse(result.content);
     if (
@@ -330,7 +344,6 @@ export async function weeklyTick(
     if (error) throw new AstraTopicError(error);
     await enqueue(w, c, result.model, current());
   } catch (error) {
-    const retry = error instanceof AstraTopicError && w.attempts < 3;
     const reason =
       error instanceof StudioError || error instanceof AstraTopicError
         ? error.message
@@ -339,13 +352,7 @@ export async function weeklyTick(
       db.query(
         `update studio.paco_proposals set state=$3,reason=$4,lease_token=null,lease_until=null,updated_at=$5,
  next_try=$5::timestamptz+interval '1 minute' where id=$1 and state='writing' and lease_token=$2`,
-        [
-          w.id,
-          w.lease_token,
-          retry ? "queued" : "blocked",
-          reason.slice(0, 400),
-          now,
-        ],
+        [w.id, w.lease_token, "blocked", reason.slice(0, 400), now],
       ),
     );
   }

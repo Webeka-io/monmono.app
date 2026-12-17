@@ -1,3 +1,4 @@
+import type { Tier, UnitPrices } from "./learners";
 import type { quotaRules } from "@/lib/billing/quotas";
 import type { OfferCode } from "@/lib/billing/catalogue";
 
@@ -41,10 +42,47 @@ export type AICost = {
   micros: number | null;
   state: Evidence;
   units?: number;
-  capped?: boolean;
+  capped?: boolean | null;
+  tier?: Tier;
+  operation?: string;
+  session?: string | null;
+  sessionSeconds?: number | null;
+  bucket?: "voice" | "audio" | "text";
+  step?: "text" | "transcription" | "speech" | null;
+  attempt?: number;
+  transport?: "gateway" | "direct";
+  scope?: string | null;
+  model?: string | null;
+  provider?: string | null;
+  servedModel?: string | null;
+  serviceTier?: string | null;
+  technical?:
+    "success" | "failed" | "aborted" | "unknown" | "unsent" | "reserved";
+  outcome?: "accepted" | "rejected" | "aborted" | "unknown";
+  provision?: number;
+  estimated?: number | null;
+  actual?: number | null;
+  pending?: number;
+  usd?: string | null;
+  byok?: boolean | null;
+  upstreamUsd?: string | null;
+  reconciledAt?: string | null;
+  input?: number | null;
+  cached?: number | null;
+  output?: number | null;
+  reasoning?: number | null;
+  durationMs?: number | null;
+  billedMs?: number | null;
+  characters?: number | null;
+  credits?: number | null;
+  tools?: number | null;
+  rate?: (UnitPrices & { id?: string; maxUsd?: string | null }) | null;
   offer?: OfferCode | null;
+  subscriptionStatus?: string | null;
 };
 export type Expense = {
+  // A verified, server-resolved attribution only. Journal entries have none.
+  account?: string;
   id: string;
   at: string;
   micros: number | null;
@@ -64,6 +102,8 @@ export type Facts = {
   registrations?: AccountFact[];
   coverageStart?: string | null;
   costCoverageStart?: string | null;
+  costLoadedFrom?: string;
+  lastReconciliation?: string | null;
 };
 export type Period = {
   start: string;

@@ -22,7 +22,7 @@ import type { Clip, Media } from "../lib/library/types";
 import { parisWindow } from "../lib/studio/make-http";
 import { AstraTopicError, astraModel } from "./astra-client";
 import { renderLibrary, verifyPacoV2 } from "./engine/library";
-import { checkVoiceCredits, verifyKit, voiceId } from "./engine";
+import { alignedVoice, verifyKit, voiceId } from "./engine";
 import { budgetCheck } from "./health";
 import { billing, reserveCost } from "./budget";
 import { MediaError } from "./video";
@@ -93,19 +93,9 @@ export async function productionChecks(library = true) {
     throw new StudioError(
       "Coûts ou plafonds non renseignés. Consultez Réglages.",
     );
-  if (
-    !process.env.ELEVENLABS_API_KEY ||
-    process.env.ELEVENLABS_VOICE_ID !== voiceId ||
-    !process.env.PACO_CACHE_DIR
-  )
-    throw new StudioError("Voix officielle ou cache privé absent.");
-  try {
-    astraModel();
-  } catch {
-    throw new StudioError(
-      "Configurez OpenAI direct, GPT-6.3 Astra et l’organisation bénéficiaire.",
-    );
-  }
+  if (!process.env.PACO_CACHE_DIR) throw new StudioError("Cache privé absent.");
+  astraModel();
+  alignedVoice();
   const root = await verifyKit().catch(() => {
     throw new StudioError("Kit initial incomplet. Vérifiez le manifeste.");
   });
@@ -115,16 +105,6 @@ export async function productionChecks(library = true) {
         "Paco-v2/empreintes.json ou poses actualisées absentes ou invalides.",
       );
     });
-  // Écarter un compte sans crédit voix avant la première dépense de rédaction.
-  await checkVoiceCredits(
-    process.env.ELEVENLABS_API_KEY,
-    1,
-    AbortSignal.timeout(20000),
-  ).catch(() => {
-    throw new StudioError(
-      "Voix ou crédits inclus ElevenLabs non confirmés. Consultez Réglages.",
-    );
-  });
   const space = await statfs(tmpdir());
   if (space.bavail * space.bsize < 1_000_000_000 || !(await storageReady()))
     throw new StudioError(
@@ -295,7 +275,9 @@ export async function libraryTick(
           seed: job.seed,
           correction: job.instruction,
           signal: stop,
-          ...billing(scope + "/" + revision + "/" + attempts),
+          ...billing(scope + "/" + revision + "/" + attempts, undefined, (db) =>
+            lease(db, job),
+          ),
         });
         dossier = result.dossier;
         model = result.model;
@@ -330,20 +312,11 @@ export async function libraryTick(
           onProgress: pulse,
           charge: async (characters, key) => {
             await pulse();
-            const price = Number(process.env.PACO_COST_PER_CHARACTER);
-            const settle = await reserveCost(
-              "voice",
-              key,
-              Math.ceil(characters * price * 1e6) / 1e6,
-              new Date(),
-              { label: scope, characters },
-            );
-            return (actual) =>
-              settle(
-                actual === undefined ? undefined : price * actual,
-                undefined,
-                actual,
-              );
+            return reserveCost("voice", key, new Date(), {
+              label: scope,
+              characters,
+              beforeReserve: (db) => lease(db, job),
+            });
           },
         });
     if (r.testOnly !== offline)
@@ -352,7 +325,6 @@ export async function libraryTick(
     return true;
   } catch (e) {
     if (!signal.aborted) {
-      const retry = e instanceof AstraTopicError && job.attempts < 3;
       const message =
         e instanceof StudioError ||
         e instanceof MediaError ||
@@ -363,12 +335,7 @@ export async function libraryTick(
         db.query(
           `update studio.paco_library_items set state=$3,reason=$4,lease_token=null,lease_until=null,
  next_try=now()+interval '1 minute' where id=$1 and lease_token=$2`,
-          [
-            job.id,
-            job.lease_token,
-            retry ? "queued" : "blocked",
-            message.slice(0, 400),
-          ],
+          [job.id, job.lease_token, "blocked", message.slice(0, 400)],
         ),
       );
     }

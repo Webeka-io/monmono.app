@@ -87,9 +87,11 @@ export function VoicePrivacy({ userId }: { userId: string }) {
     >
       <h2 id="titre-vocal">Appels avec Paco</h2>
       <p>
-        Les appels sont facultatifs. Tu donnes ton accord au moment de démarrer.
-        Tu peux le retirer ici, y compris pour un appel en cours. La dictée, les
-        rappels et les statistiques gardent leurs propres réglages.
+        Les appels sont facultatifs. Tu donnes ton accord avant chaque appel.
+        Vercel AI Gateway transmet ta voix à OpenAI et la réponse à lire à
+        ElevenLabs. Mon Mono ne garde pas l’enregistrement. Tu peux retirer ton
+        accord ici, y compris pour un appel en cours. La dictée, les rappels et
+        les statistiques gardent leurs propres réglages.
       </p>
       <Link href="/confidentialite#paco-vocal">
         Voix, transcription et conservation

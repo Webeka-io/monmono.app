@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     )
       throw new StudioError("Session modifiée. Rechargez le Studio.", 403);
     const cmd = commandSchema.parse(await readJson(request, 300_000));
-    const result = await execute(actor, cmd);
+    const result = await execute(actor, cmd, undefined, request.signal);
     return Response.json(
       { ...result, snapshot: await snapshot(actor) },
       { headers: privateHeaders },

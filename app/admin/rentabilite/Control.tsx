@@ -1,6 +1,13 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import s from "./Control.module.css";
+import type {
+  GatewayDiagnostic,
+  GatewayPrice,
+  GatewayHistory,
+} from "@/lib/ai/ledger-contracts";
+import { Diagnostics, Rates, Reconcile, controlRequest } from "./Gateway";
+import type { Session } from "./learner-ui";
 const labels = {
   global: "Toute l’IA élève",
   text: "Texte et corrections",
@@ -8,7 +15,8 @@ const labels = {
   voice: "Appels",
 };
 type Bucket = keyof typeof labels;
-type Result = {
+export type ControlReport = {
+  diagnostics: GatewayDiagnostic[];
   mode: "test" | "live";
   caps: Record<Bucket, number>;
   rates: { voice?: number };
@@ -17,19 +25,15 @@ type Result = {
     since: string;
     end: string;
     subscribers: number;
-    activeRate: { effective: string } | null;
-    rates: {
-      effective: string;
-      source: string;
-      fx: number;
-      input_price: number;
-      cached_price: number;
-      output_price: number;
-      audio_price: number;
-      transcript_price: number;
-      credit_price: number;
+    rates: GatewayPrice[];
+    history: GatewayHistory[];
+    unresolved: {
+      model: string;
+      at: string;
+      amount: number;
+      reason: string;
+      tries: number;
     }[];
-    unresolved: { id: string; model: string; at: string; amount: number }[];
     alerts: { bucket: Bucket; level: number }[];
     totals: {
       bucket: Bucket;
@@ -54,49 +58,34 @@ const names: Record<string, string> = {
   refunded: "Remboursée",
   closed: "Clôturée",
 };
-const money = (n: number) =>
-  (n / 1e6).toLocaleString("fr-FR", {
-    style: "currency",
-    currency: "EUR",
-    maximumFractionDigits: 6,
-  });
+const money = (n: number | null) =>
+  n === null
+    ? "—"
+    : (n / 1e6).toLocaleString("fr-FR", {
+        style: "currency",
+        currency: "EUR",
+        maximumFractionDigits: 6,
+      });
 const date = (s: string | number) =>
   new Date(s).toLocaleString("fr-FR", {
     timeZone: "Europe/Paris",
     dateStyle: "short",
     timeStyle: "short",
   });
-const fields = [
-  ["fx", "µ€ pour 1 USD", 2000000],
-  ["input", "Entrée texte", 400000],
-  ["cached", "Entrée en cache", 400000],
-  ["output", "Sortie texte", 1600000],
-  ["audio", "Entrée audio", 3000000],
-  ["transcript", "Sortie transcription", 5000000],
-  ["credit", "µ€ par crédit ElevenLabs", 1000],
-] as const;
-export default function Control({ userId }: { userId: string }) {
-  const [report, set] = useState<Result>();
+const actions = {
+  retry: "Nouvelle tentative",
+  reconcile: "Rapprochement",
+  correction: "Correction",
+};
+export default function Control({ userId, expired }: Session) {
+  const session = { userId, expired };
+  const [report, set] = useState<ControlReport>();
   const [note, say] = useState("");
   const [busy, wait] = useState(false);
   const request = useCallback(
-    async (body: object, signal?: AbortSignal) => {
-      const res = await fetch("/api/admin/paco-control", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-studio-user": userId,
-        },
-        cache: "no-store",
-        body: JSON.stringify(body),
-        signal,
-        redirect: "error",
-      });
-      if (!res.ok) throw Error();
-      const data: Result = await res.json();
-      return data;
-    },
-    [userId],
+    (body: object, signal?: AbortSignal) =>
+      controlRequest<ControlReport>({ userId, expired }, body, signal),
+    [userId, expired],
   );
   const errorMessage =
     "Vérification impossible. Contrôle les valeurs, l’installation et tes droits avant de réessayer.";
@@ -111,12 +100,15 @@ export default function Control({ userId }: { userId: string }) {
       });
     return () => ctrl.abort();
   }, [request]);
-  const run = async (body: object) => {
+  const run = async (
+    body: object,
+    message = "Enregistrement effectué. Actualise le rapport pour le recalculer.",
+  ) => {
     say("");
     wait(true);
     try {
       set(await request(body));
-      say("Enregistrement effectué. Actualise le rapport pour le recalculer.");
+      say(message);
     } catch {
       say(errorMessage);
     } finally {
@@ -181,10 +173,7 @@ export default function Control({ userId }: { userId: string }) {
           );
         })}
       </div>
-      <p>
-        Budget direct indicatif à étudier avant ouverture · 50 € par mois. Cette
-        suggestion ne modifie aucun plafond.
-      </p>
+      <Diagnostics rows={report.diagnostics ?? []} />
       <p>
         {rates.voice !== undefined
           ? "Capacité théorique pour " +
@@ -198,112 +187,32 @@ export default function Control({ userId }: { userId: string }) {
           : "Capacité vocale à vérifier. Aucun tarif applicable."}
       </p>
       <p role="status">{note}</p>
+      <Rates
+        session={session}
+        mode={report.mode}
+        rates={d.rates}
+        confirmed={set}
+      />
+      <Reconcile
+        session={session}
+        onDone={() => run({ action: "dashboard" }, "Historique actualisé.")}
+      />
       <details>
-        <summary>
-          Tarifs de calcul et change ·{" "}
-          {d.activeRate
-            ? "en vigueur depuis le " + date(d.activeRate.effective)
-            : "à configurer"}
-        </summary>
-        <p>
-          Prix OpenAI en microdollars par million de jetons. Un euro correspond
-          à un million de micro-euros. Le coût d’un crédit couvert par un
-          forfait déjà comptabilisé est nul. Toute valeur au-delà des tarifs
-          maximums exige une révision du calcul de réservation.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            void run({
-              action: "price",
-              effective: new Date(String(f.get("effective"))).toISOString(),
-              source: f.get("source"),
-              covered: f.has("covered"),
-              ...Object.fromEntries(fields.map(([k]) => [k, Number(f.get(k))])),
-            });
-          }}
-        >
-          <label>
-            Prise d’effet · heure de cet appareil
-            <input name="effective" type="datetime-local" required />
-          </label>
-          <label>
-            Source
-            <select name="source">
-              <option value="contract">Contrat</option>
-              <option value="provider">Fournisseur</option>
-              {report.mode === "test" && (
-                <option value="simulation">Simulation</option>
-              )}
-            </select>
-          </label>
-          {fields.map(([k, label, max]) => (
-            <label key={k}>
-              {label}
-              <input
-                required
-                type="number"
-                step={1}
-                min={["cached", "credit"].includes(k) ? 0 : 1}
-                max={max}
-                name={k}
-              />
-            </label>
-          ))}
-          <label>
-            <input type="checkbox" name="covered" /> Crédits ElevenLabs inclus
-            dans un forfait déjà comptabilisé
-          </label>
-          <button disabled={busy}>Enregistrer une nouvelle version</button>
-        </form>
-        {d.rates.map((r) => (
-          <p key={r.effective}>
-            {date(r.effective)} · {r.source} · 1 USD = {money(r.fx)} · texte{" "}
-            {r.input_price}/{r.cached_price}/{r.output_price} · audio{" "}
-            {r.audio_price}/{r.transcript_price} · voix {money(r.credit_price)}{" "}
-            par crédit
+        <summary>Historique des rapprochements IA</summary>
+        {!d.history?.length && <p>Aucun rapprochement enregistré.</p>}
+        {d.history?.map((row, i) => (
+          <p key={i}>
+            {date(row.at)} · {actions[row.action]} · {row.reason} ·{" "}
+            {money(row.prior)} → {money(row.actual)}
           </p>
         ))}
-      </details>
-      <details>
-        <summary>Rapprocher les 50 dernières opérations en attente</summary>
-        <p>
-          Utilise uniquement le relevé vérifié du fournisseur. Un montant
-          confirmé remplace l’estimation de cette opération.
-        </p>
-        {d.unresolved.map((k) => (
-          <form
-            key={k.id}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run({
-                action: "reconcile",
-                id: k.id,
-                actual: Number(new FormData(e.currentTarget).get("actual")),
-                confirm: true,
-              });
-            }}
-          >
-            <p>
-              {date(k.at)} · {k.model} · {k.id} · {money(k.amount)}
-            </p>
-            <label>
-              Coût réel en µ€
-              <input
-                type="number"
-                name="actual"
-                required
-                min={0}
-                step={1}
-                max={1000000000}
-              />
-            </label>
-            <label>
-              <input required type="checkbox" /> Montant vérifié
-            </label>
-            <button disabled={busy}>Confirmer le coût</button>
-          </form>
+        <h4>Opérations en attente</h4>
+        {!d.unresolved.length && <p>Aucune opération à traiter.</p>}
+        {d.unresolved.map((row, i) => (
+          <p key={i}>
+            {date(row.at)} · {row.model} · {money(row.amount)} · {row.reason} ·{" "}
+            {row.tries} essais
+          </p>
         ))}
       </details>
       <details>

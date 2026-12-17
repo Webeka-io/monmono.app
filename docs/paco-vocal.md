@@ -31,12 +31,18 @@ PACO_VOICE_MODE=mock PACO_VOICE_MONTHLY_BUDGET_CENTS=10000 PACO_VOICE_MAX_BASE_M
 
 ## Appels réels par tours
 
-La simulation ci-dessus ne valide aucun appel fournisseur. Le transport direct nécessite [la configuration serveur ElevenLabs](eleven-vocal.md) et les contrôles du [coach OpenAI](ai.md). L’appel se déroule par prises de parole successives. Le navigateur n’ouvre aucune session Agents.
+La simulation ci-dessus ne valide aucun appel fournisseur. Le transport entre le navigateur et Mon Mono exige la [validation de la voix privée](eleven-vocal.md) et les contrôles du [coach via Vercel AI Gateway](ai.md). L’appel se déroule par prises de parole successives. Le navigateur n’ouvre aucune session Agents.
 
-1. À l’ouverture, `POST /api/voice/session` contrôle le compte, le profil, les accords, la confirmation d’arrêt, l’activité demandée, les secondes et les budgets. Le serveur réserve les droits et contrôle la synthèse avant connexion. Un échec avant connexion libère la réservation.
+1. À l’ouverture, `POST /api/voice/session` contrôle le compte, le profil, les accords, la confirmation d’arrêt, l’activité demandée, les secondes et les budgets. Le serveur réserve les droits et contrôle localement la configuration de la synthèse avant connexion, sans générer de son. Un échec avant connexion libère la réservation.
 2. Chaque `POST /api/voice/turn` associe le compte, une session et une référence de tour unique. Le serveur accepte un court WAV mono PCM 16 bits à 16 kHz, de 0,25 à 15 secondes, avec au plus trois échanges précédents de cet appel. Il filtre le silence et espace les tours de trois secondes. La durée de traitement est limitée à 22 secondes ou au temps restant si celui-ci est inférieur.
-3. Le serveur contrôle les droits, la révision du profil, les accords, l’arrêt d’urgence et le budget avant la suite du traitement. OpenAI transcrit la voix puis, si nécessaire, propose une réponse courte. Le serveur applique les garde-fous pédagogiques. Les fiches réglementaires restent affichées mot pour mot avec leur source. ElevenLabs lit uniquement le texte contrôlé.
+3. Le serveur contrôle les droits, la révision du profil, les accords, l’arrêt d’urgence et le budget avant la suite du traitement. La passerelle appelle `openai/gpt-transcribe` avec l’indication de français, puis `openai/gpt-4.1-mini` si une génération est nécessaire, avec 120 jetons de sortie au maximum. Un silence peut rendre la main avant tout appel de texte. Une réponse locale évite cette génération. Le serveur applique les garde-fous pédagogiques. Les fiches réglementaires restent affichées mot pour mot avec leur source. La passerelle transmet uniquement la réponse contrôlée à `elevenlabs/eleven-flash-v2.5`. Aucun retour vers un fournisseur direct ou une autre voix.
 4. Si la réponse ou sa lecture échoue, l’appel s’arrête. Lorsque les droits le permettent encore, l’élève peut reprendre sa transcription à la main. Aucun tour n’est relancé automatiquement. La fermeture du micro ou de l’onglet ne garantit pas l’annulation de frais déjà engagés.
+
+## Décompte d’un tour
+
+Chaque tour partage son identifiant d’opération et sa session entre les étapes de transcription, de texte éventuel et de synthèse. Ces étapes utilisent le budget de la voix et le plafond global, sans débiter une dictée ou une question. Les secondes de l’appel proviennent du registre de session. La durée du WAV mesurée à partir du PCM et la durée facturée par le transcripteur sont deux métriques distinctes. Si la transcription est déjà facturée, l’échec d’une étape ultérieure ne supprime pas cette dépense.
+
+La dictée hors appel reste indépendante. Le serveur valide une piste audio unique, les codecs WebM ou Ogg Opus et MP4 AAC ou Opus, les paquets, la durée et les octets. Les plafonds configurables sont bornés à 90 secondes et 4 000 000 octets. L’élève peut écouter et effacer le fichier avant de choisir de le transcrire. Il peut modifier le résultat et doit demander toute analyse séparément. Un texte vide est refusé pour la dictée.
 
 ## Interruption et reprise
 

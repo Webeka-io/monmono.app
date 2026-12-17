@@ -110,7 +110,7 @@ export function PacoBalance({ quotas, resource }: Props) {
     return (
       <small className="muted" role="status">
         {quotas === null
-          ? "Solde indisponible. Vérifie ta connexion."
+          ? "Solde temporairement indisponible."
           : "Vérification de tes limites…"}
       </small>
     );

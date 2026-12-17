@@ -200,7 +200,9 @@ export default function Expenses(props: Props) {
         <p className={s.note}>
           Ajoutez les dépenses avec une référence de pièce unique par jour. Pour
           une dépense ponctuelle, laissez une seule échéance. Le registre
-          conserve chaque saisie.
+          conserve chaque saisie. Les appels IA et la production du Studio sont
+          comptabilisés automatiquement. Pour éviter les doublons, excluez les
+          recharges de crédits et les factures qui les couvrent déjà.
         </p>
         <form onSubmit={post} className={s.form}>
           <label>

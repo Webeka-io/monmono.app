@@ -1,5 +1,5 @@
 import { libraryLimits } from "./limits";
-import { allowance } from "../../worker/budget";
+import { episodeEstimate, voiceEstimate } from "../../worker/studio-rates";
 import type { PoolClient } from "pg";
 import { catalogue, catalogueSchema, collectionId } from "./catalogue";
 import { StudioError } from "../studio/db";
@@ -13,25 +13,17 @@ export function estimate() {
   const characters = Math.ceil(
     (seconds - catalogue.length * 4.6 - 12 * 4) * 15,
   );
-  const unit = Number(process.env.PACO_COST_PER_CHARACTER);
+  const episode = episodeEstimate();
   return {
     characters,
     usd:
-      Math.ceil(
-        catalogue.length *
-          (allowance("research") +
-            allowance("script") +
-            allowance("check") +
-            0.01) *
-          100,
-      ) / 100,
+      episode === null
+        ? null
+        : Math.ceil(catalogue.length * episode * 100) / 100,
     requests: catalogue.length * 3,
     searches: catalogue.length,
     minutes: Math.round(seconds / 6) / 10,
-    voice:
-      unit > 0 && Number.isFinite(unit)
-        ? Math.ceil(unit * characters * 100) / 100
-        : null,
+    voice: voiceEstimate(characters),
   };
 }
 // Ne réinitialise jamais un lot, même lors d'un deuxième clic ou d'une évolution du manifeste.

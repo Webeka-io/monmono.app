@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { offer } from "@/lib/billing/offer";
 import { getPremiumPage } from "@/lib/billing/page";
+import { legacySchema } from "@/lib/billing/policy";
 import { trialOpen } from "@/lib/billing/trial";
 import { configured } from "@/lib/server";
 import Action, { Offers } from "./Action";
@@ -165,7 +166,9 @@ function Compare({ details }: { details: Details }) {
     ],
     ["Questions écrites à Paco", amounts(free.chat), amounts(paid.chat), !chat],
     [
-      "Analyses IA et corrections de l’oral",
+      legacySchema()
+        ? "Analyses de leçons par l’IA"
+        : "Analyses IA et corrections de l’oral",
       amounts(free.analysis) + " pour les leçons",
       amounts(paid.analysis) + " au total",
       !analysis,
@@ -263,7 +266,7 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
         <summary>Je peux essayer gratuitement&nbsp;?</summary>
         <p>
           {discovery
-            ? `Oui, chaque nouveau compte bénéficie de ${offer.trialDays} jours de Premium dès sa création. L’essai se termine sans prélèvement. Tu gardes tes bilans et la formule gratuite.`
+            ? `Oui. Tu as ${offer.trialDays} jours de Premium dès ton inscription. Si tu avais déjà un compte gratuit, tes ${offer.trialDays} jours commencent au lancement de l’offre. Confirme ton adresse e-mail pour en profiter. À la fin de l’essai, tu retrouves la formule gratuite et tu gardes tes bilans, sans prélèvement.`
             : "Oui, le compte gratuit reste disponible sans carte bancaire."}
           {voice && (
             <>

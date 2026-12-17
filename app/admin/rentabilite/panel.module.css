@@ -578,3 +578,14 @@
     font-size: 0.75rem;
   }
 }
+.page .drill {
+  display: flex;
+  align-items: center;
+  font-size: 0.86rem;
+  color: #075572;
+  background: none;
+  border: 0;
+  padding: 6px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

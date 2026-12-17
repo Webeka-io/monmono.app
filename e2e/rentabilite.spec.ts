@@ -53,6 +53,7 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
           STRIPE_ACCOUNT_ID: "",
           STRIPE_SECRET_KEY: "",
           BILLING_ENABLED: "false",
+          BILLING_SALES_ENABLED: "false",
           META_PIXEL_ENABLED: "false",
           META_CAPI_ENABLED: "false",
           PACO_PUBLISH_ENABLED: "false",
@@ -78,6 +79,17 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
         )
         .toBe(401);
       expect(server.exitCode).toBeNull();
+      const protectedViews = ["", "?format=csv", "?detail=MM-0000000000000000"];
+      async function expectBlocked(status: number, id = user, source = origin) {
+        for (const suffix of protectedViews) {
+          const result = await page.request.get(url + "/ia" + suffix, {
+            headers: { "x-studio-user": id, origin: source },
+          });
+          expect(result.status()).toBe(status);
+          expect(result.headers()["cache-control"]).toContain("no-store");
+        }
+      }
+      await expectBlocked(401);
       await page.goto(origin + "/admin/rentabilite");
       await expect(page).toHaveURL(/connexion\?next=/);
       const login = await page.request.post(origin + "/auth/session", {
@@ -99,6 +111,7 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
           data: { action: "dashboard" },
         });
       expect((await controls()).status()).toBe(403);
+      await expectBlocked(403);
       expect((await page.request.get(url)).status()).toBe(403);
       expect((await page.request.get(url + "?format=csv")).status()).toBe(403);
       expect((await post()).status()).toBe(403);
@@ -110,6 +123,7 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
       expect((await page.request.get(url + "?format=csv")).status()).toBe(403);
       expect((await post()).status()).toBe(403);
       expect((await controls()).status()).toBe(403);
+      await expectBlocked(403);
       await page.goto(origin + "/admin");
       await expect(page.getByRole("link", { name: /Rentabilité/ })).toHaveCount(
         0,
@@ -122,23 +136,90 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
         "update studio.studio_members set role='admin' where user_id=$1",
         [user],
       );
+      await expectBlocked(403, randomUUID());
+      await expectBlocked(403, user, "https://example.test");
+      expect((await page.request.get(url + "/ia")).status()).toBe(403);
       expect((await post("https://example.test")).status()).toBe(403);
       expect((await post(origin, randomUUID())).status()).toBe(403);
       expect((await post()).status()).toBe(200);
       expect(await (await post()).json()).toEqual({ inserted: 0 });
-      const real = await page.request.get(url);
-      expect(real.status()).toBe(200);
-      expect(real.headers()["cache-control"]).toContain("no-store");
-      expect(real.headers()["x-robots-tag"]).toContain("noindex");
-      const payload = await real.json();
-      expect(payload.journal).toHaveLength(1);
-      expect(payload.failures).toEqual([]);
-      const csv = await page.request.get(url + "?format=csv&span=week");
-      expect(csv.status()).toBe(200);
-      expect(csv.headers()["content-disposition"]).toContain("monmono-test-");
-      expect(csv.headers()["cache-control"]).toContain("no-store");
-      expect(await csv.text()).not.toContain(user);
-      expect((await page.request.get(url + "?mode=live")).status()).toBe(400);
+      // PostgREST executes paco_gateway_action in the default local database,
+      // whereas Studio authorization above used a disposable database.
+      const headers = { origin, "x-studio-user": user };
+      const ia = (suffix = "") =>
+        page.request.get(url + "/ia" + suffix, { headers });
+      expect((await ia()).status()).toBe(503);
+      expect((await ia("?format=csv")).status()).toBe(503);
+      const ledger = new Client({
+        host: "127.0.0.1",
+        port: 54322,
+        user: "postgres",
+        database: "postgres",
+        password: process.env.LOCAL_DB_PASSWORD ?? "postgres",
+      });
+      await ledger.connect();
+      try {
+        const grant = await ledger.query(
+          "insert into studio.studio_members(user_id,role) select id,'admin' from auth.users where id=$1 and email=$2",
+          [user, email],
+        );
+        expect(grant.rowCount).toBe(1);
+        try {
+          const real = await page.request.get(url);
+          expect(real.status()).toBe(200);
+          expect(real.headers()["cache-control"]).toContain("no-store");
+          expect(real.headers()["x-robots-tag"]).toContain("noindex");
+          const payload = await real.json();
+          expect(payload.journal).toHaveLength(1);
+          expect(payload.failures).toEqual([]);
+          const csv = await page.request.get(url + "?format=csv&span=week");
+          expect(csv.status()).toBe(200);
+          expect(csv.headers()["content-disposition"]).toContain(
+            "monmono-test-",
+          );
+          expect(csv.headers()["cache-control"]).toContain("no-store");
+          expect(await csv.text()).not.toContain(user);
+          expect((await page.request.get(url + "?mode=live")).status()).toBe(
+            400,
+          );
+
+          const learners = await ia("?span=week");
+          expect(learners.status()).toBe(200);
+          expect(learners.headers()["cache-control"]).toContain("no-store");
+          expect(learners.headers()["x-robots-tag"]).toContain("noindex");
+          const report = await learners.json();
+          expect(report).toMatchObject({ mode: "test", page: 1, pageSize: 25 });
+          expect(report.rows.length).toBeLessThanOrEqual(25);
+          expect(JSON.stringify(report)).not.toContain(user);
+          if (report.rows.length) {
+            const reference = report.rows[0].reference;
+            expect(reference).toMatch(/^MM-[0-9A-F]{16}$/);
+            const detail = await ia("?span=week&detail=" + reference);
+            expect(detail.status()).toBe(200);
+            expect(detail.headers()["cache-control"]).toContain("no-store");
+            expect((await detail.json()).row.reference).toBe(reference);
+          }
+          const filtered = await ia("?format=csv&span=week");
+          expect(filtered.status()).toBe(200);
+          expect(filtered.headers()["content-disposition"]).toContain(
+            "monmono-ia-test-",
+          );
+          expect(filtered.headers()["content-type"]).toContain("text/csv");
+          expect(filtered.headers()["cache-control"]).toContain("no-store");
+          const content = await filtered.text();
+          expect(content).toContain("Référence");
+          expect(content).toContain("Marge EUR");
+          expect(content).not.toContain(user);
+          expect((await ia("?mode=live")).status()).toBe(400);
+        } finally {
+          await ledger.query(
+            "delete from studio.studio_members where user_id=$1 and role='admin'",
+            [user],
+          );
+        }
+      } finally {
+        await ledger.end();
+      }
       await page.goto(origin + "/admin");
       await expect(
         page.getByRole("link", { name: /Rentabilité/ }),
@@ -156,7 +237,21 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
             },
             rates: {},
             tickets: [],
+            diagnostics: [
+              {
+                task: "chat",
+                identity: null,
+                modelVerified: false,
+                model: null,
+                scope: null,
+                budget: false,
+                reason: "Désactivé en test.",
+                lastSuccess: null,
+              },
+            ],
             status: {
+              history: [],
+              lastSuccess: { text: null, transcription: null, speech: null },
               at: "2026-12-29T15:25:00Z",
               since: "2026-11-30T23:00:00Z",
               end: "2026-12-31T23:00:00Z",

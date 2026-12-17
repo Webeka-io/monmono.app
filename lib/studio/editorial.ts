@@ -1,9 +1,6 @@
 import { randomUUID } from "node:crypto";
-import {
-  astraModel,
-  checkAstra,
-  requestAstra,
-} from "../../worker/astra-client";
+import type { PoolClient } from "pg";
+import { astraModel, requestAstra } from "../../worker/astra-client";
 import { billing } from "../../worker/budget";
 import { z } from "zod";
 import {
@@ -68,27 +65,34 @@ export async function reserveScript(
   part: Part,
   actorId?: string,
 ) {
-  await transaction(async (db) => {
-    await db.query(
-      "select pg_advisory_xact_lock(hashtextextended('studio.script_budget',0))",
-    );
-    const {
-      rows: [usage],
-    } = await db.query<{ daily: number; monthly: number }>(`
+  await transaction((db) => scriptGuard(db, daily, monthly, part, actorId));
+}
+async function scriptGuard(
+  db: PoolClient,
+  daily: number,
+  monthly: number,
+  part: Part,
+  actorId?: string,
+) {
+  await db.query(
+    "select pg_advisory_xact_lock(hashtextextended('studio.script_budget',0))",
+  );
+  const {
+    rows: [usage],
+  } = await db.query<{ daily: number; monthly: number }>(`
       select count(*) filter (where created_at >= date_trunc('day',now(),'Europe/Paris'))::int as daily,
              count(*)::int as monthly
         from studio.paco_events where kind='script_request'
          and created_at >= date_trunc('month',now(),'Europe/Paris')`);
-    if (usage.daily >= daily || usage.monthly >= monthly)
-      throw new StudioError(
-        "Budget des textes atteint. L’édition manuelle reste disponible.",
-        429,
-      );
-    await db.query(
-      "insert into studio.paco_events(kind,detail,actor_id) values ('script_request',$1,$2)",
-      [part, actorId ?? null],
+  if (usage.daily >= daily || usage.monthly >= monthly)
+    throw new StudioError(
+      "Budget des textes atteint. L’édition manuelle reste disponible.",
+      429,
     );
-  });
+  await db.query(
+    "insert into studio.paco_events(kind,detail,actor_id) values ('script_request',$1,$2)",
+    [part, actorId ?? null],
+  );
 }
 
 const instruction = `Tu prépares un brouillon français de Studio Paco, coach du permis B. Tutoie avec calme et bienveillance.
@@ -229,6 +233,7 @@ export async function generateContent(
   part: Part,
   actorId?: string,
   versionId: string = randomUUID(),
+  signal?: AbortSignal,
 ): Promise<Content> {
   const c = contentSchema.parse(content);
   if (!c.topic.trim())
@@ -256,14 +261,7 @@ export async function generateContent(
       503,
     );
   const { daily, monthly } = parsed.data;
-  try {
-    astraModel();
-  } catch {
-    throw new StudioError(
-      "Vérifie le modèle, la clé et l’organisation OpenAI dédiés à Astra.",
-      503,
-    );
-  }
+  astraModel(process.env, true);
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Paris",
   }).format(new Date());
@@ -316,8 +314,6 @@ export async function generateContent(
       "Raccourcis les extraits ou le plan avant de générer.",
     );
   try {
-    await checkAstra();
-    await reserveScript(daily, monthly, part, actorId);
     const schema =
       part === "all"
         ? fullOutput
@@ -325,7 +321,12 @@ export async function generateContent(
           ? sceneOutput
           : phraseOutput;
     const { value } = await requestAstra<unknown>(
-      billing("manual/" + versionId + "/" + part),
+      {
+        ...billing("manual/" + versionId + "/" + part, undefined, (db) =>
+          scriptGuard(db, daily, monthly, part, actorId),
+        ),
+        signal,
+      },
       "manual",
       schema,
       instruction,

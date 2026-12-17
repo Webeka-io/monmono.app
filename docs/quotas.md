@@ -1,5 +1,7 @@
 # Crédits élève de Paco
 
+**Reprise de la production existante.** Les scripts du socle ci-dessous décrivent une installation neuve. Pour une base déjà équipée, comparer le catalogue selon [la procédure Gateway](gateway-monmono.md) et conserver les opérations, les dates de début et les valeurs serveur plus restrictives. Une étape facturée n’est pas un nouveau crédit élève. La lecture du registre ne modifie aucun quota.
+
 ## Vérifier la configuration
 
 Exécuter `pnpm quotas:show` depuis la racine. La commande charge les valeurs du processus et les complète avec `.env.local` s’il existe. La sortie indique la version `launch-2`, les capacités par formule et les noms des anciennes variables encore présentes. Elle ne contient aucune clé et n’interroge ni Stripe ni les fournisseurs.
@@ -16,7 +18,24 @@ Les plafonds de chaque ligne s’appliquent simultanément. Les protections tech
 
 Les réglages serveur `PACO_V2_*` sont détaillés dans [le modèle d’environnement](../.env.example). Une valeur absente conserve le défaut. Une valeur nulle ou invalide désactive la capacité concernée. Exiger un entier décimal de 0 à 10 000, sans espace ni signe. Seuls 0 et 1 sont admis pour la dictée gratuite. `PACO_RATE_PER_MINUTE` règle la fréquence des tentatives par compte et fonction IA, 5 par défaut et 60 au maximum. Les échecs techniques comptent dans cette fréquence. Le plafond de fichier reste de 90 secondes et 4 000 000 octets au maximum. Le serveur lit le flux audio pour contrôler la taille, le format et la durée. Le budget, les consentements et la disponibilité technique peuvent restreindre le service indépendamment du solde pédagogique.
 
-## Mise à niveau
+### Matrice des plafonds du serveur
+
+Ces paramètres s’appliquent à l’application dans chaque environnement, y compris au serveur de test. Chaque exemple est aussi le défaut si la variable est absente. Conserver toute limite effective inférieure au défaut. Le worker ne débite pas ces compteurs.
+
+| Variable | Exemple et défaut | Unité |
+| --- | --- | --- |
+| `PACO_V2_FREE_CHAT_DAY` | 3 | Réponses gratuites par jour de Paris |
+| `PACO_V2_FREE_CHAT_MONTH` | 30 | Réponses gratuites par mois de Paris |
+| `PACO_V2_FREE_ANALYSIS_MONTH` | 2 | Analyses gratuites par mois de Paris |
+| `PACO_V2_FREE_TRANSCRIBE_LIFETIME` | 1 | Dictée gratuite sur la vie du compte |
+| `PACO_V2_PREMIUM_CHAT_DAY` | 30 | Réponses par jour |
+| `PACO_V2_PREMIUM_CHAT_MONTH` | 300 | Réponses par mois de droit |
+| `PACO_V2_PREMIUM_ANALYSIS_MONTH` | 30 | Analyses et corrections admissibles par mois de droit |
+| `PACO_V2_PREMIUM_TRANSCRIBE_DAY` | 10 | Dictées par jour |
+| `PACO_V2_PREMIUM_TRANSCRIBE_MONTH` | 30 | Dictées par mois de droit |
+| `PACO_RATE_PER_MINUTE` | 5 | Tentatives par compte, fonction et minute |
+
+## Mise à niveau du socle sur une base neuve
 
 1. Vérifier la migration Stripe `20261217000100_stripe_terms.sql`, puis appliquer `20261217000200_quotas.sql` avec les migrations suivantes de la version. Vérifier les droits de service et exécuter `pnpm quotas:show` dans le contexte cible. Conserver les ventes et fournisseurs réels désactivés pendant les essais.
 2. Retirer les anciens réglages journaliers `PACO_FREE_CHAT_LIMIT=5`, `PACO_CHAT_LIMIT=50`, `PACO_ANALYSIS_LIMIT=12` et `PACO_TRANSCRIBE_LIMIT=10` après validation. La V2 les ignore, y compris si le compte conserve l’ancienne configuration. Le 12 journalier ne devient jamais un 12 mensuel. Conserver `PACO_RATE_PER_MINUTE` s’il est valide.

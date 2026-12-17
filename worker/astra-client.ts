@@ -1,71 +1,50 @@
 import { z } from "zod";
 import { StudioError } from "../lib/studio/db";
 
+import { gatewayEvidence, gatewayRoute, openGateway } from "../lib/ai/gateway";
+import { ceilings, type Phase } from "./studio-rates";
+import type { Usage } from "./budget";
 export type StudioEnv = Record<string, string | undefined>;
-type Kind = "search" | "astra";
-type Phase = "research" | "script" | "check" | "manual";
-export type Usage = {
-  model: string;
-  inputTokens: number;
-  outputTokens: number;
-  costUSD?: number;
-};
+type Kind = "astra";
 export type AstraSession = {
-  reserve: (kind: Kind, phase: string, units: number) => Promise<void>;
+  reserve: (kind: Kind, phase: Phase, units: number) => Promise<void>;
   settle: (
     kind: Kind,
-    phase: string,
-    units: number,
+    phase: Phase,
+    units: 0 | 1,
     usage?: Usage,
   ) => Promise<void>;
+  observe: (phase: Phase, id: string) => Promise<void>;
+  valid: (phase: Phase) => Promise<void>;
   signal?: AbortSignal;
   env?: StudioEnv;
   send?: typeof fetch;
 };
 export class AstraTopicError extends Error {}
 
-const endpoint = "https://api.openai.com/v1";
-const model = "gpt-6.3-astra";
-export function astraModel(env: StudioEnv = process.env) {
-  if (
-    (env.PACO_STUDIO_PROVIDER || "openai") !== "openai" ||
-    (env.PACO_STUDIO_MODEL || model) !== model
-  )
+export function astraModel(env: StudioEnv = process.env, manual = false) {
+  if (env.PACO_STUDIO_PROVIDER && env.PACO_STUDIO_PROVIDER !== "gateway")
     throw new StudioError(
-      "Studio Paco exige OpenAI direct et le modèle gpt-6.3-astra.",
+      "PACO_STUDIO_PROVIDER ambigu. Retirez l’ancien mode direct.",
+      503,
     );
-  if (!env.PACO_OPENAI_API_KEY?.trim() || !env.PACO_OPENAI_ORG_ID?.trim())
-    throw new StudioError(
-      "Clé ou organisation OpenAI dédiée au Studio manquante.",
-    );
-  return model;
-}
-function headers(env: StudioEnv) {
-  astraModel(env);
-  return {
-    Authorization: "Bearer " + env.PACO_OPENAI_API_KEY!.trim(),
-    "OpenAI-Organization": env.PACO_OPENAI_ORG_ID!.trim(),
-    "Content-Type": "application/json",
-  };
+  const route = gatewayRoute("studio", env, manual ? "app" : "worker");
+  if (!route.ok) throw new StudioError(route.reason, 503);
+  if (!manual) {
+    const search = gatewayRoute("studioSearch", env, "worker");
+    if (!search.ok) throw new StudioError(search.reason, 503);
+    if (search.model !== route.model || search.scope !== route.scope)
+      throw new StudioError(
+        "Identité ou modèle Gateway de recherche différent.",
+        503,
+      );
+  }
+  return route.model;
 }
 
-export async function checkAstra(env: StudioEnv = process.env, send = fetch) {
-  const request = headers(env);
-  const response = await send(endpoint + "/models/" + model, {
-    headers: request,
-    cache: "no-store",
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-  }).catch(() => null);
-  if (!response?.ok || (await response.json().catch(() => null))?.id !== model)
-    throw new StudioError(
-      "Accès à GPT-6.3 Astra non confirmé. Vérifie le projet, l’organisation et les droits sur le modèle.",
-    );
-  return {
-    model,
-    quota:
-      "Quota non vérifié. Recherche et sortie structurée à confirmer lors d’un appel autorisé.",
-  };
+// Local preflight only. Catalog membership would prove neither access nor web search.
+export async function checkAstra(env: StudioEnv = process.env) {
+  return { model: astraModel(env) };
 }
 
 export const searchHosts = [
@@ -75,7 +54,20 @@ export const searchHosts = [
   "service-public.fr",
   "service-public.gouv.fr",
 ];
-const ceilings = { research: 3500, script: 8000, check: 2500, manual: 1500 };
+const receipt = z.object({
+  model: z.string(),
+  service_tier: z.string().nullish(),
+  usage: z.object({
+    input_tokens: z.int().nonnegative().max(10_000_000),
+    output_tokens: z.int().nonnegative().max(10_000_000),
+    input_tokens_details: z
+      .object({ cached_tokens: z.int().nonnegative() })
+      .nullish(),
+    output_tokens_details: z
+      .object({ reasoning_tokens: z.int().nonnegative() })
+      .nullish(),
+  }),
+});
 const responseSchema = z.object({
   model: z.string(),
   status: z.string(),
@@ -93,11 +85,6 @@ const responseSchema = z.object({
         .optional(),
     }),
   ),
-  usage: z.object({
-    input_tokens: z.int().nonnegative(),
-    output_tokens: z.int().nonnegative(),
-    cost_usd: z.number().nonnegative().optional(),
-  }),
 });
 
 // Keep provider schema within Structured Outputs' supported subset. All
@@ -129,10 +116,12 @@ export async function requestAstra<T>(
   instructions: string,
   data: unknown,
 ) {
-  const { env = process.env, send = fetch, signal, reserve, settle } = session;
-  const authorization = headers(env);
+  const { env = process.env, send, signal, reserve, settle } = session;
+  const manual = phase === "manual";
+  const model = astraModel(env, manual);
   const search = phase === "research";
-  const body = JSON.stringify({
+  const body = {
+    service_tier: "default",
     model,
     store: false,
     instructions: guard + " " + instructions,
@@ -162,65 +151,90 @@ export async function requestAstra<T>(
           include: ["web_search_call.action.sources"],
         }
       : {}),
-  });
-  if (Buffer.byteLength(body) > 48000)
+  };
+  if (Buffer.byteLength(JSON.stringify(body)) > 48000)
     throw new AstraTopicError(
       "Dossier trop long pour les limites de génération.",
     );
   signal?.throwIfAborted();
-  if (search) await reserve("search", phase, 1);
-  try {
-    await reserve("astra", phase, 1);
-  } catch (error) {
-    if (search) await settle("search", phase, 0);
-    throw error;
-  }
-
-  // Never resend an ambiguous request. Leave the reservation open for
-  // reconciliation on a timeout, network failure or unreadable receipt.
-  const timeout = AbortSignal.timeout(phase === "manual" ? 25000 : 90000);
-  const response = await send(endpoint + "/responses", {
-    method: "POST",
-    headers: authorization,
-    redirect: "error",
-    cache: "no-store",
-    body,
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  }).catch(() => null);
-  if (!response?.ok) {
-    if (response && [400, 401, 402, 403, 404, 429].includes(response.status)) {
-      await settle("astra", phase, 0);
-      if (search) await settle("search", phase, 0);
-      throw new StudioError(
-        response.status === 429 || response.status === 402
-          ? "Quota ou crédit Astra épuisé. Vérifie le projet OpenAI."
-          : "OpenAI a refusé la demande. Vérifie le modèle, les droits, la recherche et la sortie structurée.",
-      );
-    }
-    throw new StudioError(
-      "Résultat Astra inconnu. Rapproche le coût avant toute reprise.",
-    );
-  }
-  const parsed = responseSchema.safeParse(
-    await response.json().catch(() => null),
-  );
-  if (!parsed.success)
-    throw new StudioError(
-      "Reçu OpenAI incomplet. Rapproche le coût avant toute reprise.",
-    );
-  const { usage, output, status } = parsed.data;
-  const searches = output.filter((item) => item.type === "web_search_call");
-  await settle("astra", phase, 1, {
-    model: parsed.data.model === model ? model : "inattendu",
-    inputTokens: usage.input_tokens,
-    outputTokens: usage.output_tokens,
-    costUSD: usage.cost_usd,
+  const timeout = AbortSignal.timeout(manual ? 25000 : 90000);
+  const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  let reserved = false,
+    dispatched = false;
+  const observe = (id: string) => session.observe(phase, id);
+  const client = openGateway(search ? "studioSearch" : "studio", {
+    env,
+    context: manual ? "app" : "worker",
+    signal: stop,
+    fetch: send,
+    onGeneration: observe,
+    async beforeSend(bytes) {
+      if (bytes > 48000)
+        throw new AstraTopicError(
+          "Dossier trop long pour les limites de génération.",
+        );
+      await reserve("astra", phase, 1);
+      reserved = true;
+    },
+    onDispatch() {
+      dispatched = true;
+    },
   });
-  if (search) await settle("search", phase, searches.length);
-  if (parsed.data.model !== model)
+  const response = await client
+    .responses(body)
+    .catch(async (error: unknown) => {
+      if (dispatched) return null;
+      if (reserved) await settle("astra", phase, 0);
+      throw error;
+    });
+  const raw = await response?.json().catch(() => null);
+  const id =
+    raw?.providerMetadata?.gateway?.generationId ??
+    (!response?.ok ? raw?.generationId : undefined);
+  if (typeof id === "string") await observe(id);
+  const parsedReceipt = receipt.safeParse(raw);
+  if (parsedReceipt.success) {
+    const { model: actual, usage, service_tier: tier } = parsedReceipt.data;
+    const matches =
+      actual === model || actual === model.slice("openai/".length);
+    await settle("astra", phase, 1, {
+      model: matches ? model : "inattendu",
+      inputTokens: usage.input_tokens,
+      outputTokens: usage.output_tokens,
+      cachedTokens: usage.input_tokens_details?.cached_tokens ?? null,
+      reasoningTokens: usage.output_tokens_details?.reasoning_tokens ?? null,
+    });
+    if (
+      gatewayEvidence(raw?.providerMetadata, client.route).unexpected ||
+      !matches ||
+      (tier && tier !== "default" && tier !== "standard")
+    )
+      throw new StudioError(
+        "Modèle ou palier Gateway différent de celui autorisé.",
+      );
+  }
+  if (!response?.ok)
     throw new StudioError(
-      "Modèle renvoyé différent de GPT-6.3 Astra. Production bloquée.",
+      response && [401, 402, 403, 429].includes(response.status)
+        ? "Gateway refuse la demande. Vérifiez la clé, les droits et le plafond avant reprise."
+        : "Résultat Gateway inconnu. Rapprochez le coût avant toute reprise.",
     );
+  const parsed = responseSchema.safeParse(raw);
+  if (!parsedReceipt.success || !parsed.success)
+    throw new StudioError(
+      "Reçu Gateway incomplet. Rapprochez le coût avant toute reprise.",
+    );
+  stop.throwIfAborted();
+  const { output, status } = parsed.data;
+  const searches = output.filter((item) => item.type === "web_search_call");
+  if (
+    output.some(
+      (item) => item.type.endsWith("_call") && item.type !== "web_search_call",
+    )
+  )
+    throw new StudioError("Outil Gateway non autorisé dans le Studio.");
+  if (!search && searches.length)
+    throw new StudioError("Recherche Gateway non autorisée pour cette étape.");
   if (status !== "completed")
     throw new StudioError("Astra n’a pas terminé la génération structurée.");
   const urls = searches.flatMap(
@@ -231,14 +245,28 @@ export async function requestAstra<T>(
     search &&
     (searches.length !== 1 ||
       searches[0].status !== "completed" ||
-      !urls.length)
+      !urls.length ||
+      urls.some((raw) => {
+        try {
+          const u = new URL(raw);
+          return (
+            u.protocol !== "https:" ||
+            !!u.username ||
+            !!u.password ||
+            !!u.port ||
+            !searchHosts.includes(u.hostname.replace(/^www\./, ""))
+          );
+        } catch {
+          return true;
+        }
+      }))
   )
     throw new StudioError(
-      "Recherche OpenAI non confirmée. Vérifie les droits sur web_search.",
+      "Recherche Gateway non confirmée. Vérifie les droits sur web_search.",
     );
   if (output.some((item) => item.content?.some((c) => c.type === "refusal")))
     throw new StudioError(
-      "OpenAI a refusé la génération. Vérifie le sujet avant de reprendre.",
+      "Gateway a refusé la génération. Vérifie le sujet avant de reprendre.",
     );
   const texts = output.flatMap((item) =>
     item.type === "message"
@@ -257,5 +285,6 @@ export async function requestAstra<T>(
     throw new AstraTopicError(
       "Données Astra hors du format attendu pour " + phase + ".",
     );
+  await session.valid(phase);
   return { value: value.data, urls, model };
 }

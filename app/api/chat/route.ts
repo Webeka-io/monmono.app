@@ -100,11 +100,19 @@ export async function POST(req: Request) {
         signal: req.signal,
         usage,
         stop: () => generation.abort(),
-        interrupted: () => save("", "interrupted"),
+        async interrupted() {
+          await Promise.allSettled([
+            response.finish(false),
+            save("", "interrupted"),
+          ]);
+        },
         async complete(answer) {
           if ((await result.finishReason) !== "stop")
             throw new Error("interrupted");
           const tokens = (await result.totalUsage).totalTokens;
+          if ((await consent(account))?.revision !== snapshot.revision)
+            throw new InvalidInput();
+          await response.finish(true);
           await save(answer, "complete");
           await usage.recordChatUnits(tokens);
         },

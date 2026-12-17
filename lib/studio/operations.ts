@@ -1,3 +1,4 @@
+import { reconcileStudio } from "../../worker/studio-reconcile";
 import { captions } from "./captions";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -138,7 +139,12 @@ async function revision(
   );
   return { episodeId };
 }
-export async function createDraft(db: Db, who: Member, rubric: Rubric, content: Content) {
+export async function createDraft(
+  db: Db,
+  who: Member,
+  rubric: Rubric,
+  content: Content,
+) {
   const { id } = await one(
     db,
     "insert into studio.paco_episodes(rubric,created_by,created_at) values ($1,$2,clock_timestamp()) returning id",
@@ -416,7 +422,9 @@ async function apply(
       );
       const ids: string[] = [];
       for (const item of batch.reverse())
-        ids.push((await createDraft(db, who, item.rubric, item.content)).episodeId);
+        ids.push(
+          (await createDraft(db, who, item.rubric, item.content)).episodeId,
+        );
       return { episodeId: ids.at(-1) };
     }
     case "restore":
@@ -639,7 +647,13 @@ export async function execute(
   who: Member,
   c: Command,
   now: () => Date = () => new Date(),
+  signal?: AbortSignal,
 ): Promise<Result> {
+  if (c.action === "reconcileStudio") {
+    await transaction((db) => checkRole(db, who, c));
+    await reconcileStudio("app", signal ?? AbortSignal.timeout(10000));
+    return {};
+  }
   if (c.action === "program")
     return {
       results: await program(who, c, now, (db) => checkRole(db, who, c)),
@@ -656,6 +670,7 @@ export async function execute(
       c.part,
       who.userId,
       v.id,
+      signal,
     );
   }
   return transaction(async (db) => {

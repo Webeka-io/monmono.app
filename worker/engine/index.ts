@@ -4,12 +4,19 @@ import { mkdir, readFile, realpath, rename, writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import { z } from "zod";
+import {
+  gatewayEvidence,
+  gatewayRoute,
+  openGateway,
+} from "../../lib/ai/gateway";
+import { StudioError } from "../../lib/studio/db";
+import type { VoiceReservation } from "../budget";
 import { normalized } from "../../lib/studio/content";
 import { scenes } from "../../lib/studio/planning";
-import { manifestHash, v2Hash } from "../../lib/studio/kit";
+import { manifestHash, v2Hash, pacoVoiceId } from "../../lib/studio/kit";
 import type { Content, Rubric } from "../../lib/studio/types";
 
-export const voiceId = "2obo5BDZJao0uNveDo1G";
+export const voiceId = pacoVoiceId;
 const voiceModel = "eleven_multilingual_v2";
 export { manifestHash };
 const hash = (data: Buffer | string) =>
@@ -19,10 +26,7 @@ export type RenderOptions = {
   signal: AbortSignal;
   offline: boolean;
   onProgress?: (pct: number) => Promise<void>;
-  charge?: (
-    characters: number,
-    key: string,
-  ) => Promise<void | ((actualCharacters?: number) => Promise<void>)>;
+  charge?: (characters: number, key: string) => Promise<VoiceReservation>;
 };
 type Options = RenderOptions & { rubric: Rubric; content: Content };
 type Phrase = {
@@ -238,97 +242,54 @@ export function audioKey(text: string) {
   );
 }
 
-const privateVoice = z.object({
-  voice_id: z.literal(voiceId),
-  is_owner: z.literal(true),
-  sharing: z
-    .object({
-      status: z.literal("disabled"),
-      rate: z.literal(0).nullish(),
-      fiat_rate: z.literal(0).nullish(),
-    })
-    .nullable(),
-});
-const atMostOne = z.number().positive().max(1);
-const voiceRates = z.object({
-  model_id: z.literal(voiceModel),
-  can_do_text_to_speech: z.literal(true),
-  token_cost_factor: atMostOne.optional(),
-  model_rates: z.object({
-    character_cost_multiplier: atMostOne,
-    cost_discount_multiplier: atMostOne.optional(),
-  }),
-});
-const includedPlan = z.object({
-  status: z.enum(["active", "trialing", "free"]),
-  character_count: z.int().nonnegative(),
-  character_limit: z.int().positive(),
-  // The workspace can be eligible for overage without enabling it.
-  // Only max_credit_limit_extension=0 explicitly disables usage-based billing.
-  max_credit_limit_extension: z.literal(0),
-  max_character_limit_extension: z.literal(0).nullish(),
-  allowed_to_extend_character_limit: z.literal(false).optional(),
-  current_overage: z.object({ amount: z.string().regex(/^0+(?:\.0+)?$/) }),
-});
+type Env = Record<string, string | undefined>;
+export function alignedVoice(env: Env = process.env) {
+  if (env.PACO_STUDIO_PROVIDER && env.PACO_STUDIO_PROVIDER !== "gateway")
+    throw new StudioError(
+      "PACO_STUDIO_PROVIDER ambigu. Retirez l’ancien mode direct.",
+      503,
+    );
+  if (
+    env.ELEVENLABS_VOICE_ID !== voiceId ||
+    env.PACO_RENDER_OFFLINE !== "false"
+  )
+    throw new StudioError(
+      "Voix officielle ou mode Studio invalide. Aucune substitution.",
+    );
+  const route = gatewayRoute("alignment", env, "worker");
+  if (!route.ok) throw new StudioError(route.reason, 503);
+  return route;
+}
 
-export async function checkVoiceCredits(
-  key: string,
-  characters: number,
-  signal: AbortSignal,
-  send: typeof fetch = fetch,
-) {
-  if (!key || !Number.isSafeInteger(characters) || characters < 1)
-    throw Error("ElevenLabs indisponible · demande de crédits invalide.");
-  const read = async (path: string): Promise<unknown> => {
-    signal.throwIfAborted();
-    try {
-      const response = await send("https://api.elevenlabs.io/v1/" + path, {
-        method: "GET",
-        headers: { "xi-api-key": key },
-        signal: AbortSignal.any([signal, AbortSignal.timeout(6000)]),
-        cache: "no-store",
-        redirect: "error",
-      });
-      if (!response.ok || response.redirected) throw Error();
-      return await response.json();
-    } catch {
-      signal.throwIfAborted();
-      throw Error("ElevenLabs indisponible · contrôle du forfait impossible.");
-    }
-  };
-  if (!privateVoice.safeParse(await read("voices/" + voiceId)).success)
-    throw Error(
-      "ElevenLabs indisponible · voix privée sans surcoût non confirmée.",
-    );
-  const models = await read("models");
-  const rates = Array.isArray(models)
-    ? models.filter((model) => model?.model_id === voiceModel)
-    : [];
-  if (rates.length !== 1 || !voiceRates.safeParse(rates[0]).success)
-    throw Error("ElevenLabs indisponible · tarif du modèle non confirmé.");
-  const plan = includedPlan.safeParse(await read("user/subscription"));
-  if (!plan.success)
-    throw Error(
-      "ElevenLabs indisponible · forfait sans dépassement non confirmé.",
-    );
-  if (plan.data.character_limit - plan.data.character_count < characters)
-    throw Error("ElevenLabs indisponible · crédits inclus insuffisants.");
+function isStudioMP3(bytes: Buffer) {
+  // ID3v2 (optional), MPEG-1 Layer III, 128 kbit/s, 44.1 kHz.
+  let start = 0;
+  if (bytes.subarray(0, 3).toString() === "ID3") {
+    const size = bytes.subarray(6, 10);
+    if (size.some((n) => n > 127)) return false;
+    start = 10 + size.reduce((acc, n) => acc * 128 + n, 0);
+  }
+  for (let i = 0; i < 2; i++) {
+    if (
+      bytes[start] !== 255 ||
+      (bytes[start + 1] & 254) !== 250 ||
+      (bytes[start + 2] & 252) !== 144
+    )
+      return false;
+    start += 417 + ((bytes[start + 2] >> 1) & 1);
+    if (start > bytes.length) return false;
+  }
+  return true;
 }
 
 export async function prepareVoice(
   part: Phrase,
   options: Pick<Options, "signal" | "charge">,
   cache: string,
-  provider = {
-    key: process.env.ELEVENLABS_API_KEY,
-    id: process.env.ELEVENLABS_VOICE_ID,
-    send: fetch,
-  },
+  provider: { env: Env; send?: typeof fetch } = { env: process.env },
 ) {
-  const { key, id, send } = provider;
+  const { env, send } = provider;
   options.signal.throwIfAborted();
-  if (!key || id !== voiceId || !options.charge)
-    throw Error("Voix officielle ou budget indisponible. Aucune substitution.");
   const file = join(cache, audioKey(part.text) + ".json");
   try {
     const bytes = await readFile(file, "utf8");
@@ -340,38 +301,115 @@ export async function prepareVoice(
       throw Error("Prise audio en cache invalide.");
   }
   options.signal.throwIfAborted();
-  await checkVoiceCredits(key, part.text.length, options.signal, send);
-  options.signal.throwIfAborted();
-  const settle = await options.charge(part.text.length, audioKey(part.text));
-  options.signal.throwIfAborted();
-  const response = await send(
-    "https://api.elevenlabs.io/v1/text-to-speech/" +
-      voiceId +
-      "/with-timestamps?output_format=mp3_44100_128",
-    {
-      method: "POST",
-      headers: { "xi-api-key": key, "Content-Type": "application/json" },
-      signal: AbortSignal.any([options.signal, AbortSignal.timeout(60000)]),
-      cache: "no-store",
-      redirect: "error",
-      body: JSON.stringify(settings(part.text)),
-    },
-  );
-  if (!response.ok)
-    throw Error(
-      "ElevenLabs indisponible (" +
-        response.status +
-        "). Vérifie la voix et le quota.",
+  const route = alignedVoice(env);
+  if (!options.charge || !part.text.trim() || part.text.length > 1500)
+    throw new StudioError(
+      "Voix officielle ou budget indisponible. Aucune substitution.",
     );
-  const take = takeSchema.safeParse(await response.json());
-  if (!take.success || take.data.alignment.characters.join("") !== part.text)
-    throw Error("Prise sans alignement exploitable.");
+  const charge = options.charge;
+  const signal = AbortSignal.any([options.signal, AbortSignal.timeout(60000)]);
+  const attempt: {
+    reservation?: VoiceReservation;
+    error?: unknown;
+    dispatched?: boolean;
+  } = {};
+  const { gateway, providerOptions } = openGateway("alignment", {
+    env,
+    context: "worker",
+    fetch: send,
+    signal,
+    async beforeSend() {
+      try {
+        attempt.reservation = await charge(
+          part.text.length,
+          audioKey(part.text),
+        );
+      } catch (error) {
+        attempt.error = error;
+        throw error;
+      }
+    },
+    onDispatch() {
+      attempt.dispatched = true;
+    },
+    async onGeneration(id) {
+      await attempt.reservation?.observe(id);
+    },
+  });
+  const settingsForVoice = settings(part.text).voice_settings;
+  // The v4 model has a single doGenerate; there is no SDK retry or fallback.
+  const result = await Promise.resolve(
+    gateway.speechModel(route.model).doGenerate({
+      text: part.text,
+      voice: voiceId,
+      language: "fr",
+      outputFormat: "mp3_44100_128",
+      abortSignal: signal,
+      providerOptions: {
+        ...providerOptions,
+        elevenlabs: {
+          enableLogging: false,
+          withTimestamps: true,
+          voiceSettings: {
+            stability: settingsForVoice.stability,
+            similarityBoost: settingsForVoice.similarity_boost,
+            style: settingsForVoice.style,
+            useSpeakerBoost: settingsForVoice.use_speaker_boost,
+          },
+        },
+      },
+    }),
+  ).catch(async (error: unknown) => {
+    if (attempt.error) throw attempt.error;
+    if (!attempt.dispatched) await attempt.reservation?.finish(0);
+    const id = (error as { generationId?: unknown })?.generationId;
+    if (attempt.dispatched && typeof id === "string")
+      await attempt.reservation?.observe(id);
+    throw new StudioError(
+      "Synthèse Gateway interrompue. Vérifiez le relevé avant toute reprise.",
+    );
+  });
+  const reservation = attempt.reservation;
+  if (!reservation) throw new StudioError("Réservation Studio absente.");
+  const id = result.providerMetadata?.gateway?.generationId;
+  if (typeof id === "string") await reservation.observe(id);
+  await reservation.finish(1);
+  signal.throwIfAborted();
+  const meta = result.providerMetadata?.elevenlabs;
+  const alignment = meta?.alignment;
+  if (
+    gatewayEvidence(result.providerMetadata, route).unexpected ||
+    result.audio.length > 5_000_000 ||
+    result.warnings.length ||
+    (meta?.voiceId != null && meta.voiceId !== voiceId) ||
+    meta?.outputFormat !== "mp3_44100_128" ||
+    !alignment ||
+    typeof alignment !== "object" ||
+    !("characters" in alignment)
+  )
+    throw new StudioError("Prise sans alignement ou format Gateway conforme.");
+  const bytes =
+    typeof result.audio === "string"
+      ? Buffer.from(result.audio, "base64")
+      : Buffer.from(result.audio);
+  const take = takeSchema.safeParse({
+    audio_base64: bytes.toString("base64"),
+    alignment: {
+      characters: alignment.characters,
+      character_start_times_seconds: alignment.characterStartTimesSeconds,
+      character_end_times_seconds: alignment.characterEndTimesSeconds,
+    },
+  });
+  if (
+    !isStudioMP3(bytes) ||
+    !take.success ||
+    take.data.alignment.characters.join("") !== part.text
+  )
+    throw new StudioError("Prise sans alignement ou MP3 exploitable.");
   const temp = join(cache, randomUUID() + ".partial");
   await writeFile(temp, JSON.stringify(take.data), { flag: "wx", mode: 0o600 });
   await rename(temp, file);
-  const usage = response.headers.get("character-cost");
-  if (settle)
-    await settle(usage && /^\d{1,7}$/.test(usage) ? Number(usage) : undefined);
+  await reservation.valid();
   return file;
 }
 
@@ -404,6 +442,7 @@ export async function renderPlan(
   if (
     offline &&
     (process.env.SUPABASE_ENV !== "local" ||
+      process.env.NODE_ENV === "production" ||
       process.env.VERCEL ||
       process.env.VERCEL_ENV ||
       process.env.PACO_PUBLISH_ENABLED === "true" ||

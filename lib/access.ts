@@ -11,6 +11,9 @@ import {
   AccessError,
   billingConfig,
   billingScope,
+  portalConfigured,
+  legacySchema,
+  quotasOffline,
   commerceLinks,
   canSubscribe,
   type Plan,
@@ -31,11 +34,23 @@ export {
 
 async function entitlement(userId: string) {
   const db = await sessionClient();
-  const { data, error } = await db
-    .from("entitlements")
-    .select(
-      "pilot,customer_id,subscription_id,status,current_period_end,cancel_at,cancel_at_period_end,stripe_mode,paid_from,paid_until,invoice_id,billing_anchor,offer_code",
-    )
+  const common =
+    "pilot,customer_id,subscription_id,status,current_period_end,cancel_at,cancel_at_period_end,stripe_mode,paid_from,paid_until,invoice_id" as const;
+  const rights = db.from("entitlements");
+  if (legacySchema()) {
+    const { data, error } = await rights
+      .select(common)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error)
+      throw new AccessError(
+        503,
+        "Tes droits sont temporairement indisponibles.",
+      );
+    return data ? { ...data, billing_anchor: null, offer_code: null } : null;
+  }
+  const { data, error } = await rights
+    .select(`${common},billing_anchor,offer_code`)
     .eq("user_id", userId)
     .maybeSingle();
   if (error)
@@ -82,9 +97,9 @@ async function featureAccess(userId: string) {
 export async function getPlan(userId: string): Promise<Plan> {
   return (await featureAccess(userId)).plan;
 }
-export function publicMembership(): Membership {
-  const config = billingConfig();
+export function publicMembership(config = billingConfig()): Membership {
   return {
+    ...(quotasOffline() ? { balancesOffline: true } : {}),
     checkout: !!config?.sales,
     portal: false,
     status: null,
@@ -115,7 +130,8 @@ async function membership(
   plan: Plan,
   until: string | null,
 ): Promise<Membership> {
-  const base = publicMembership();
+  const config = billingConfig();
+  const base = publicMembership(config);
   const pilot = plan === "pilot";
   if (until) return { ...base, trialUntil: until, checkout: false };
   if (!row?.customer_id && !row?.subscription_id && !row?.status)
@@ -158,7 +174,12 @@ async function membership(
     pilot,
     offerCode: subscribed || active ? (row.offer_code ?? "premium_1m") : null,
     checkout: base.checkout && !pilot && !subscribed && !pending && !active,
-    portal: !!(base.mode === scope && row.customer_id && row.status),
+    portal: !!(
+      config?.mode === scope &&
+      portalConfigured(scope, config.portalConfigurationId) &&
+      row.customer_id &&
+      row.status
+    ),
     status: row.status,
     subscribed,
     active,
@@ -254,6 +275,11 @@ function quotaConfig() {
 }
 
 async function quotaAction(userId: string, input: Json) {
+  if (quotasOffline())
+    throw new AccessError(
+      503,
+      "Les services IA sont temporairement indisponibles.",
+    );
   const { data, error } = await admin().rpc("quota_v2", {
     p_user: userId,
     p_input: input,

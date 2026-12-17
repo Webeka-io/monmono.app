@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Calculator,
+  ChartNoAxesCombined,
   ChevronRight,
   Download,
   RefreshCw,
@@ -26,15 +27,25 @@ import { Highlights, Overview, Acquisition, date } from "./Overview";
 import Simulator from "./Simulator";
 import Expenses from "./Expenses";
 import Control from "./Control";
+import Learners from "./Learners";
 import s from "./panel.module.css";
 
 const endpoint = "/api/admin/rentabilite";
 const tabs = [
   { name: "Vue d’ensemble", icon: TrendingUp },
+  { name: "IA par élève", icon: ChartNoAxesCombined },
   { name: "Acquisition et fidélisation", icon: UsersRound },
   { name: "Simulateur", icon: Calculator },
   { name: "Coûts et alertes", icon: Wallet },
 ];
+// Retain non-identifying filter settings for this tab, never reports or references.
+const filterKey = "monmono:rentabilite";
+function selected(value: string, names: string[]) {
+  const params = new URLSearchParams(value);
+  return new URLSearchParams(
+    [...params.entries()].filter(([name]) => names.includes(name)),
+  ).toString();
+}
 function Filter({
   data,
   apply,
@@ -133,7 +144,14 @@ export default function Panel({ userId }: { userId: string }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(true);
   const [query, setQuery] = useState("");
+  const [learnerQuery, setLearnerQuery] = useState("");
   const latest = useRef(0);
+  const expired = useCallback(() => {
+    latest.current++;
+    setPending(false);
+    setData(null);
+    setError("Accès interrompu. Vérifiez la session.");
+  }, []);
   const load = useCallback(
     async (q: string, signal?: AbortSignal) => {
       const n = ++latest.current;
@@ -179,13 +197,57 @@ export default function Panel({ userId }: { userId: string }) {
   );
   useEffect(() => {
     const c = new AbortController();
-    const refresh = () => void load("", c.signal);
+    const refresh = () => {
+      let filters = "";
+      try {
+        const saved = sessionStorage.getItem(filterKey) || "";
+        filters = selected(saved, ["span", "from", "to", "offer", "channel"]);
+        setLearnerQuery(
+          selected(saved, [
+            "tier",
+            "feature",
+            "model",
+            "state",
+            "sort",
+            "order",
+          ]),
+        );
+        sessionStorage.removeItem(filterKey);
+      } catch {
+        // Storage is optional in private browsing.
+      }
+      void load(filters, c.signal);
+    };
     const id = window.setTimeout(refresh, 0);
     return () => {
       clearTimeout(id);
       c.abort();
     };
   }, [load]);
+  useEffect(() => {
+    if (!data) return;
+    try {
+      const safe = selected(learnerQuery, [
+        "tier",
+        "feature",
+        "model",
+        "state",
+        "sort",
+        "order",
+      ]);
+      sessionStorage.setItem(
+        filterKey,
+        [query, safe].filter(Boolean).join("&"),
+      );
+    } catch {
+      // The current selection also survives tab changes in memory.
+    }
+  }, [data, query, learnerQuery]);
+  function openLearners(tier: string) {
+    setLearnerQuery(tier === "free" ? "" : "tier=" + tier);
+    setTab(1);
+    document.getElementById("ia-eleves")?.focus();
+  }
   async function command(body: Command): Promise<number> {
     const res = await fetch(endpoint, {
       method: "POST",
@@ -256,7 +318,7 @@ export default function Panel({ userId }: { userId: string }) {
             >
               <RefreshCw size={17} aria-hidden /> Actualiser
             </button>
-            {data && !data.failures.length && (
+            {data && tab !== 1 && !data.failures.length && (
               <a
                 className={s.outline}
                 href={endpoint + "?format=csv&" + query}
@@ -284,6 +346,7 @@ export default function Panel({ userId }: { userId: string }) {
                 <button
                   type="button"
                   key={name}
+                  id={i === 1 ? "ia-eleves" : undefined}
                   onClick={() => setTab(i)}
                   aria-pressed={tab === i}
                 >
@@ -292,8 +355,17 @@ export default function Panel({ userId }: { userId: string }) {
                 </button>
               ))}
             </nav>
-            {tab < 2 && (
-              <Filter key={query} data={data} apply={(value) => load(value)} />
+            {tab <= 2 && (
+              <Filter
+                key={query}
+                data={data}
+                apply={(value) => {
+                  const criteria = new URLSearchParams(learnerQuery);
+                  criteria.delete("page");
+                  setLearnerQuery(criteria.toString());
+                  void load(value);
+                }}
+              />
             )}
             {data.failures.length > 0 && (
               <p className={s.warning} role="alert">
@@ -301,7 +373,7 @@ export default function Panel({ userId }: { userId: string }) {
                 l’export sont suspendus.
               </p>
             )}
-            {tab < 2 && (
+            {(tab === 0 || tab === 2) && (
               <>
                 <div className={s.status}>
                   <span>
@@ -334,7 +406,7 @@ export default function Panel({ userId }: { userId: string }) {
                       </details>
                     )}
                     {tab === 0 ? (
-                      <Overview data={data} />
+                      <Overview data={data} openLearners={openLearners} />
                     ) : (
                       <Acquisition data={data} />
                     )}
@@ -342,7 +414,19 @@ export default function Panel({ userId }: { userId: string }) {
                 )}
               </>
             )}
-            {tab === 2 && (
+            {tab === 1 && !data.failures.length && (
+              <Learners
+                data={data}
+                userId={userId}
+                expired={expired}
+                pending={pending || !!error}
+                query={query}
+                filters={learnerQuery}
+                apply={setLearnerQuery}
+                reload={() => load(query)}
+              />
+            )}
+            {tab === 3 && (
               <section className={s.simulation}>
                 <Simulator
                   mix={
@@ -356,7 +440,7 @@ export default function Panel({ userId }: { userId: string }) {
                 />
               </section>
             )}
-            {tab === 3 && (
+            {tab === 4 && (
               <>
                 <Expenses
                   userId={userId}
@@ -364,7 +448,7 @@ export default function Panel({ userId }: { userId: string }) {
                   submit={command}
                   refresh={() => load(query)}
                 />
-                <Control userId={userId} />
+                <Control userId={userId} expired={expired} />
               </>
             )}
             <footer className={s.foot}>

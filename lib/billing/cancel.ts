@@ -225,15 +225,19 @@ export async function changeRenewal(req: Request, kind: Action) {
         503,
       );
     const db = admin();
-    const { data, error } = await db
-      .from("entitlements")
-      .select("subscription_id,offer_code")
+    const rights = db.from("entitlements");
+    const query =
+      kind === "cancel"
+        ? rights.select("subscription_id")
+        : rights.select("subscription_id,offer_code");
+    const { data, error } = await query
       .eq("user_id", me.userId)
       .eq("stripe_mode", mode)
       .maybeSingle();
     if (error) throw Error("billing_read");
     if (!data?.subscription_id) return changed();
     if (kind === "reactivate") {
+      if (!("offer_code" in data)) return changed();
       const code = data.offer_code ?? "premium_1m";
       if (
         !isOffer(code) ||

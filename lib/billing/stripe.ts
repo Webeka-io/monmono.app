@@ -5,6 +5,7 @@ import {
   billingConfig,
   canSubscribe,
   offerForPrice,
+  portalConfigured,
   priceFor,
   type BillingConfig,
 } from "./policy";
@@ -211,10 +212,12 @@ export function stripeProvider(config: BillingConfig) {
   const stripe = client(config);
   const { mode, origin } = config;
   const live = mode === "live";
+  const portalReturnUrl = origin + "/app/parametres#mon-abonnement";
   let verification: Promise<void> | undefined;
   async function checkAccount() {
     if (!config.account) {
-      if (live || config.prices) throw Error("unverified_account");
+      if (live || config.prices || config.portalConfigurationId)
+        throw Error("unverified_account");
       return; // Local legacy monthly test fixture.
     }
     verification ??= stripe.accounts.retrieve(null).then((account) => {
@@ -282,7 +285,37 @@ export function stripeProvider(config: BillingConfig) {
     );
   }
   async function validatePortal() {
+    const id = config.portalConfigurationId;
+    if (!portalConfigured(mode, id)) throw new Error("invalid_portal");
     await checkAccount();
+    if (id) {
+      // The Webeka account may also serve other applications. Never discover
+      // the live configuration by listing portals or by matching a name.
+      const portal = await stripe.billingPortal.configurations.retrieve(id);
+      const features = portal.features;
+      if (
+        portal.id !== id ||
+        portal.active !== true ||
+        portal.livemode !== live ||
+        portal.is_default !== false ||
+        portal.application !== null ||
+        portal.metadata?.app !== "monmono" ||
+        portal.metadata.product !== config.product ||
+        portal.default_return_url !== portalReturnUrl ||
+        portal.login_page?.enabled !== false ||
+        portal.login_page.url ||
+        features?.invoice_history?.enabled !== true ||
+        features.payment_method_update?.enabled !== true ||
+        features.customer_update?.enabled !== false ||
+        features.subscription_update?.enabled !== false ||
+        features.subscription_cancel?.enabled !== false ||
+        features.subscription_pause?.enabled !== false
+      )
+        throw new Error("invalid_portal");
+      return id;
+    }
+    // Legacy test fixtures use the isolated sandbox's default portal.
+    if (live) throw new Error("invalid_portal");
     const portal = await stripe.billingPortal.configurations.list({
       active: true,
       is_default: true,
@@ -304,6 +337,29 @@ export function stripeProvider(config: BillingConfig) {
     )
       throw new Error("invalid_portal");
     return configuration.id;
+  }
+  async function checkPortalCustomer(customer: string, userId: string) {
+    // A portal is scoped to a Customer, not to a product. Check ownership
+    // before inspecting that customer's subscriptions or invoice history.
+    if (!live && !config.portalConfigurationId) return owned(customer, userId);
+    if (!(await subscription(customer, userId)))
+      throw new Error("unmanaged_subscription");
+    for await (const invoice of stripe.invoices.list({
+      customer,
+      limit: 100,
+    })) {
+      if (
+        invoice.livemode !== live ||
+        ref(invoice.customer) !== customer ||
+        !invoice.parent?.subscription_details?.subscription ||
+        invoice.lines.has_more !== false ||
+        !invoice.lines.data.length ||
+        invoice.lines.data.some(
+          (line) => line.pricing?.price_details?.product !== config.product,
+        )
+      )
+        throw new Error("unmanaged_invoice");
+    }
   }
   async function listSessions(
     customer: string,
@@ -529,13 +585,13 @@ export function stripeProvider(config: BillingConfig) {
       };
     },
     async portal(customer: string, userId: string) {
-      await owned(customer, userId);
       const id = await validatePortal();
+      await checkPortalCustomer(customer, userId);
       const session = await stripe.billingPortal.sessions.create({
         configuration: id,
         customer,
         locale: "fr",
-        return_url: origin + "/app/parametres#mon-abonnement",
+        return_url: portalReturnUrl,
       });
       if (
         session.livemode !== live ||

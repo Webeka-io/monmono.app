@@ -1,3 +1,4 @@
+import { studioEnv } from "./studio-voice-fixture";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
@@ -37,6 +38,7 @@ async function isolated(t: TestContext) {
   teardown.unshift(() => db.end());
   t.after(() => rm(dir, { recursive: true, force: true }));
   Object.assign(process.env, {
+    ...studioEnv(),
     PACO_STORAGE: "local",
     PACO_LOCAL_STORAGE_DIR: dir,
     PACO_RENDER_OFFLINE: "true",
@@ -45,13 +47,8 @@ async function isolated(t: TestContext) {
     PACO_TIKTOK_ENABLED: "false",
     PACO_ASTRA_DAILY_BUDGET: "30",
     PACO_ASTRA_MONTHLY_BUDGET: "120",
-    PACO_OPENAI_DAILY_USD: "5",
-    PACO_OPENAI_MONTHLY_USD: "30",
-    PACO_OPENAI_INCLUDED_USD: "100",
-    PACO_OPENAI_INCLUDED_UNTIL: "2040-01-01",
     PACO_DAILY_BUDGET: "1",
     PACO_MONTHLY_BUDGET: "4",
-    PACO_COST_PER_CHARACTER: "0.001",
     PACO_ELEVENLABS_CHARACTER_LIMIT: "42",
   });
   await db.query("insert into auth.users(id) values($1)", [admin.userId]);

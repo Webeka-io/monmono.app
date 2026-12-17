@@ -1,5 +1,7 @@
 # Lancement de Mon Mono Premium
 
+**Version Gateway.** Les cinq lots ci-dessous sont déjà représentés par des versions différentes dans la base historique. Comparer les objets avant de préparer uniquement les [extensions de coûts et du Studio](gateway-monmono.md). Garder les ventes fermées et ne pas activer les anciennes clés.
+
 La validation porte sur le code et sur des données locales fictives. Les opérations sur les comptes réels, la base distante, les fournisseurs et la diffusion ont leurs propres autorisations. L’ouverture des paiements ne démarre ni le coach ni la production de vidéos.
 
 ## Version et base
@@ -37,12 +39,13 @@ Le statut **validé** vise la recette locale. **À configurer** signale une opé
 | Bloquant | Version hébergée | Déployer la version multi-durée et ses migrations vérifiées avant d’exposer les paiements. Identifier la branche de production et le domaine canonique. |
 | À configurer | Environnements | En Preview, base dédiée hors production, `SUPABASE_PREVIEW_PROJECT_REF` et prix de test seulement. En production, choisir les mêmes noms de variables avec uniquement les objets réels du bon compte. Aucun transfert de clé entre environnements. |
 | Bloquant | Stripe | Suivre le [guide direct](stripe-production.md). Vérifier `STRIPE_MODE`, `STRIPE_SECRET_KEY`, `STRIPE_ACCOUNT_ID`, `STRIPE_PRODUCT_ID` et les trois identifiants `STRIPE_PRICE_PREMIUM_1M`, `STRIPE_PRICE_PREMIUM_3M`, `STRIPE_PRICE_PREMIUM_6M`. Montants TTC de 9,99 €, 24,99 € et 39,99 € débités par période. |
-| Bloquant | Webhook et portail | Vérifier les [28 événements](stripe-production.md#événements-à-cocher), la version du SDK, le POST signé sans redirection vers `/api/billing/webhook`, `STRIPE_WEBHOOK_SECRET` et le portail sans changement de formule. La commande privée `pnpm stripe:catalogue --check` lit le catalogue et le portail. |
+| Bloquant | Webhook | Vérifier les [28 événements](stripe-production.md#événements-à-cocher), la version du SDK, le POST signé sans redirection vers `/api/billing/webhook` et `STRIPE_WEBHOOK_SECRET`. |
+| Bloquant | Portail client | Vérifier que `STRIPE_PORTAL_CONFIGURATION_ID` désigne le [portail dédié](stripe-production.md#3-configure-le-portail-dédié-à-mon-mono) en production. Conserver une fiche client distincte par élève pour Mon Mono. Exécuter `pnpm stripe:catalogue --check` en lecture seule avec `BILLING_SALES_ENABLED=false`. |
 | Bloquant | Cadre de vente | Valider TVA, règles de rétractation, renouvellement, prix, support et versions des CGV. Renseigner `BILLING_CGV_VERSION`, les trois URL, `BILLING_LEGAL_APPROVED` et, après accord, `BILLING_LIVE_AUTHORIZED`. Préserver le consentement spécifique de chaque achat. |
 | Bloquant | Notifications transactionnelles | Vérifier le domaine expéditeur et la livraison, `BILLING_EMAIL_FROM`, `BILLING_RESEND_KEY`, `BILLING_EMAIL_ENABLED`. Organiser la [reprise des confirmations](billing.md). Les rappels Studio et élève sont distincts et facultatifs. |
 | À configurer | Gestion | Vérifier le rôle Studio `admin`, la session confirmée, les accès à `/admin/rentabilite` et aux remboursements, et l’absence d’accès des éditeurs et des élèves. Saisir charges, taxes et frais justifiés. Contrôler les périodes sans données. |
 | Validé | Consentements | Refus et retrait publicitaires, absence d’appel IA avant accord et geste d’envoi, alternative manuelle et vérification des droits côté serveur. Les choix publicitaires et l’accord de traitement du récit restent distincts. |
-| Bloquant | Coach et voix | Vérifier l’organisation OpenAI, l’absence de dépassement, les tarifs datés et le change dans Rentabilité. Définir les [plafonds du coach](ai.md) et les [coûts du direct](eleven-vocal.md). Réserver avant chaque appel. Aucun appel de production autorisé par la recette. |
+| Bloquant | Coach et voix | Vérifier le périmètre et les crédits Vercel, les tarifs, le change, les plafonds, la confidentialité et les droits sur la voix. [Procédure Gateway](gateway-monmono.md). |
 | À configurer | Première vente | Ouvrir `BILLING_SALES_ENABLED` en dernier. Surveiller facture, règlement, retour webhook, échéance, confirmation et registre. Rapprocher les écarts depuis [Administration → Rentabilité](rapprochement.md). Ne jamais réclamer un second règlement avant vérification. |
 | Validé | Suspension locale | Fermer uniquement les nouvelles ventes avec `BILLING_SALES_ENABLED=false`, redéployer et traiter les sessions déjà ouvertes. Conserver webhooks, clés, échéances et résiliations. Garder une version compatible multi-durée. Ne supprimer ni migration ni compteur. |
 

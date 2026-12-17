@@ -223,3 +223,16 @@ test("La demande de fin laisse la relecture ouverte et ne rejoint pas le bilan",
   );
   assert.ok(c.track.stopped && c.closed());
 });
+
+test("Le navigateur retire le droit au micro en cours d’appel, aucun tour ne part ensuite", async (t) => {
+  const c = live(t, {});
+  c.approve(true);
+  await flush();
+  c.say();
+  c.track.dispatchEvent(new Event("ended"));
+  c.say();
+  await flush();
+  assert.ok(c.track.stopped && c.closed());
+  assert.equal(c.calls.length, 0);
+  assert.ok(c.events.some((e) => e.type === "state" && e.state === "lost"));
+});

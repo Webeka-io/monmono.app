@@ -15,10 +15,21 @@ const monthName = new Intl.DateTimeFormat("fr-FR", {
   month: "short",
   year: "2-digit",
 });
-const money = (n: number | null) => (n === null ? "—" : format.format(n / 1e6));
-const unit = (n: number | null, suffix = "") =>
+const precise = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 6,
+});
+export const money = (n: number | null, exact = false) => {
+  if (n === null || !Number.isFinite(n)) return "—";
+  if (exact) return precise.format(n / 1e6);
+  if (n && Math.abs(n) < 10_000)
+    return (n < 0 ? "> −" : "< ") + format.format(0.01);
+  return format.format(n / 1e6);
+};
+export const unit = (n: number | null, suffix = "") =>
   n === null ? "—" : decimal.format(n) + suffix;
-const pct = (n: number | null) => unit(n, " %");
+export const pct = (n: number | null) => unit(n, " %");
 export function date(t: string, time = false) {
   return new Date(t).toLocaleString("fr-FR", {
     timeZone: paris,
@@ -111,7 +122,8 @@ export function Highlights({ data }: Props) {
   );
 }
 
-function Ledger({ data }: { data: Dashboard }) {
+type OverviewProps = Props & { openLearners: (tier: string) => void };
+function Ledger({ data, openLearners }: OverviewProps) {
   return (
     <section className={s.block}>
       <h2>Recettes et dépenses</h2>
@@ -166,6 +178,15 @@ function Ledger({ data }: { data: Dashboard }) {
                     </details>
                   ) : (
                     label
+                  )}
+                  {["free", "pilot", "premium"].includes(line.key) && (
+                    <button
+                      className={s.drill}
+                      type="button"
+                      onClick={() => openLearners(line.key)}
+                    >
+                      IA par élève <ArrowUpRight size={15} aria-hidden />
+                    </button>
                   )}
                 </th>
                 <td data-label="Période">{money(line.amount)}</td>
@@ -369,10 +390,10 @@ function Usage({ data: { current: r } }: Props) {
     </section>
   );
 }
-export function Overview({ data }: Props) {
+export function Overview({ data, openLearners }: OverviewProps) {
   return (
     <>
-      <Ledger data={data} />
+      <Ledger data={data} openLearners={openLearners} />
       <div className={s.split}>
         <Offers data={data} />
         <Trend data={data} />

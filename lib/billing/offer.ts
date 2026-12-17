@@ -60,6 +60,7 @@ export const contexts: Record<
   },
 };
 export type Membership = {
+  balancesOffline?: boolean;
   offerCode?: OfferCode | null;
   trialUntil?: string | null;
   checkout: boolean;

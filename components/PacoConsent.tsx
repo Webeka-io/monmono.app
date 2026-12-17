@@ -8,9 +8,11 @@ function Information() {
   return (
     <div className="muted tw:text-sm">
       <p>
-        À ta demande, Paco envoie à OpenAI ton texte et les extraits utiles de
-        ton suivi ou de tes échanges. La dictée envoie aussi ton audio, effacé
-        après la transcription. Évite les noms et coordonnées.
+        À ta demande, Paco transmet à OpenAI, via Vercel AI Gateway, ton texte
+        et les extraits utiles de ton suivi ou de tes échanges. Pour une dictée,
+        tu choisis quand envoyer ton enregistrement. Mon Mono ne garde pas le
+        son. Les prestataires ont leurs propres règles de conservation. Évite
+        les noms et coordonnées.
       </p>
       <p>
         Tu peux continuer sans IA et retirer ton accord dans tes paramètres. Les

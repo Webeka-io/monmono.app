@@ -1,18 +1,16 @@
 import { getPlan } from "@/lib/access";
-import { audioConfig, transcribe } from "@/lib/ai/audio";
+import { audioConfig } from "@/lib/ai/audio";
 import {
   claimTurn,
   voiceBudgetAvailable,
-  withVoiceBudget,
   withUsageBudget,
 } from "@/lib/ai/coach-budget";
-import { directReply } from "@/lib/ai/direct";
 import { InvalidInput } from "@/lib/ai/request";
 import { identity, readData, sameOrigin } from "@/lib/server";
 import { reply } from "@/lib/student-server";
-import { voiceAnswer } from "@/lib/vocal/answer";
+import { runVoiceTurn } from "@/lib/vocal/flow";
 import { voiceContext } from "@/lib/vocal/context";
-import { voiceCredit } from "@/lib/vocal/credit";
+import { sameGrant, voiceGrant } from "@/lib/vocal/credit";
 import { voiceInput } from "@/lib/vocal/input";
 import { voiceBudget, voiceLedger } from "@/lib/vocal/ledger";
 import {
@@ -20,7 +18,6 @@ import {
   realVoiceReady,
   unavailable,
 } from "@/lib/vocal/policy";
-import { synthesize } from "@/lib/vocal/synthesis";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -38,22 +35,18 @@ export async function POST(req: Request) {
     const { userId, db } = me;
     const budget = voiceBudget();
     const config = audioConfig();
-    if (
-      !budget ||
-      !realVoiceReady() ||
-      !authorizedVoice(userId) ||
-      !config?.coach
-    )
+    if (!budget || !realVoiceReady() || !authorizedVoice(userId) || !config)
       return closed();
     const input = await voiceInput(req);
     const { id, key, audio, target } = input;
-    const [snapshot, credit, plan] = await Promise.all([
+    const [snapshot, grant, plan] = await Promise.all([
       readData(userId, db),
-      voiceCredit(userId),
+      voiceGrant(userId),
       getPlan(userId),
     ]);
     if (!snapshot.data.profile.ready || !snapshot.data.profile.ai)
       return denied();
+    const { credit } = grant;
     const pulse = () =>
       voiceLedger(userId, credit, budget, { action: "heartbeat", id });
     const state = await pulse();
@@ -88,7 +81,7 @@ export async function POST(req: Request) {
     // between providers. No context from a previous revision is reusable.
     async function stillActive() {
       signal.throwIfAborted();
-      const [now, profile, currentPlan] = await Promise.all([
+      const [now, profile, currentPlan, currentGrant] = await Promise.all([
         pulse(),
         db
           .from("profiles")
@@ -96,6 +89,7 @@ export async function POST(req: Request) {
           .eq("user_id", userId)
           .maybeSingle(),
         getPlan(userId),
+        voiceGrant(userId),
       ]);
       if (
         now.error ||
@@ -107,7 +101,8 @@ export async function POST(req: Request) {
         now.session.id !== id ||
         profile.error ||
         profile.data?.revision !== snapshot.revision ||
-        currentPlan !== plan
+        currentPlan !== plan ||
+        !sameGrant(currentGrant, grant)
       )
         throw Error("VOICE_CLOSED");
       signal.throwIfAborted();
@@ -115,52 +110,30 @@ export async function POST(req: Request) {
     return await withUsageBudget(
       {
         id: key,
+        session: id,
         userId,
         plan,
         tier:
           credit.plan === "free" && plan === "premium" ? "trial" : credit.plan,
         feature: "voice",
       },
-      () =>
-        withVoiceBudget(async () => {
-          await stillActive();
-          const user = (await transcribe(audio, config, signal)).trim();
-          if (
-            !user ||
-            user.length > 600 ||
-            /^\[?(?:bruit|silence|musique)\]?[.!]?$/iu.test(user)
-          )
-            return silence();
-          try {
-            const result = await voiceAnswer(
-              input,
-              context,
-              user,
-              Math.ceil((expires - Date.now()) / 1000),
-              async (system, prompt) => {
-                await stillActive();
-                return directReply(system, prompt, signal);
-              },
-            );
-            if (result.stop || result.finish) {
+      async () =>
+        reply(
+          await runVoiceTurn({
+            input,
+            context,
+            config,
+            expires,
+            signal,
+            stillActive,
+            finish: async () => {
               await voiceLedger(userId, credit, budget, {
                 action: "finish",
                 id,
               });
-              return reply({ user, ...result, audio: "" });
-            }
-            signal.throwIfAborted();
-            const speech = await synthesize(result.answer, signal, stillActive);
-            await stillActive();
-            return reply({ user, ...result, audio: speech });
-          } catch {
-            // Preserve the learner’s own words after a model or synthesis failure.
-            // Never replay a provider call or publish a partial reply as spoken.
-            await stillActive();
-            await voiceLedger(userId, credit, budget, { action: "finish", id });
-            return reply({ user, answer: "", audio: "" });
-          }
-        }),
+            },
+          }),
+        ),
     );
   } catch (error) {
     return error instanceof InvalidInput

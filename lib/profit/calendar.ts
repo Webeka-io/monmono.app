@@ -111,3 +111,45 @@ export function periods(input: Filters, now = new Date()) {
     partial: to === today,
   };
 }
+
+const page = z
+  .string()
+  .regex(/^[1-9]\d{0,6}$/)
+  .transform(Number);
+const learnerFilters = filters.extend({
+  tier: z.enum(["free", "trial", "pilot", "premium"]).optional(),
+  feature: z
+    .enum(["chat", "analysis", "transcribe", "oral", "voice"])
+    .optional(),
+  model: z
+    .string()
+    .regex(/^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,99}$/)
+    .optional(),
+  state: z.enum(["actual", "estimated", "incomplete", "pending"]).optional(),
+  search: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^(?:(?:MM-)?[0-9A-F]{1,16}|SANS-COMPTE)$/)
+    .optional(),
+  sort: z
+    .enum(["cost", "reference", "revenue", "margin", "rate", "fees"])
+    .default("cost"),
+  order: z.enum(["asc", "desc"]).default("desc"),
+  page: page.optional().default(1),
+  detail: z
+    .string()
+    .regex(/^(?:MM-[0-9A-F]{16}|SANS-COMPTE)$/)
+    .optional(),
+  detailPage: page.optional(),
+  format: z.literal("csv").optional(),
+});
+export type LearnerQuery = z.output<typeof learnerFilters>;
+export function parseLearnerFilters(url: URL) {
+  if (new Set(url.searchParams.keys()).size !== url.searchParams.size)
+    throw new SyntaxError();
+  const query = learnerFilters.parse(Object.fromEntries(url.searchParams));
+  if ((query.detail && query.format) || (query.detailPage && !query.detail))
+    throw new SyntaxError();
+  return query;
+}

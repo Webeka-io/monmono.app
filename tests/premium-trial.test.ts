@@ -26,7 +26,29 @@ test("Essai · sept fois 24 heures à partir de la création, même au changemen
   assert.equal(trialUntil(late, env, last), null);
 });
 
-test("Essai · configuration incorrecte, anciens comptes, identité douteuse et abonnement", () => {
+test("Essai · un compte gratuit antérieur au lancement dispose de sept jours à partir du lancement", () => {
+  const existing = {
+    ...user,
+    created_at: "2027-03-26T13:59:59.999Z",
+    email_confirmed_at: "2027-03-26T13:59:59.999Z",
+  };
+  const end = "2027-04-02T14:00:00.000Z";
+  assert.equal(trialUntil(existing, env, first - 1), null);
+  assert.equal(trialUntil(existing, env, first), end);
+  assert.equal(trialUntil(existing, env, Date.parse(end) - 1), end);
+  assert.equal(trialUntil(existing, env, Date.parse(end)), null);
+  const later = {
+    ...user,
+    created_at: "2027-03-27T14:00:00Z",
+    email_confirmed_at: "2027-03-27T14:00:00Z",
+  };
+  assert.equal(
+    trialUntil(later, env, Date.parse(later.created_at)),
+    "2027-04-03T14:00:00.000Z",
+  );
+});
+
+test("Essai · configuration incorrecte, identité douteuse et abonnement", () => {
   for (const raw of [
     undefined,
     "",
@@ -42,7 +64,6 @@ test("Essai · configuration incorrecte, anciens comptes, identité douteuse et 
   for (const account of [
     null,
     { ...user, email: undefined },
-    { ...user, created_at: "2027-03-26T13:59:59.999Z" },
     { ...user, created_at: "2027-03-26T14:00:01.000Z" },
     { ...user, created_at: "malformed" },
     { ...user, email_confirmed_at: undefined },

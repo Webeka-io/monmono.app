@@ -134,7 +134,7 @@ async function main() {
     status.items.filter((i) => i.state === "demo").length,
     "· Coût voix (€)",
     status.spent,
-    "· OpenAI (USD)",
+    "· Rédaction et recherche (USD)",
     status.spentUSD,
   );
 }

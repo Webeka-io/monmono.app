@@ -298,6 +298,7 @@ export function useCall(user: string, ai: boolean) {
         !Number.isInteger(data.seconds) ||
         data.seconds <= 0 ||
         data.seconds !== info.maxSeconds ||
+        "token" in data ||
         data.mode !== info.mode
       ) {
         end(
@@ -313,11 +314,9 @@ export function useCall(user: string, ai: boolean) {
         mode: target.mode,
         stream,
         context: data.context,
-        token: data.token,
-        direct:
-          audio && !data.token
-            ? { audio, target, confirm: () => connected(run) }
-            : undefined,
+        direct: audio
+          ? { audio, target, confirm: () => connected(run) }
+          : undefined,
         seconds: data.seconds,
         userId: user,
         id: data.id,

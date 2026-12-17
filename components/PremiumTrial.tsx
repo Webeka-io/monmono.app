@@ -21,8 +21,8 @@ export function PremiumTrial({ until }: { until?: string }) {
         )}
       </strong>{" "}
       Sans carte ni prélèvement. À la fin de l’essai, tu retrouves
-      automatiquement la formule gratuite. Les appels à Paco restent limités à{" "}
-      {offer.free / 60} minutes à vie, essai compris.
+      automatiquement la formule gratuite. Quand les appels à Paco sont
+      disponibles, tu as droit à {offer.free / 60} minutes à vie, essai compris.
     </>
   );
 }

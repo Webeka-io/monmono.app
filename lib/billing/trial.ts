@@ -20,8 +20,8 @@ export function trialOpen(env: Env = process.env, now = Date.now()) {
   return launch(env) <= now;
 }
 
-// Only the Auth server owns these timestamps. A profile edit, a later email
-// confirmation or a new login must never restart the original seven days.
+// Existing students start at launch. Later signups start at account creation.
+// Neither a new session nor a profile edit can renew the grant.
 export function trialUntil(
   user: VerifiedUser | null,
   env: Env = process.env,
@@ -35,9 +35,9 @@ export function trialUntil(
   )
     return null;
   const created = Date.parse(user.created_at);
-  const end = created + offer.trialDays * 86400000;
-  return created >= launch(env) &&
-    created <= now &&
+  const begins = Math.max(created, launch(env));
+  const end = begins + offer.trialDays * 86400000;
+  return begins <= now &&
     Date.parse(user.email_confirmed_at!) <= now &&
     now < end
     ? new Date(end).toISOString()

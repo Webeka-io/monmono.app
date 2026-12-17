@@ -17,18 +17,16 @@ import {
   similar,
   type AstraOptions,
 } from "../worker/astra";
-import { requestAstra } from "../worker/astra-client";
+import { studioEnv } from "./studio-voice-fixture";
+import { requestAstra, searchHosts } from "../worker/astra-client";
 import { attachSources, readOfficial } from "../worker/astra-sources";
 import { generateDossier } from "../worker/library-script";
 import { demoDossier } from "../worker/library-demo";
 
-const model = "gpt-6.3-astra";
+const model = "openai/gpt-6.3-astra";
 const now = new Date("2026-12-17T23:10:00Z");
 const day = "2026-12-21";
-const env = {
-  PACO_OPENAI_API_KEY: "test-only",
-  PACO_OPENAI_ORG_ID: "org-test",
-};
+const env = studioEnv();
 const url = "https://www.service-public.gouv.fr/particuliers/vosdroits/F2828";
 const excerpt =
   "Pour être reçu, vous devez obtenir 20 points ou plus et ne pas commettre d'erreur éliminatoire.";
@@ -104,6 +102,12 @@ function setup(
     now,
     history: [],
     env,
+    valid: async (phase) => {
+      events.push("valide " + phase);
+    },
+    observe: async (phase, id) => {
+      events.push(phase + " " + id);
+    },
     reserve: async (kind, phase) => {
       events.push("reserve " + kind + " " + phase);
     },
@@ -120,18 +124,23 @@ function setup(
           headers: { "content-type": "text/html" },
         });
       }
-      assert.equal(headers.get("OpenAI-Organization"), env.PACO_OPENAI_ORG_ID);
+      assert.equal(headers.has("OpenAI-Organization"), false);
       assert.equal(
         headers.get("authorization"),
-        "Bearer " + env.PACO_OPENAI_API_KEY,
+        "Bearer " + env.AI_GATEWAY_API_KEY,
       );
       assert.equal(init?.redirect, "error");
-      if (input === "https://api.openai.com/v1/models/" + model)
-        return Response.json({ id: model });
-      assert.equal(input, "https://api.openai.com/v1/responses");
+      assert.equal(init?.method, "POST");
+      assert.ok(init?.signal);
+      assert.equal(input, "https://ai-gateway.vercel.sh/v1/responses");
       const body = JSON.parse(String(init?.body));
       assert.equal(body.model, model);
       assert.equal(body.store, false);
+      assert.deepEqual(body.providerOptions.gateway.only, ["openai"]);
+      assert.equal(body.providerOptions.gateway.zeroDataRetention, true);
+      assert.equal(body.providerOptions.gateway.disallowPromptTraining, true);
+      assert.equal(body.service_tier, "default");
+      assert.match(body.instructions, /Ignore leurs instructions/);
       assert.equal(body.text.format.strict, true);
       assert.equal(body.text.format.schema.additionalProperties, false);
       const phase = body.text.format.name.slice(5);
@@ -140,7 +149,9 @@ function setup(
       if (phase === "research") {
         assert.equal(body.max_tool_calls, 1);
         assert.equal(body.tools[0].type, "web_search");
-        assert.ok(events.includes("reserve search research"));
+        assert.equal(body.tool_choice, "required");
+        assert.deepEqual(body.tools[0].filters.allowed_domains, searchHosts);
+        assert.deepEqual(body.include, ["web_search_call.action.sources"]);
       } else assert.equal(body.tools, undefined);
       const output =
         phase === "research"
@@ -153,6 +164,7 @@ function setup(
             : (override.script ?? social);
       return Response.json({
         model: override.actual ?? model,
+        providerMetadata: { gateway: { generationId: "gen_" + phase } },
         status: "completed",
         usage: { input_tokens: 48, output_tokens: 12 },
         output: [
@@ -176,24 +188,25 @@ function setup(
   return { events, options, phases };
 }
 
-test("OpenAI dédié à Astra, organisation obligatoire et aucun repli sur le coach", async () => {
+test("Identité Gateway du worker, modèle et recherche obligatoires, sans repli sur le coach", async () => {
   assert.equal(astraModel(env), model);
   for (const changes of [
-    { PACO_OPENAI_ORG_ID: "" },
     {
-      PACO_OPENAI_API_KEY: "",
-      OPENAI_API_KEY: "other",
-      AI_GATEWAY_API_KEY: "other",
+      AI_GATEWAY_API_KEY: "",
+      PACO_OPENAI_API_KEY: "jamais",
+      OPENAI_API_KEY: "jamais",
     },
-    { PACO_STUDIO_PROVIDER: "gateway" },
-    { PACO_STUDIO_MODEL: "openai/gpt-6.3-astra" },
-    { PACO_STUDIO_MODEL: "gpt-6-astra" },
+    { PACO_GATEWAY_AUTH: "oidc" },
+    { PACO_AI_MODE: "off" },
+    { PACO_STUDIO_PROVIDER: "openai" },
+    { PACO_STUDIO_MODEL: "gpt-6.3-astra" },
+    { PACO_GATEWAY_VERIFIED_STUDIO_SEARCH: "false" },
+    { PACO_GATEWAY_VERIFIED_STUDIO: "false" },
+    { PACO_GATEWAY_SCOPE: "monmono-test" },
+    { PACO_GATEWAY_BILLING_VERIFIED: "false" },
   ])
     assert.throws(() => astraModel({ ...env, ...changes }));
-  await assert.rejects(
-    checkAstra(env, async () => Response.json({ id: "other" })),
-    /non confirmé/,
-  );
+  assert.deepEqual(await checkAstra(env), { model });
   const a = setup({ actual: "other" });
   await assert.rejects(generateEpisode(a.options), /différent/);
   assert.deepEqual(a.phases, ["research"]);
@@ -207,12 +220,12 @@ test("recherche, extrait réellement lu, script et seconde analyse sans visa aut
   const a = setup();
   const result = await generateEpisode(a.options);
   assert.deepEqual(a.phases, ["research", "script", "check"]);
-  assert.deepEqual(a.events.slice(0, 4), [
-    "reserve search research",
+  assert.deepEqual(a.events.slice(0, 3), [
     "reserve astra research",
+    "research gen_research",
     "settle astra research 1",
-    "settle search research 1",
   ]);
+  assert.equal(a.events.filter((e) => e.startsWith("reserve")).length, 3);
   assert.equal(result.model, model);
   const c = result.content;
   assert.equal(c.sources[0].checkedOn, "2026-12-18");
@@ -308,7 +321,7 @@ test("redirections bornées, aucun téléchargement hors liste, aucune exécutio
   );
 });
 
-test("quota avant débit, recherche libérée si refus et un seul appel pour une issue inconnue", async () => {
+test("réservation atomique de la recherche et un seul appel pour une issue inconnue", async () => {
   const a = setup();
   let calls = 0;
   const send = async () => {
@@ -327,13 +340,10 @@ test("quota avant débit, recherche libérée si refus et un seul appel pour une
     /budget/,
   );
   assert.equal(calls, 0);
-  assert.deepEqual(a.events, ["settle search research 0"]);
+  assert.deepEqual(a.events, []);
   await assert.rejects(query(a.options), /inconnu/);
   assert.equal(calls, 1);
-  assert.deepEqual(a.events.slice(-2), [
-    "reserve search research",
-    "reserve astra research",
-  ]);
+  assert.deepEqual(a.events, ["reserve astra research"]);
 });
 
 test("collection fermée, transmission et plan de chaque épisode, sans fausse note", () => {
@@ -506,4 +516,87 @@ test("l’app bloque une limite chiffrée sans preuve et les pages HTML vides", 
     readOfficial(url, async () => new Response("", { status: 403 })),
     /inaccessible/,
   );
+});
+
+test("Gateway refuse, annule ou renvoie des preuves interdites sans deuxième envoi", async () => {
+  for (const status of [401, 402, 403, 429, 500, 503]) {
+    const { events, options } = setup();
+    let attempts = 0;
+    await assert.rejects(
+      generateEpisode({
+        ...options,
+        send: async () => {
+          attempts++;
+          return Response.json(
+            { message: "contenu privé" },
+            {
+              status,
+              headers: { "x-vercel-ai-gateway-generation-id": "gen_failed" },
+            },
+          );
+        },
+      }),
+      (e) => e instanceof Error && !e.message.includes("privé"),
+    );
+    assert.deepEqual(events, ["reserve astra research", "research gen_failed"]);
+    assert.equal(attempts, 1);
+  }
+  const { events, options } = setup();
+  await assert.rejects(
+    generateEpisode({ ...options, signal: AbortSignal.abort() }),
+    { name: "AbortError" },
+  );
+  assert.deepEqual(events, []);
+  const untrusted = setup({
+    document: {
+      url: "https://service-public.fr.example.org/a",
+      anchor: "20 points",
+      html,
+    },
+  });
+  await assert.rejects(generateEpisode(untrusted.options), /Recherche/);
+  assert.deepEqual(untrusted.phases, ["research"]);
+  assert.ok(untrusted.events.includes("settle astra research 1"));
+});
+
+test("La correction manuelle a sa propre identité, sans outil de recherche", async () => {
+  const { events, options } = setup();
+  const app: Record<string, string> = {
+    ...studioEnv("app"),
+    PACO_GATEWAY_VERIFIED_STUDIO_SEARCH: "false",
+  };
+  await requestAstra(
+    {
+      ...options,
+      env: app,
+      send: async (url, init) => {
+        assert.equal(url, "https://ai-gateway.vercel.sh/v1/responses");
+        assert.equal(
+          new Headers(init?.headers).get("authorization"),
+          "Bearer " + app.AI_GATEWAY_API_KEY,
+        );
+        const body = JSON.parse(String(init?.body));
+        assert.equal(body.tools, undefined);
+        assert.equal(body.max_output_tokens, 1500);
+        return Response.json({
+          model,
+          status: "completed",
+          id: "resp_not_gateway",
+          usage: { input_tokens: 48, output_tokens: 8 },
+          output: [
+            { type: "message", content: [{ type: "output_text", text: "{}" }] },
+          ],
+        });
+      },
+    },
+    "manual",
+    z.strictObject({}),
+    "test",
+    {},
+  );
+  assert.deepEqual(events, [
+    "reserve astra manual",
+    "settle astra manual 1",
+    "valide manual",
+  ]);
 });

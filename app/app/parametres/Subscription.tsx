@@ -126,7 +126,7 @@ export function Subscription({
   const focus = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  const quotas = usePacoQuotas(userId);
+  const quotas = usePacoQuotas(userId, !billing.balancesOffline);
   const item = isOffer(billing.offerCode) ? catalogue[billing.offerCode] : null;
   const end = billing.end && date(billing.end) ? parisTime(billing.end) : null;
   const current = billing.active || billing.subscribed;
@@ -339,7 +339,9 @@ export function Subscription({
                 <p>Tu bénéficies aussi de l’accès pilote.</p>
               )}
             </div>
-            <Balance key={billing.end} userId={userId} />
+            {!billing.balancesOffline && (
+              <Balance key={billing.end} userId={userId} />
+            )}
           </div>
           {trial && (
             <p>
@@ -386,16 +388,18 @@ export function Subscription({
                 : "Défi du jour, bilan écrit et dernier objectif."}{" "}
             </p>
           )}
-          <div className="stack">
-            <h3>Tes soldes avec Paco</h3>
-            <PacoBalance quotas={quotas} />
-            <p className="muted">
-              Les heures sont celles de Paris. La première limite atteinte
-              s’applique, sans report. Une dictée de 90 secondes maximum est
-              distincte d’un appel en direct. Tu peux toujours écrire ton bilan
-              à la main.
-            </p>
-          </div>
+          {!billing.balancesOffline && (
+            <div className="stack">
+              <h3>Tes soldes avec Paco</h3>
+              <PacoBalance quotas={quotas} />
+              <p className="muted">
+                Les heures sont celles de Paris. La première limite atteinte
+                s’applique, sans report. Une dictée de 90 secondes maximum est
+                distincte d’un appel en direct. Tu peux toujours écrire ton
+                bilan à la main.
+              </p>
+            </div>
+          )}
           {(portalError || (current && !billing.portal)) && (
             <p role="status">
               Le portail de facturation est indisponible. Tu peux toujours gérer

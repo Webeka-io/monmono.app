@@ -1,6 +1,7 @@
+import { quotasOffline } from "@/lib/billing/policy";
 import { availability } from "@/lib/ai/costs";
 import { quotaSummary } from "@/lib/access";
-import { audioConfig } from "@/lib/ai/audio";
+import { audioConfig } from "@/lib/ai/audio-config";
 import { gatewaySettings } from "@/lib/ai/config";
 import { authorized, json, failure } from "@/lib/ai/server";
 
@@ -9,6 +10,7 @@ export function GET(req: Request) {
   return authorized(req, async ({ userId }) => {
     if (req.headers.get("x-student") !== userId || new URL(req.url).search)
       return failure("Vérifie ton compte.", 403);
+    if (quotasOffline()) return json({ available: false });
     const [summary, budget] = await Promise.all([
       quotaSummary(userId),
       availability(),

@@ -5,7 +5,7 @@ import { proofHeaders, ProviderIssue } from "@/lib/ai/issues";
 import { audioConfig, inspectAudio, transcribe } from "@/lib/ai/audio";
 import { authorized, consent, failure, json, reserve } from "@/lib/ai/server";
 import { boundedBody, InvalidInput } from "@/lib/ai/request";
-import { getPlan, permissions } from "@/lib/access";
+import { AccessError, getPlan, permissions } from "@/lib/access";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,17 +29,15 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   return authorized(req, async (account) => {
+    const snapshot = await consent(account);
     if (
       req.headers.get("x-student") !== account.userId ||
-      !(await consent(account))
+      !snapshot?.data.profile.ready
     ) {
       return failure("Vérifie ton compte et tes préférences IA.", 403);
     }
     const config = audioConfig();
-    if (!config)
-      throw new ProviderIssue(
-        process.env.OPENAI_API_KEY ? "model" : "configuration",
-      );
+    if (!config) throw new ProviderIssue("configuration");
     const requestId = z
       .uuid()
       .nullable()
@@ -67,11 +65,31 @@ export async function POST(req: Request) {
       new Uint8Array(await audio.data.arrayBuffer()),
     );
     try {
-      if (!(await consent(account))) throw new InvalidInput();
+      const verify = async () => {
+        req.signal.throwIfAborted();
+        const [current, plan] = await Promise.all([
+          consent(account),
+          getPlan(account.userId),
+        ]);
+        const rights = permissions(plan);
+        if (
+          !rights.voice ||
+          !rights.perMinute ||
+          !current ||
+          current.revision !== snapshot.revision ||
+          plan !== usage.plan
+        )
+          throw new AccessError(
+            403,
+            "Tes droits ou tes préférences ont changé. Vérifie ton compte.",
+          );
+        req.signal.throwIfAborted();
+      };
+      await verify();
       const text = await withUsageBudget(usage, () =>
         transcribe(audio, config, req.signal),
       );
-      req.signal.throwIfAborted();
+      await verify();
       await usage.commit(Math.ceil(audio.duration));
       return json({ text }, 200, proofHeaders("transcribe", config.model));
     } catch (e) {

@@ -86,17 +86,20 @@ export async function voiceAnswer(
     user: redact(user),
   });
   const answer = (await generate(system, prompt)).trim().normalize("NFC");
-  if (
+  return { answer: validReply(answer, gearbox === "auto") ? answer : noSource };
+}
+
+// The metered generation checks the same guard before accepting its output.
+export function validReply(answer: string, automatic: boolean) {
+  return !(
     !answer ||
     answer.length > 240 ||
     /[\p{Cc}\p{Cf}]/u.test(answer) ||
-    !safeSentence(answer, gearbox === "auto") ||
+    !safeSentence(answer, automatic) ||
     voiceGuard(answer) ||
     answer.split("?").length > 2 ||
     /\b(?:tourne|avance|accelere|freine|depasse|double|recule|engage.toi|change de voie)\b/.test(
       fold(answer),
     )
-  )
-    return { answer: noSource };
-  return { answer };
+  );
 }

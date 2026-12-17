@@ -123,7 +123,7 @@ export function internalPath(next: unknown) {
     return next;
   if (
     typeof next === "string" &&
-    (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget))?$/.test(
+    (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget|make=connexion))?$/.test(
       next,
     ) ||
       next === "/app/videos" ||

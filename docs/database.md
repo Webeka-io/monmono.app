@@ -1,5 +1,7 @@
 # Données et contrôle d’accès
 
+**Gateway et coûts par élève.** Pour la structure Mon Mono de décembre 2026, suivre [la procédure de comparaison, sauvegarde et reprise](gateway-monmono.md). Le [contrôle de catalogue](../supabase/gateway-tests/compare.sql) se limite aux métadonnées. Les scripts de test voisins nécessitent un cluster jetable isolé. Ne jamais les exécuter sur un projet distant.
+
 ## Installation et mise à niveau
 
 Le [Studio Paco](studio-paco.md) ajoute une troisième migration, `20261216000100_studio.sql`, dans un schéma privé distinct. Le schéma `studio` doit rester exclu de la Data API. La quatrième migration, `20261216000200_practice.sql`, apporte l'entraînement V2 aux comptes élèves. Elle dépend des deux migrations de 2026-07, sans dépendance au Studio.

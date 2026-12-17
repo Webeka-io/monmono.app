@@ -46,7 +46,7 @@ Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). 
 | Comptes | `APP_URL`, `SUPABASE_ENV`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` côté serveur |
 | Preview | `SUPABASE_ENV=preview` et `SUPABASE_PREVIEW_PROJECT_REF` correspondant au sous-domaine du projet de test |
 | Pilote | `PILOT_ENABLED=true` et droit individuel. `PILOT_ANALYTICS=false` suspend la collecte. La participation demande aussi l’accord de l’élève |
-| IA | [Coach OpenAI direct](docs/ai.md), [priorité donnée à Paco après accord](docs/parcours-ia.md) et [soldes par formule](docs/quotas.md). Aucun basculement automatique en cas d’échec |
+| IA | [Coach via Gateway](docs/ai.md), [activation et IA par élève](docs/gateway-monmono.md), [priorité donnée à Paco après accord](docs/parcours-ia.md) et [soldes par formule](docs/quotas.md). Aucun basculement automatique en cas d’échec |
 | Vocal | [Appels](docs/paco-vocal.md) par tours avec transcription, réponse et voix. La dictée indépendante reste limitée à 90 s et 4 Mo par défaut |
 | Stripe | `STRIPE_MODE=off` et ventes fermées par défaut. [Guide de production directe](docs/stripe-production.md), [environnement isolé](docs/stripe-demarrage.md) et [facturation](docs/billing.md) |
 | Exploitation | [Préparation du lancement](docs/lancement.md), [rentabilité](docs/rentabilite.md) et [rapprochement](docs/rapprochement.md) |

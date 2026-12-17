@@ -497,11 +497,12 @@ function Overview({
         <div className="tile stack tight">
           <strong>Plafonds du lot entier</strong>
           <small>
-            OpenAI · {amount(data.spentUSD)} / {amount(data.limits.usd)} USD
+            Rédaction et recherche · {amount(data.spentUSD)} /{" "}
+            {amount(data.limits.usd)} USD
           </small>
           <small>
-            ElevenLabs · {amount(data.credits)} / {amount(data.limits.credits)}{" "}
-            crédits ({amount(data.spent)} €)
+            Voix · {amount(data.credits)} / {amount(data.limits.credits)}{" "}
+            caractères ({amount(data.spent)} €)
           </small>
           <small>
             Coûts estimés, réservations incluses · {data.pending} à rapprocher
@@ -517,10 +518,14 @@ function Overview({
           recherches
         </p>
         <p>
-          OpenAI · {amount(estimate.usd)} USD si chaque appel atteint son
-          maximum, hors reprise. Le coût réel varie. Le service vérifie le
-          budget avant chaque appel et s’arrête avant de dépasser{" "}
-          {amount(data.limits.usd)} USD ou tout plafond plus bas.
+          Gateway ·{" "}
+          {estimate.usd === null
+            ? "tarifs de rédaction ou de recherche absents"
+            : amount(estimate.usd) +
+              " USD maximum hors reprise pour le texte et la recherche"}
+          . Le coût réel varie. Le service vérifie le budget avant chaque appel
+          et s’arrête avant de dépasser {amount(data.limits.usd)} USD ou tout
+          plafond plus bas.
         </p>
         <p>
           Voix ·{" "}
@@ -542,7 +547,7 @@ function Overview({
             onClick={() => {
               if (
                 confirm(
-                  "Autoriser cette production privée dans les plafonds configurés ? Elle peut consommer des crédits Astra et ElevenLabs.",
+                  "Autoriser cette production privée dans les plafonds configurés ? Elle peut consommer des crédits Gateway.",
                 )
               )
                 void run({ action: data.active ? "resume" : "start" });

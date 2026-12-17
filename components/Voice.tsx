@@ -26,7 +26,10 @@ function close(capture: Capture | null) {
   window.clearInterval(counter);
   window.clearTimeout(stopTimer);
   if (recorder.state !== "inactive") recorder.stop();
-  stream.getTracks().forEach((track) => track.stop());
+  stream.getTracks().forEach((track) => {
+    track.onended = null;
+    track.stop();
+  });
 }
 
 type Dictation = {
@@ -65,6 +68,7 @@ function RecordVoice({
   const playback = useRef<HTMLAudioElement>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const transcription = useRef<AbortController | null>(null);
   useEffect(() => {
     onActive?.(pending || recording || !!clip);
     return () => onActive?.(false);
@@ -154,10 +158,16 @@ function RecordVoice({
         250,
       );
       capture.current = { recorder, stream, counter, stopTimer };
-      recorder.onerror = () => {
+      const interrupted = () => {
+        if (capture.current?.recorder !== recorder) return;
         finish();
         setError("Enregistrement interrompu. Réessaie ou écris ton récit.");
       };
+      recorder.onerror = interrupted;
+      for (const track of stream.getAudioTracks()) {
+        if (track.readyState !== "live") return interrupted();
+        track.onended = interrupted;
+      }
       recorder.ondataavailable = ({ data }) => {
         size += data.size;
         if (size > limits.bytes) {
@@ -170,6 +180,10 @@ function RecordVoice({
         }
       };
       recorder.onstop = () => {
+        if (
+          !stream?.getAudioTracks().some((track) => track.readyState === "live")
+        )
+          return interrupted();
         finish();
         if (parts.length)
           setClip({
@@ -191,12 +205,21 @@ function RecordVoice({
   }
 
   async function send() {
-    if (exhausted || !clip || pending) return;
+    if (
+      exhausted ||
+      !clip ||
+      pending ||
+      transcription.current ||
+      !controller.current
+    )
+      return;
     setPending(true);
     setError("");
     const form = new FormData();
     form.set("audio", clip.blob, "vocal");
-    const signal = controller.current?.signal;
+    const request = new AbortController();
+    transcription.current = request;
+    const signal = AbortSignal.any([controller.current.signal, request.signal]);
     try {
       const res = await fetch("/api/transcribe", {
         method: "POST",
@@ -205,19 +228,23 @@ function RecordVoice({
         signal,
       });
       const reply = await res.json();
-      if (res.ok && reply.text) {
-        if (!signal?.aborted) {
-          onText(reply.text);
-          setClip(null);
-        }
+      if (signal.aborted) return;
+      if (res.ok && typeof reply.text === "string" && reply.text.trim()) {
+        onText(reply.text);
+        setClip(null);
       } else setError(reply.error || "Transcription indisponible.");
     } catch {
-      if (!signal?.aborted)
+      if (!signal.aborted)
         setError("Transcription interrompue. Réessaie ou écris ton récit.");
     } finally {
       form.delete("audio");
-      if (!signal?.aborted) refreshBalances();
-      setPending(false);
+      if (transcription.current === request) {
+        transcription.current = null;
+        if (!signal.aborted) {
+          refreshBalances();
+          setPending(false);
+        }
+      }
     }
   }
 
@@ -233,8 +260,10 @@ function RecordVoice({
               <p className="muted tw:text-sm">
                 À l’arrêt uniquement. Enregistre jusqu’à {limits.seconds} s (
                 {(limits.bytes / 1e6).toLocaleString("fr-FR")} Mo). À ta
-                demande, OpenAI transcrira ton vocal en français. Mon Mono ne
-                conserve pas le son. Tu pourras corriger le texte.
+                demande, OpenAI transcrit ton vocal en français via Vercel AI
+                Gateway. Mon Mono ne garde pas le son. Les prestataires ont
+                leurs propres règles de conservation. Tu pourras corriger le
+                texte.
               </p>
               <button
                 type="button"
@@ -292,13 +321,17 @@ function RecordVoice({
                 <button
                   type="button"
                   className="secondary"
-                  disabled={pending}
                   onClick={() => {
+                    transcription.current?.abort();
+                    transcription.current = null;
+                    setPending(false);
                     setClip(null);
                     setError("");
+                    if (pending) refreshBalances();
                   }}
                 >
-                  <Trash2 size={16} /> Effacer et recommencer
+                  <Trash2 size={16} />{" "}
+                  {pending ? "Annuler et effacer" : "Effacer et recommencer"}
                 </button>
               </div>
             </>

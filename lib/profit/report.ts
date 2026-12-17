@@ -11,6 +11,7 @@ import type {
   Expense,
 } from "./contracts";
 import { Fraction, micros, prorate, sum } from "./math";
+import { consumed, retained, costTotals, sessionDuration } from "./retained";
 export type * from "./contracts";
 
 const day = 86400000;
@@ -133,18 +134,24 @@ function spanMonths(start: number, end: number) {
 function usageByFeature(costs: AICost[]): Report["usage"] {
   return [...new Set(costs.map((v) => v.feature))].sort().map((feature) => {
     const rows = costs.filter((v) => v.feature === feature);
-    const users = new Map<string, number>(),
+    const users = new Map<string, AICost[]>(),
       capped = new Set<string>();
     for (const item of rows) {
-      if (!item.account) continue;
-      users.set(
-        item.account,
-        (users.get(item.account) ?? 0) + (item.units ?? 1),
-      );
+      if (!item.account || !consumed(item)) continue;
+      if (!users.has(item.account)) users.set(item.account, []);
+      users.get(item.account)!.push(item);
       if (item.capped) capped.add(item.account);
     }
-    const samples = [...users.values()].sort((a, b) => a - b);
-    const allUsers = rows.every((v) => !!v.account);
+    const volumes = [...users.values()].map((items) =>
+      feature === "voice" && items.some((r) => r.transport !== undefined)
+        ? sessionDuration(items, items)
+        : sum(items.map((r) => r.units ?? 1)).round(),
+    );
+    const samples = volumes
+      .filter((n): n is number => n !== null)
+      .sort((a, b) => a - b);
+    const allUsers =
+      rows.every((v) => !!v.account) && samples.length === users.size;
     return {
       feature,
       micros: partial(rows.map((v) => v.micros)),
@@ -154,7 +161,7 @@ function usageByFeature(costs: AICost[]): Report["usage"] {
         ? (samples[Math.ceil((samples.length * 95) / 100) - 1] ?? null)
         : null,
       cappedPct:
-        allUsers && rows.every((v) => v.capped !== undefined)
+        allUsers && rows.every((v) => v.capped != null)
           ? percent(capped.size, users.size)
           : null,
     };
@@ -198,7 +205,12 @@ function cohortRows(
       instant(item.at) >= (beginning.get(item.account) ?? Infinity) &&
       instant(item.at) < end
     )
-      add(item.account, item.micros === null ? null : -item.micros);
+      add(
+        item.account,
+        item.state === "incomplete" || item.micros === null
+          ? null
+          : -item.micros,
+      );
   }
   return [...groups].map(([month, accounts]) => {
     const n = [...accounts].filter((a) => retained.has(a)).length;
@@ -208,10 +220,11 @@ function cohortRows(
       retained: n,
       retentionPct: percent(n, accounts.size),
       observedMargin:
-        costCoverageStart &&
-        [...accounts].some(
-          (a) => beginning.get(a)! < instant(costCoverageStart),
-        )
+        costCoverageStart === null ||
+        (costCoverageStart &&
+          [...accounts].some(
+            (a) => beginning.get(a)! < instant(costCoverageStart),
+          ))
           ? null
           : partial([...accounts].map((a) => margin.get(a) ?? null)),
     };
@@ -227,18 +240,13 @@ function estimate(
 }
 const meta = (raw?: string | null) => raw?.toLowerCase() === "meta";
 
-/** Server-side aggregate. The caller has already enforced the account,
- * environment and admin scope. Neither IDs nor customer references escape. */
-export function report(facts: Facts, period: Period): Report {
+// The global and per-learner views must use the same service periods,
+// refunds, first-payment channel, fee rounding and cost revisions.
+// Contains PRIVATE join keys. Never serialize this intermediate result.
+export function periodFacts(facts: Facts, period: Period) {
   const start = instant(period.start),
-    end = instant(period.end),
-    close = end - 1;
+    end = instant(period.end);
   const window = (iso: string) => instant(iso) >= start && instant(iso) < end;
-  const optional = (iso?: string | null) => !!iso && window(iso);
-  const reasons = new Set<string>();
-  const coverage = facts.coverageStart && instant(facts.coverageStart) <= start;
-  if (!coverage)
-    reasons.add("Historique des paiements incomplet sur cette période.");
   const all = unique(facts.invoices)
     .filter(canPay)
     .sort((a, b) => instant(a.at) - instant(b.at) || a.id.localeCompare(b.id));
@@ -259,6 +267,113 @@ export function report(facts: Facts, period: Period): Report {
     buckets.get(account)?.findLast((v) => granted(v, at));
   const selected = all.filter(matches);
   const filtered = !!period.offer || !!period.channel;
+  const services = selected
+    .filter((v) => instant(v.start) < end && instant(v.end) > start)
+    .map((v) => ({ v, ...service(v, start, end) }));
+  const allCosts = unique(facts.ai)
+    .filter((item) => instant(item.at) < end)
+    .flatMap((raw) => {
+      const item = retained(raw);
+      // The ledger captures the tier at dispatch. A later purchase must
+      // never turn a free or trial operation into a subscription expense.
+      const paid =
+        item.account &&
+        (item.tier === "premium" || (!item.tier && item.plan !== "free"))
+          ? paidAt(item.account, instant(item.at))
+          : undefined;
+      const tier = item.tier ?? (paid ? "premium" : item.plan);
+      // A late refund can remove the qualifying invoice from paidAt.
+      // Keep the offer captured by the server before dispatch.
+      const offer =
+        tier === "premium" ? (item.offer ?? paid?.offer ?? null) : null;
+      if (period.offer && offer !== period.offer) return [];
+      if (
+        period.channel &&
+        (tier !== "premium" ||
+          !item.account ||
+          attributed.get(item.account) !== period.channel)
+      )
+        return [];
+      const plan: AICost["plan"] = tier === "trial" ? "free" : tier;
+      return [{ ...item, plan, tier, offer }];
+    });
+  const costs = allCosts.filter((v) => window(v.at));
+  const expenses = unique(facts.expenses)
+    .filter((row) => {
+      if (row.covered) return false;
+      if (row.category === "variable" && row.account && filtered) {
+        const paid = paidAt(row.account, instant(row.at));
+        return !!paid && matches(paid);
+      }
+      return (
+        !period.offer && (!period.channel || row.channel === period.channel)
+      );
+    })
+    .filter((row) =>
+      row.until
+        ? instant(row.at) < end && instant(row.until) > start
+        : window(row.at),
+    )
+    .map((row) => ({
+      ...row,
+      micros:
+        row.until && row.micros !== null
+          ? prorate(row.micros, instant(row.at), instant(row.until), start, end)
+          : row.micros,
+    }));
+  const costsCovered =
+    facts.costCoverageStart !== null &&
+    (!facts.costCoverageStart || instant(facts.costCoverageStart) <= start) &&
+    (!facts.costLoadedFrom || instant(facts.costLoadedFrom) <= start);
+  return {
+    start,
+    end,
+    window,
+    matches,
+    buckets,
+    first,
+    paidAt,
+    selected,
+    filtered,
+    services,
+    allCosts,
+    costs,
+    expenses,
+    costsCovered,
+  };
+}
+
+/** Server-side aggregate. The caller has already enforced the account,
+ * environment and admin scope. Neither IDs nor customer references escape. */
+export function report(
+  facts: Facts,
+  period: Period,
+  selection = periodFacts(facts, period),
+): Report {
+  const {
+    start,
+    end,
+    window,
+    matches,
+    buckets,
+    first,
+    paidAt,
+    selected,
+    filtered,
+    services,
+    allCosts,
+    costs,
+    expenses,
+    costsCovered,
+  } = selection;
+  const close = end - 1;
+  const optional = (iso?: string | null) => !!iso && window(iso);
+  const reasons = new Set<string>();
+  const coverage = facts.coverageStart && instant(facts.coverageStart) <= start;
+  if (!coverage)
+    reasons.add("Historique des paiements incomplet sur cette période.");
+  if (!costsCovered)
+    reasons.add("Historique des coûts IA incomplet sur cette période.");
   const activeAt = (at: number) =>
     [...buckets.keys()]
       .map((id) => paidAt(id, at))
@@ -294,9 +409,6 @@ export function report(facts: Facts, period: Period): Report {
   ]);
   const tax = capturedTax === null ? null : micros(capturedTax);
   const cash = micros(sum(captured.map((v) => v.gross)).round());
-  const services = selected
-    .filter((v) => instant(v.start) < end && instant(v.end) > start)
-    .map((v) => ({ v, ...service(v, start, end) }));
   const revenue = partial(services.map((v) => v.revenue)),
     fees = partial(services.map((v) => v.fee)),
     billing = partial(services.map((v) => v.billing));
@@ -313,38 +425,6 @@ export function report(facts: Facts, period: Period): Report {
   if (fees === null || billing === null || feesCash === null)
     reasons.add("Frais de paiement ou Stripe Billing en attente.");
   if (disputed) reasons.add("Litige à rapprocher, sans double déduction.");
-  const allCosts = unique(facts.ai)
-    .filter((item) => instant(item.at) < end)
-    .flatMap((item) => {
-      const paid = item.account
-        ? paidAt(item.account, instant(item.at))
-        : undefined;
-      if (filtered && (!paid || !matches(paid))) return [];
-      // A trial grants learning tools but does not constitute a sale.
-      const plan =
-        paid || item.plan === "premium"
-          ? ("premium" as const)
-          : item.plan === "pilot"
-            ? ("pilot" as const)
-            : ("free" as const);
-      return [{ ...item, plan, offer: paid?.offer ?? null }];
-    });
-  const costs = allCosts.filter((v) => window(v.at));
-  const expenses = unique(facts.expenses)
-    .filter((row) => !row.covered && !period.offer)
-    .filter((row) => !period.channel || row.channel === period.channel)
-    .filter((row) =>
-      row.until
-        ? instant(row.at) < end && instant(row.until) > start
-        : window(row.at),
-    )
-    .map((row) => ({
-      ...row,
-      micros:
-        row.until && row.micros !== null
-          ? prorate(row.micros, instant(row.at), instant(row.until), start, end)
-          : row.micros,
-    }));
   if (!expenses.length) reasons.add("Charges de la période à renseigner.");
   if (estimate([...expenses, ...costs]) === "incomplete")
     reasons.add("Certains tarifs ou coûts restent à rapprocher.");
@@ -357,15 +437,24 @@ export function report(facts: Facts, period: Period): Report {
     expenses.filter((v) => v.category === category);
   const amount = (rows: { micros: number | null }[]) =>
     partial(rows.map((v) => v.micros));
-  const direct = amount([...costs, ...charges("variable")]);
+  const directRows = [...costs, ...charges("variable")];
+  const direct =
+    !costsCovered || estimate(directRows) === "incomplete"
+      ? null
+      : amount(directRows);
   const overhead = amount(expenses.filter((v) => v.category !== "variable"));
   const margin =
-    revenue === null || fees === null || billing === null || direct === null
+    !coverage ||
+    revenue === null ||
+    fees === null ||
+    billing === null ||
+    direct === null
       ? null
       : revenue - fees - billing - direct;
   const result =
     margin === null ||
     overhead === null ||
+    estimate(expenses) === "incomplete" ||
     !expenses.length ||
     !coverage ||
     filtered
@@ -455,8 +544,12 @@ export function report(facts: Facts, period: Period): Report {
     ["pilot", "IA pilote"],
   ] as const) {
     const entries = ai(key);
-    line(key, label, amount(entries), "Journal IA", false, estimate(entries), [
+    const totals = costTotals(entries, costsCovered);
+    line(key, label, totals.cost, "Journal IA", false, totals.state, [
       entries.length + " tentatives fournisseur",
+      ...(totals.state === "incomplete"
+        ? ["Sous-total connu uniquement. Couverture ou prix à vérifier."]
+        : []),
     ]);
   }
   for (const [key, label] of [
@@ -509,7 +602,11 @@ export function report(facts: Facts, period: Period): Report {
       ? null
       : monthly(freeAndPilot).add(currentMonth ? overhead : monthly(overhead));
   const unit =
-    !stock.length || stock.includes(null) || variable === null
+    !costsCovered ||
+    direct === null ||
+    !stock.length ||
+    stock.includes(null) ||
+    variable === null
       ? null
       : sum(stock as Fraction[])
           .sub(monthly(variable))
@@ -536,10 +633,14 @@ export function report(facts: Facts, period: Period): Report {
     const members = active.filter((v) => v.offer === code);
     const rows = services.filter((item) => item.v.offer === code);
     const earnings = partial(rows.map((v) => v.revenue));
-    const cost = partial([
-      ...rows.flatMap((row) => [row.fee, row.billing]),
-      ...costs.filter((v) => v.offer === code).map((v) => v.micros),
-    ]);
+    const offerCosts = costs.filter((v) => v.offer === code);
+    const cost =
+      !costsCovered || estimate(offerCosts) === "incomplete"
+        ? null
+        : partial([
+            ...rows.flatMap((row) => [row.fee, row.billing]),
+            ...offerCosts.map((v) => v.micros),
+          ]);
     const of = (invoices: Invoice[]) =>
       invoices.filter((v) => v.offer === code);
     const count = (f: (v: Invoice) => boolean) =>
@@ -659,7 +760,16 @@ export function report(facts: Facts, period: Period): Report {
     lines,
     offers,
     usage: usageByFeature(costs),
-    cohorts: cohortRows(selected, allCosts, end, facts.costCoverageStart),
+    cohorts: cohortRows(
+      selected,
+      allCosts,
+      end,
+      facts.costCoverageStart === null
+        ? null
+        : [facts.costCoverageStart, facts.costLoadedFrom]
+            .filter((x): x is string => !!x)
+            .sort((a, b) => instant(b) - instant(a))[0],
+    ),
     acquisition: {
       first: purchases.length,
       meta: metaPaid,

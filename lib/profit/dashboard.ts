@@ -74,6 +74,8 @@ export function summarize(
     ...health,
     updatedAt: now.toISOString(),
     coverageStart: facts.coverageStart ?? null,
+    costCoverageStart: facts.costCoverageStart ?? null,
+    lastReconciliation: facts.lastReconciliation ?? null,
     channels,
     current,
     previous,

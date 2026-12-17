@@ -1,3 +1,4 @@
+import { generationReady } from "@/lib/studio/generation-ready";
 import { Activity, CalendarRange, CircleHelp } from "lucide-react";
 import { useStudio, when } from "./common";
 
@@ -55,9 +56,15 @@ export function Diagnostic() {
             <div className="stack tight">
               <h3>{label}</h3>
               <small>
-                Dernier succès ·{" "}
+                Dernier contrôle réussi ·{" "}
                 {h?.success_at ? when(h.success_at) : "Non vérifié"}
               </small>
+              {["astra", "voice"].includes(id) && (
+                <small>
+                  Dernière réponse Gateway au format validé ·{" "}
+                  {h?.validatedAt ? when(h.validatedAt) : "Aucune preuve"}
+                </small>
+              )}
             </div>
             <div>
               {h && <p>{h.detail}</p>}
@@ -103,6 +110,8 @@ const providers: Record<string, string> = {
 export function Automation() {
   const { s, run, busy } = useStudio();
   const cfg = s.settings;
+  const waiting =
+    cfg.preparation && !generationReady(cfg.health, new Date(s.now));
   return (
     <>
       <section className="card stack">
@@ -110,25 +119,39 @@ export function Automation() {
           <h2>
             <CalendarRange size={22} /> Préparation de la semaine
           </h2>
-          <span className={"badge " + (cfg.preparation ? "good" : "")}>
-            {cfg.preparation ? "Activée" : "Désactivée"}
+          <span
+            className={"badge " + (cfg.preparation && !waiting ? "good" : "")}
+          >
+            {waiting
+              ? "En attente"
+              : cfg.preparation
+                ? "Activée"
+                : "Désactivée"}
           </span>
         </div>
         <p>
-          Le vendredi, Paco prépare les vidéos du lundi au dimanche suivants. Le
-          dimanche, il dépose un rappel privé dans Ma semaine. Seuls les
-          épisodes que tu valides peuvent partir.
+          Chaque vendredi à {cfg.prepare_at.slice(0, 5)} (heure de Paris), Paco
+          prépare les vidéos du lundi au dimanche suivants. Le dimanche, il
+          dépose un rappel privé dans Ma semaine. Seuls les épisodes que tu
+          valides peuvent partir.
         </p>
         <div className="stack tight rule">
+          {waiting && (
+            <p className="warn">
+              La préparation est programmée. Elle attend la vérification du
+              moteur vidéo, du kit graphique, du stockage, de la voix ElevenLabs
+              et du budget. Consulte le diagnostic ci-dessous.
+            </p>
+          )}
           <h3>Budget avant activation</h3>
           <p>
-            OpenAI direct · <code>gpt-6.3-astra</code>. Vérifie les crédits
+            Gateway · <code>openai/gpt-6.3-astra</code>. Vérifie les crédits
             disponibles, la désactivation de la recharge automatique et les
             limites en dollars du service.
           </p>
           <small>
-            Plafonds obligatoires · <code>PACO_OPENAI_DAILY_USD</code> et{" "}
-            <code>PACO_OPENAI_MONTHLY_USD</code>, appels Astra, recherches, voix
+            Plafonds obligatoires · <code>PACO_STUDIO_DAILY_USD</code> et{" "}
+            <code>PACO_STUDIO_MONTHLY_USD</code>, appels Astra, recherches, voix
             et caractères.
           </small>
           <div className="triptych">
@@ -151,7 +174,7 @@ export function Automation() {
                     Mois · {number(c.month)} / {limit(c.monthlyLimit)}
                   </small>
                   <small>
-                    Relevé ·{" "}
+                    Consommation enregistrée ·{" "}
                     {c.actual === null
                       ? "Non vérifié"
                       : number(c.actual) + unit}
@@ -165,6 +188,23 @@ export function Automation() {
           </div>
           <details>
             <summary>Consommation par épisode</summary>
+            <button
+              type="button"
+              className="outline"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  { action: "reconcileStudio" },
+                  "Contrôle des reçus disponibles terminé.",
+                )
+              }
+            >
+              Rapprocher les générations manuelles
+            </button>
+            <small>
+              Jusqu’à quatre reçus Gateway, sans nouvelle génération. Le worker
+              vérifie ses propres appels.
+            </small>
             <p>
               Estimations à rapprocher des relevés des fournisseurs. Une demande
               sans réponse certaine conserve sa réservation.
@@ -179,8 +219,20 @@ export function Automation() {
                   {row.calls} appel(s) · {number(row.tokens)} jetons ·{" "}
                   {number(row.usd)} USD · Voix {number(row.voiceEUR)} €
                 </p>
-                {!!row.uncertain && (
-                  <small>{row.uncertain} résultat(s) à contrôler</small>
+                <small>
+                  {row.confirmed} reçu(s) Gateway confirmé(s) · {row.uncertain}{" "}
+                  résultat(s) à contrôler
+                </small>
+                {!!row.pendingUSD && (
+                  <small>
+                    Provision sans coût connu · {number(row.pendingUSD)} USD
+                  </small>
+                )}
+                {!!row.byok && (
+                  <p className="warn">
+                    {row.byok} appel(s) BYOK. Vérifie la part externe et le
+                    compte de facturation avant reprise.
+                  </p>
                 )}
               </div>
             ))}

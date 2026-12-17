@@ -47,6 +47,8 @@ export async function POST(req: Request) {
         analyze(ctx, text, clarification, req.signal, catalogue),
       );
       req.signal.throwIfAborted();
+      if ((await consent(account))?.revision !== snapshot.revision)
+        throw new InvalidInput();
       await usage.commit(tokens);
       return json(analysis, 200, proofHeaders("analysis", config.model));
     } catch (error) {

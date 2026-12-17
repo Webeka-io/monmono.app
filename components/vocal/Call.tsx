@@ -190,10 +190,11 @@ function Prepare({
             <div className={ui.privacy}>
               <p>
                 <b>Paco est une IA.</b>{" "}
-                {info.mode === "mock" ? "En mode réel, " : ""}OpenAI transcrit
-                ta voix et prépare la réponse avec {used[target.mode]} et
-                jusqu’à trois échanges récents. ElevenLabs lit la réponse de
-                Paco. Évite les noms et coordonnées.
+                {info.mode === "mock" ? "En mode réel, " : ""}Vercel AI Gateway
+                transmet ta voix à OpenAI pour la transcription. Si nécessaire,
+                OpenAI prépare la réponse avec {used[target.mode]} et jusqu’à
+                trois échanges récents. ElevenLabs reçoit seulement la réponse
+                de Paco à lire. Évite les noms et coordonnées.
               </p>
               <details>
                 <summary>
@@ -202,8 +203,9 @@ function Prepare({
                 <p>
                   Mon Mono conserve la durée de l’appel. L’audio et la
                   transcription complète ne sont pas enregistrés dans ton suivi.
-                  La conservation chez OpenAI et ElevenLabs dépend de leurs
-                  réglages. Tu peux retirer ton accord dans les paramètres.
+                  La conservation chez Vercel, OpenAI et ElevenLabs dépend de
+                  leurs réglages. Tu peux retirer ton accord dans les
+                  paramètres.
                 </p>
                 <a
                   href="/confidentialite#paco-vocal"
@@ -221,7 +223,7 @@ function Prepare({
                   checked={accepted}
                   onChange={(e) => consent(e.target.checked)}
                 />
-                J’accepte le traitement vocal par OpenAI et ElevenLabs.
+                J’accepte le traitement vocal par Vercel, OpenAI et ElevenLabs.
               </label>
               <label>
                 <input

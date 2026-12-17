@@ -6,7 +6,9 @@ import { captionWithTags, validateContent } from "./content";
 import { fingerprint, reviewFingerprint } from "./fingerprint";
 import { exactRender } from "./weekly-review";
 import { captions } from "./captions";
-import { rateLimit, transaction } from "./db";
+import { rateLimit, transaction, StudioError } from "./db";
+import { manifestHash, pacoVoiceId } from "./kit";
+import { makeDigest } from "./make-pairing";
 import {
   authorizeClaim,
   readForm,
@@ -14,6 +16,7 @@ import {
   json,
   makeError,
   tokenHash,
+  verifyToken,
   validateSignedExport,
   parisWindow,
   lowerUuid,
@@ -263,6 +266,23 @@ async function tiktok(
   }
 }
 
+// Bind this installation to the account that requested personal review.
+// An imported file or a later administrator cannot take the weekly route.
+export function ownerApproved(
+  slot: Pick<Batch, "userId" | "technical" | "attestation">,
+  ownerHash: string | undefined,
+) {
+  return (
+    !!ownerHash &&
+    verifyToken(slot.userId, ownerHash) &&
+    !!slot.attestation &&
+    slot.technical.kit === manifestHash &&
+    slot.technical.voiceId === pacoVoiceId &&
+    slot.technical.voice === "Mon Mono - Paco" &&
+    slot.technical.outroFrames === 138
+  );
+}
+
 async function claim(form: Form, services: MakeServices) {
   if (!services.isLive()) return { action: "skip", reason: "disabled" };
   return transaction(async (db) => {
@@ -296,6 +316,12 @@ async function claim(form: Form, services: MakeServices) {
     const slot = await loadBatch(db, form.day);
     if (!slot) return skip("no_approved_episode");
     if (slot.paused) return skip("suspended");
+    if (
+      (process.env.PACO_MAKE_PAIRING === "enabled" ||
+        process.env.PACO_REVIEWER_SHA256 !== undefined) &&
+      !ownerApproved(slot, process.env.PACO_REVIEWER_SHA256)
+    )
+      return skip("invalid_approval");
     const binding = {
       versionId: slot.versionId,
       assetId: slot.assetId,
@@ -418,9 +444,26 @@ async function claim(form: Form, services: MakeServices) {
   }, "make");
 }
 
+// A configured server key always takes priority. The pairing path only accepts
+// a 32-byte key, never the digest that the Studio stores.
+export async function authenticateMake(
+  req: Request,
+  env: Record<string, string | undefined> = process.env,
+  readDigest = makeDigest,
+) {
+  if (env.PACO_MAKE_KEY !== undefined || env.PACO_MAKE_PAIRING !== "enabled")
+    return authorizeClaim(req, env.PACO_MAKE_KEY);
+  const sent = req.headers.get("x-paco-key");
+  if (!sent || !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(sent))
+    throw new StudioError("invalid_key", 401);
+  const digest = await readDigest();
+  if (!digest || !verifyToken(sent, digest))
+    throw new StudioError("invalid_key", 401);
+}
+
 export async function makeClaim(req: Request, services: MakeServices) {
   try {
-    authorizeClaim(req, process.env.PACO_MAKE_KEY);
+    await authenticateMake(req);
     const form = await readForm(req, schema);
     await rateLimit("claim", 120);
     const result =

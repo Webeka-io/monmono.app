@@ -1,3 +1,5 @@
+import { gatewayRoute } from "@/lib/ai/gateway";
+import { monthlyCaps } from "@/lib/ai/costs";
 import { authConfig, privateHeaders } from "@/app/auth/config";
 import { previewTarget, previewFingerprint } from "@/lib/ai/preview";
 
@@ -15,6 +17,8 @@ export function GET(req: Request) {
     req.headers.get("x-paco-deployment") !== id ||
     req.headers.get("host") !== env.VERCEL_URL ||
     env.BILLING_ENABLED !== "false" ||
+    env.BILLING_SALES_ENABLED !== "false" ||
+    env.BILLING_LIVE_AUTHORIZED === "true" ||
     env.PACO_PUBLISH_ENABLED !== "false" ||
     env.PILOT_ENABLED !== "true"
   )
@@ -32,14 +36,25 @@ export function GET(req: Request) {
     !compatible(env.PACO_CHAT_MODEL) ||
     !compatible(env.PACO_ANALYSIS_MODEL) ||
     (env.PACO_TRANSCRIPTION_MODEL &&
-      env.PACO_TRANSCRIPTION_MODEL !== "gpt-transcribe")
+      env.PACO_TRANSCRIPTION_MODEL !== "openai/gpt-transcribe")
   )
     return Response.json(
       { code: "model" },
       { status: 409, headers: privateHeaders },
     );
   return Response.json(
-    { id, ref, environment: "preview" },
+    {
+      id,
+      ref,
+      environment: "preview",
+      cap: monthlyCaps().global,
+      gateway: {
+        chat: gatewayRoute("chat").ok,
+        analysis: gatewayRoute("analysis").ok,
+        oral: gatewayRoute("analysis").ok,
+        transcribe: gatewayRoute("transcription").ok,
+      },
+    },
     { headers: privateHeaders },
   );
 }

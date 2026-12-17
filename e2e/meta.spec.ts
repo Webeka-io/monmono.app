@@ -29,6 +29,13 @@ test.use({
   },
 });
 
+// Keep interception active while the tabs close. A final asset may still
+// be coming from the local server when the last assertion has completed.
+test.afterEach(async ({ context }) => {
+  await Promise.all(context.pages().map((page) => page.close()));
+  await context.unrouteAll({ behavior: "wait" });
+});
+
 type Choice = "unknown" | "refused" | "accepted";
 type Options = {
   choice?: Choice;

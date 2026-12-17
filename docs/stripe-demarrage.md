@@ -40,7 +40,7 @@ L’élève paie le total de la période. Si `STRIPE_PRICE_ID` existe déjà, il
 | Remboursements et avoirs | `charge.refunded`, `refund.created`, `refund.updated`, `refund.failed`, `credit_note.created`, `credit_note.updated`, `credit_note.voided`                         |
 | Litiges                  | `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed`, `charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`                   |
 
-3. Dans **Paramètres → Billing → Portail client**, active l’historique des factures et la mise à jour du moyen de paiement. Désactive les modifications de tarif, de quantité et les promotions. Mon Mono gère la résiliation à échéance depuis les paramètres de l’élève.
+3. En bac à sable isolé, laisse `STRIPE_PORTAL_CONFIGURATION_ID` vide pour utiliser le portail par défaut du bac à sable. Pour reproduire la production, indique côté serveur l’identifiant de la [configuration dédiée](stripe-production.md#3-configure-le-portail-dédié-à-mon-mono) créée en test. Active l’historique des factures et la mise à jour de la carte. Désactive le lien de connexion public, les changements d’abonnement, la suspension et la résiliation dans Stripe. L’élève résilie depuis Mon Mono.
 
 ## 4. Tester avant d’encaisser
 

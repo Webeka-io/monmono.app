@@ -24,9 +24,16 @@ export type BillingConfig = {
   previousPrices: string[];
   sales: boolean;
   account?: string;
+  portalConfigurationId?: string;
   termsVersion?: string;
   prices?: Partial<Record<OfferCode, string>>;
 };
+// Only an isolated sandbox may omit the ID and use its default portal.
+export function portalConfigured(mode: BillingConfig["mode"], id?: string) {
+  return id === undefined
+    ? mode === "test"
+    : /^bpc_[a-zA-Z0-9]{1,128}$/.test(id);
+}
 export function priceFor(cfg: BillingConfig, code: OfferCode) {
   return code === "premium_1m" ? cfg.price : cfg.prices?.[code];
 }
@@ -97,7 +104,20 @@ export function billingScope(
     return "test";
   return null;
 }
+// Temporary read compatibility for the 17-migration installation. It is
+// independent of the sales switch, which must not stop paid account management.
+export function legacySchema(env: Env = process.env) {
+  return env.MONMONO_BILLING_SCHEMA === "20261216";
+}
+
+// Existing launch-2 counters remain readable on the compatibility build.
+// The historical credit flag cannot authorize any new inference.
+export function quotasOffline() {
+  return legacySchema() && process.env.PACO_TEXT_GRANT !== "true";
+}
+
 export function billingConfig(env: Env = process.env): BillingConfig | null {
+  if (legacySchema(env)) return null;
   const mode = billingScope(env);
   // Support the legacy pair only when no new switch has been supplied.
   const explicit = env.STRIPE_MODE !== undefined;
@@ -132,6 +152,7 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
     quarter = env.STRIPE_PRICE_PREMIUM_3M,
     half = env.STRIPE_PRICE_PREMIUM_6M,
     account = env.STRIPE_ACCOUNT_ID || undefined,
+    portalConfigurationId = env.STRIPE_PORTAL_CONFIGURATION_ID || undefined,
     termsVersion = env.BILLING_CGV_VERSION || undefined,
     product = env.STRIPE_PRODUCT_ID,
     secret = env.STRIPE_WEBHOOK_SECRET;
@@ -162,6 +183,7 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
   const { cgv, support, withdrawal } = commerceLinks(env);
   const sales =
     env.BILLING_SALES_ENABLED === "true" &&
+    portalConfigured(mode, portalConfigurationId) &&
     ((mode === "test" && !multi) || (!!quarter && !!half)) &&
     (!cgv || /^[a-zA-Z0-9_.-]{1,64}$/.test(termsVersion ?? "")) &&
     (mode === "test" ||
@@ -184,6 +206,7 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
     previousPrices,
     sales,
     account,
+    portalConfigurationId,
     termsVersion,
     ...(multi && {
       prices: { premium_1m: price, premium_3m: quarter, premium_6m: half },

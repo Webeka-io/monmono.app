@@ -214,6 +214,8 @@ export type Snapshot = {
     delivery_id: string | null;
   }[];
   settings: {
+    makePairing?: "ready" | "paired";
+    makeConnectUrl?: string;
     worker_login: boolean;
     usage: {
       label: string;
@@ -221,6 +223,9 @@ export type Snapshot = {
       tokens: number;
       usd: number;
       voiceEUR: number;
+      pendingUSD: number;
+      confirmed: number;
+      byok: number;
       uncertain: number;
     }[];
     preparation: boolean;
@@ -231,6 +236,7 @@ export type Snapshot = {
       component: string;
       checked_at: string;
       success_at: string | null;
+      validatedAt?: string | null;
       ok: boolean | null;
       detail: string;
       remedy: string;
@@ -288,6 +294,7 @@ export type Command =
   | { action: "plan"; count: 7 | 30 }
   | { action: "save"; versionId: string; content: Content }
   | { action: "restore" | "render"; versionId: string }
+  | { action: "reconcileStudio" }
   | { action: "generate"; versionId: string; part: "scene" | "phrase" | "all" }
   | { action: "upload"; versionId: string; size: number }
   | { action: "import"; assetId: string }

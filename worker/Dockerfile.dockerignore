@@ -5,6 +5,15 @@
 !tsconfig.json
 !app/auth/config.ts
 !lib/studio/*.ts
+!config/paco-vocal-v1.json
+!lib/ai/gateway.ts
+!lib/ai/issues.ts
+!lib/ai/ledger-proof.ts
+!lib/ai/ledger-rates.ts
+!lib/ai/ledger-contracts.ts
+!lib/billing/policy.ts
+!lib/billing/quotas.ts
+!lib/billing/catalogue.ts
 !lib/catalog.ts
 !lib/library/*.ts
 !worker/*.ts

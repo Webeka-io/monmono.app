@@ -76,18 +76,23 @@ export function VoiceReadout({ data }: { data: VoiceSummary }) {
       )}
       {remote && !data.ready && (
         <p className="error">
-          Appels réels bloqués. Vérifie la date de fin, les plafonds et la
-          configuration des fournisseurs.
+          Appels réels bloqués. Vérifie les accès Gateway, les plafonds et la
+          voix privée dans Rentabilité.
         </p>
       )}
+      <p>
+        Pour les dépenses Gateway, consulte Rentabilité → IA par élève. Les
+        montants de connexion protègent le budget voix et ne sont pas à ajouter
+        aux coûts des étapes.
+      </p>
       {data.direct === null && (
         <p className="warn">
-          Consommation du coach temporairement indisponible.
+          Historique du financement direct temporairement indisponible.
         </p>
       )}
       {data.direct && (
         <section className="stack tight">
-          <h3>Coach et appels · plafonds cumulés</h3>
+          <h3>Historique du financement direct</h3>
           <p>
             Jusqu’au{" "}
             {new Date(data.direct.until + "T12:00Z").toLocaleDateString(
@@ -123,10 +128,9 @@ export function VoiceReadout({ data }: { data: VoiceSummary }) {
             </div>
           </div>
           <p>
-            Ces plafonds restent en vigueur au changement de mois. Le suivi
-            mensuel ci-dessous valorise séparément le temps de connexion pour
-            limiter les appels simultanés. Il ne faut pas additionner ces
-            montants.
+            Ce crédit ne finance aucun appel Gateway. Le suivi mensuel
+            ci-dessous valorise séparément le temps de connexion pour limiter
+            les appels simultanés. Il ne faut pas additionner ces montants.
           </p>
         </section>
       )}
@@ -165,11 +169,7 @@ export function VoiceReadout({ data }: { data: VoiceSummary }) {
           </strong>
         </div>
         <div>
-          <small>
-            {data.direct
-              ? "Temps de connexion valorisé"
-              : "Dépenses confirmées"}
-          </small>
+          <small>Temps de connexion valorisé</small>
           <strong>{amount(d.confirmed)}</strong>
         </div>
         <div>

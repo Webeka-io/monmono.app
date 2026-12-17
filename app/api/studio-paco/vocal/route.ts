@@ -26,7 +26,8 @@ export async function POST(req: Request) {
       mode: voiceMode(),
       ready: realVoiceReady() && (await voiceBudgetAvailable()),
       direct:
-        process.env.PACO_COACH_PROVIDER === "openai"
+        process.env.PACO_COACH_MAX_USD_CENTS ||
+        process.env.PACO_VOICE_MAX_CREDITS
           ? await coachCounters().catch(() => null)
           : undefined,
       checkedAt: new Date().toISOString(),

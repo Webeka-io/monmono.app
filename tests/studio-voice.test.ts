@@ -1,152 +1,139 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { prepareVoice, voiceId } from "../worker/engine";
-import {
-  modelsUrl,
-  readVoice,
-  subscriptionUrl,
-  voiceInfo,
-  voicePlan,
-  voiceRates,
-  voiceUrl,
-} from "./studio-voice-fixture";
+import { aligned, reserved, studioEnv } from "./studio-voice-fixture";
 
 const part = { kind: "answer" as const, text: "Oui." };
 const signal = new AbortController().signal;
-const key = "test-sans-reseau";
+const env = studioEnv();
 
-test("Voix · contrôle en lecture seule avant réservation, solde exact puis cache sans appel", async (t) => {
-  const cache = await mkdtemp(join(tmpdir(), "paco-solde-"));
+test("Gateway Speech SDK · voix privée, réglages, preuves puis réutilisation de la prise sans identité", async (t) => {
+  const cache = await mkdtemp(join(tmpdir(), "studio-gateway-"));
   t.after(() => rm(cache, { recursive: true, force: true }));
   const calls: string[] = [];
   const opts = {
     signal,
     charge: async (n: number) => {
       calls.push("réserve " + n);
+      return reserved((m) => calls.push(m));
     },
   };
-  const provider = {
-    key,
-    id: voiceId,
-    send: async (url: string | Request | URL, init?: RequestInit) => {
-      assert.equal(init?.redirect, "error");
-      assert.equal(init?.cache, "no-store");
-      assert.equal(new Headers(init?.headers).get("xi-api-key"), key);
-      if (init?.method === "GET") {
-        assert.equal(init.body, undefined);
-        calls.push(String(url));
-        return String(url) === subscriptionUrl
-          ? Response.json({ ...voicePlan, character_count: 96 })
-          : readVoice(url);
-      }
-      assert.equal(init?.method, "POST");
-      calls.push("synthèse");
-      return Response.json({
-        audio_base64: "A".repeat(128),
-        alignment: {
-          characters: [...part.text],
-          character_start_times_seconds: [0, 0.1, 0.2, 0.3],
-          character_end_times_seconds: [0.1, 0.2, 0.3, 0.4],
-        },
-      });
-    },
+  const send: typeof fetch = async (url, init) => {
+    assert.equal(
+      String(url),
+      "https://ai-gateway.vercel.sh/v4/ai/speech-model",
+    );
+    assert.equal(init?.method, "POST");
+    assert.equal(init?.redirect, "error");
+    assert.equal(init?.cache, "no-store");
+    assert.ok(init?.signal);
+    const headers = new Headers(init.headers);
+    assert.equal(
+      headers.get("authorization"),
+      "Bearer " + env.AI_GATEWAY_API_KEY,
+    );
+    assert.equal(
+      headers.get("ai-model-id"),
+      "elevenlabs/eleven-multilingual-v2",
+    );
+    assert.equal(headers.has("xi-api-key"), false);
+    const body = JSON.parse(String(init.body));
+    assert.equal(body.language, "fr");
+    assert.equal(body.outputFormat, "mp3_44100_128");
+    assert.equal(body.voice, voiceId);
+    assert.equal(body.text, part.text);
+    assert.deepEqual(body.providerOptions.gateway.only, ["elevenlabs"]);
+    assert.deepEqual(body.providerOptions.elevenlabs, {
+      enableLogging: false,
+      withTimestamps: true,
+      voiceSettings: {
+        stability: 0.46,
+        similarityBoost: 0.84,
+        style: 0.24,
+        useSpeakerBoost: true,
+      },
+    });
+    calls.push("synthèse");
+    return Response.json(aligned(part.text));
   };
-  const path = await prepareVoice(part, opts, cache, provider);
-  assert.equal(await prepareVoice(part, opts, cache, provider), path);
-  assert.deepEqual(calls, [
-    voiceUrl,
-    modelsUrl,
-    subscriptionUrl,
-    "réserve 4",
-    "synthèse",
-  ]);
+  const path = await prepareVoice(part, opts, cache, { env, send });
+  assert.equal(
+    JSON.parse(await readFile(path, "utf8")).alignment
+      .character_end_times_seconds.length,
+    4,
+  );
+  assert.equal(
+    await prepareVoice(part, { signal }, cache, { env: {}, send }),
+    path,
+  );
+  assert.deepEqual(calls, ["réserve 4", "synthèse", "id gen_voice", "coût 1"]);
 });
 
-test("Voix · abonnement, voix ou multiplicateur incertains bloquent toute dépense", async (t) => {
-  const cache = await mkdtemp(join(tmpdir(), "paco-credit-"));
+test("Droits, horodatages et tarification Gateway non confirmés bloquent avant réservation, sans repli direct", async (t) => {
+  const cache = await mkdtemp(join(tmpdir(), "studio-block-"));
   t.after(() => rm(cache, { recursive: true, force: true }));
-  const invalid: [string, unknown][] = [
-    ...[
-      { character_count: 97 },
-      { character_count: -1 },
-      { character_count: 0.1 },
-      { character_limit: "100" },
-      { status: "past_due" },
-      { max_credit_limit_extension: "unlimited" },
-      { max_credit_limit_extension: 1 },
-      { max_credit_limit_extension: undefined },
-      { allowed_to_extend_character_limit: true },
-      { max_character_limit_extension: 1 },
-      { current_overage: { amount: "0.01" } },
-      { current_overage: undefined },
-    ].map((patch): [string, unknown] => [
-      subscriptionUrl,
-      { ...voicePlan, ...patch },
-    ]),
-    [voiceUrl, { ...voiceInfo, voice_id: "autre" }],
-    [voiceUrl, { ...voiceInfo, is_owner: false }],
-    [voiceUrl, { ...voiceInfo, sharing: { status: "enabled", rate: 0 } }],
-    [
-      voiceUrl,
-      { ...voiceInfo, sharing: { status: "disabled", fiat_rate: 0.1 } },
-    ],
-    [modelsUrl, []],
-    [modelsUrl, [voiceRates, { ...voiceRates, token_cost_factor: 2 }]],
-    [modelsUrl, [{ ...voiceRates, token_cost_factor: 2 }]],
-    [modelsUrl, [{ ...voiceRates, model_rates: undefined }]],
-    [
-      modelsUrl,
-      [{ ...voiceRates, model_rates: { character_cost_multiplier: 1.2 } }],
-    ],
-    [
-      modelsUrl,
-      [
-        {
-          ...voiceRates,
-          model_rates: {
-            character_cost_multiplier: 1,
-            cost_discount_multiplier: 2,
-          },
-        },
-      ],
-    ],
-    [subscriptionUrl, new Response(null, { status: 403 })],
-    [subscriptionUrl, new Response(null, { status: 307 })],
-    [subscriptionUrl, new Response("pas de JSON")],
-    [subscriptionUrl, new Error(key)],
-  ];
-  for (const [failAt, result] of invalid) {
-    let requests = 0;
-    let charges = 0;
+  const send: typeof fetch = async () => assert.fail("aucune requête");
+  for (const patch of [
+    { PACO_AI_MODE: "off" },
+    { PACO_AI_MODE: "autre" },
+    { PACO_STUDIO_PROVIDER: "openai" },
+    { PACO_GATEWAY_AUTH: "oidc" },
+    { PACO_GATEWAY_VERIFIED_ALIGNMENT: "false" },
+    { PACO_GATEWAY_VOICE_RIGHTS_VERIFIED: "false" },
+    { PACO_GATEWAY_PRIVATE_VOICE_ID: "autre" },
+    { PACO_GATEWAY_BILLING_VERIFIED: "false" },
+    { PACO_GATEWAY_PRIVACY_VERIFIED: "false" },
+    { PACO_STUDIO_SPEECH_MODEL: "elevenlabs/eleven-flash-v2.5" },
+    { AI_GATEWAY_API_KEY: "", ELEVENLABS_API_KEY: "jamais" },
+    { PACO_RENDER_OFFLINE: "true" },
+  ])
     await assert.rejects(
       prepareVoice(
         part,
-        {
-          signal,
-          charge: async () => {
-            charges++;
-          },
-        },
+        { signal, charge: async () => assert.fail("aucune réservation") },
         cache,
-        {
-          key,
-          id: voiceId,
-          send: async (url, init) => {
-            if (init?.method !== "GET") requests++;
-            if (String(url) !== failAt) return readVoice(url);
-            if (result instanceof Error) throw result;
-            return result instanceof Response ? result : Response.json(result);
-          },
-        },
+        { env: { ...env, ...patch }, send },
       ),
-      (e: unknown) =>
+      (e) =>
         e instanceof Error &&
-        e.message.startsWith("ElevenLabs indisponible") &&
-        !e.message.includes(key),
+        e.name !== "AssertionError" &&
+        !e.message.includes("jamais"),
     );
-    assert.deepEqual([charges, requests], [0, 0]);
+});
+
+test("Le coût reste acquis si l’alignement, le format ou la voix sont invalides", async (t) => {
+  const cache = await mkdtemp(join(tmpdir(), "studio-invalid-"));
+  t.after(() => rm(cache, { recursive: true, force: true }));
+  const response = aligned(part.text);
+  for (const body of [
+    { ...response, audio: "A".repeat(2000) },
+    { ...response, providerMetadata: { elevenlabs: {} } },
+    aligned("Non."),
+    {
+      ...response,
+      providerMetadata: {
+        elevenlabs: {
+          ...response.providerMetadata.elevenlabs,
+          voiceId: "autre",
+        },
+      },
+    },
+    { ...response, warnings: [{ type: "unsupported", feature: "timestamps" }] },
+  ]) {
+    const calls: string[] = [];
+    await assert.rejects(
+      prepareVoice(
+        part,
+        { signal, charge: async () => reserved((m) => calls.push(m)) },
+        cache,
+        { env, send: async () => Response.json(body) },
+      ),
+      /alignement/,
+    );
+    assert.equal(calls.at(-1), "coût 1");
+    assert.deepEqual(await readdir(cache), []);
   }
 });

@@ -1,3 +1,4 @@
+import { legacySchema } from "@/lib/billing/policy";
 import { notFound, redirect } from "next/navigation";
 import { authorize } from "@/lib/studio/admin";
 import { StudioError } from "@/lib/studio/db";
@@ -24,6 +25,17 @@ export default async function ProfitPage() {
           La vérification du rôle administrateur a échoué. Réessayez dans
           quelques instants.
         </p>
+      </main>
+    );
+  if (legacySchema())
+    return (
+      <main className="standalone">
+        <h1>Rentabilité</h1>
+        <p>
+          Le tableau sera disponible après la mise à jour de la base de
+          facturation.
+        </p>
+        <a href="/admin">Retour à l’administration</a>
       </main>
     );
   return <Panel userId={member.userId} />;

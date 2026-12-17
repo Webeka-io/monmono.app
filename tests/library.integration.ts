@@ -1,3 +1,4 @@
+import { studioEnv } from "./studio-voice-fixture";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -12,7 +13,7 @@ import { administer } from "@/lib/library/admin";
 import { released, libraryFingerprint } from "@/lib/library/release";
 import { transaction } from "@/lib/studio/db";
 import { storeOutput } from "@/lib/studio/storage";
-import { creditWindow, billing, reserveCost } from "../worker/budget";
+import { billing, reserveCost } from "../worker/budget";
 import { takeLibraryJob } from "../worker/library";
 import { cycle } from "../worker/weekly";
 
@@ -185,18 +186,17 @@ test("Plafonds communs · aucune dépense par défaut, réservations concurrente
   t.after(() => {
     process.env = env;
   });
-  delete process.env.PACO_OPENAI_MONTHLY_USD;
+  delete process.env.PACO_STUDIO_MONTHLY_USD;
   const time = new Date("2031-12-31T22:59Z");
   await assert.rejects(billing("week/a", time).reserve("astra", "script", 1));
   Object.assign(process.env, {
+    ...studioEnv(),
     PACO_ASTRA_DAILY_BUDGET: "4",
     PACO_ASTRA_MONTHLY_BUDGET: "5",
     PACO_SEARCH_DAILY_BUDGET: "3",
     PACO_SEARCH_MONTHLY_BUDGET: "4",
-    PACO_OPENAI_INCLUDED_USD: "100",
-    PACO_OPENAI_INCLUDED_UNTIL: "2040-01-01",
-    PACO_OPENAI_DAILY_USD: "1",
-    PACO_OPENAI_MONTHLY_USD: "1",
+    PACO_STUDIO_DAILY_USD: "1",
+    PACO_STUDIO_MONTHLY_USD: "1",
     PACO_DAILY_BUDGET: "1",
     PACO_MONTHLY_BUDGET: "1",
     PACO_ELEVENLABS_CHARACTER_LIMIT: "100",
@@ -207,24 +207,24 @@ test("Plafonds communs · aucune dépense par défaut, réservations concurrente
     ),
   );
   assert.equal(both.filter((r) => r.status === "fulfilled").length, 1);
+  Object.assign(process.env, studioEnv("app"));
   const manual = billing("manual/abc", new Date("2031-12-31T23:00Z"));
   await manual.reserve("astra", "manual", 1);
   await manual.settle("astra", "manual", 1, {
     inputTokens: 1500,
     outputTokens: 20,
-    model: "gpt-6.3-astra",
+    model: "openai/gpt-6.3-astra",
   });
   await assert.rejects(manual.reserve("astra", "manual", 1));
-  await reserveCost("voice", "test", 0.01, time, { characters: 90 });
-  await assert.rejects(
-    reserveCost("voice", "test", 0.01, time, { characters: 3 }),
-  );
-  await assert.rejects(
-    reserveCost("voice", "test2", 0.01, time, { characters: 11 }),
-  );
+  Object.assign(process.env, studioEnv(), {
+    PACO_ELEVENLABS_CHARACTER_LIMIT: "100",
+  });
+  await reserveCost("voice", "test", time, { characters: 90 });
+  await assert.rejects(reserveCost("voice", "test", time, { characters: 3 }));
+  await assert.rejects(reserveCost("voice", "test2", time, { characters: 11 }));
   const { rows } = await transaction((db) =>
     db.query(
-      "select estimate_usd::float as amount from studio.paco_costs where settled_at is not null",
+      "select estimate_usd::float as amount from studio.paco_costs where details->>'status'='estimated'",
     ),
   );
   assert.deepEqual(rows, [{ amount: 0.0128 }]);
@@ -247,12 +247,11 @@ test("Les plafonds du lot survivent au changement de mois et aux révisions", as
     process.env = env;
   });
   Object.assign(process.env, {
+    ...studioEnv(),
     PACO_ASTRA_DAILY_BUDGET: "100",
     PACO_ASTRA_MONTHLY_BUDGET: "1000",
-    PACO_OPENAI_INCLUDED_USD: "100",
-    PACO_OPENAI_INCLUDED_UNTIL: "2040-01-01",
-    PACO_OPENAI_DAILY_USD: "100",
-    PACO_OPENAI_MONTHLY_USD: "100",
+    PACO_STUDIO_DAILY_USD: "100",
+    PACO_STUDIO_MONTHLY_USD: "100",
     PACO_DAILY_BUDGET: "100",
     PACO_MONTHLY_BUDGET: "100",
     PACO_ELEVENLABS_CHARACTER_LIMIT: "100000",
@@ -269,21 +268,10 @@ test("Les plafonds du lot survivent au changement de mois et aux révisions", as
     /cumulé/,
   );
   await assert.rejects(
-    reserveCost("voice", "c", 1, new Date(), {
+    reserveCost("voice", "c", new Date(), {
       label: "library/paco-app-10",
       characters: 2,
     }),
     /cumulé/,
   );
-});
-
-test("Le crédit inclus doit être confirmé et non expiré avant chaque réservation", () => {
-  const grant = {
-    PACO_OPENAI_INCLUDED_USD: "100",
-    PACO_OPENAI_INCLUDED_UNTIL: "2030-03-16",
-  };
-  assert.equal(creditWindow({}, new Date("2029-01-01")), null);
-  assert.equal(creditWindow(grant, new Date("2030-03-15T12:00Z")), 100);
-  assert.equal(creditWindow(grant, new Date("2030-03-15T23:59Z")), null);
-  assert.equal(creditWindow(grant, new Date("2030-03-16")), null);
 });

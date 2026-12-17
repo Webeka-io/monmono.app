@@ -62,7 +62,7 @@ export async function generateDossier(
         }
       : null,
   };
-  await checkAstra(o.env, o.send);
+  await checkAstra(o.env);
   const { documents } = await research(o, { ...context, reprise: brief });
   const layout = shotLayout(brief);
   const targetCharacters = Math.round(

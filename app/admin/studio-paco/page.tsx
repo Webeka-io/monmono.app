@@ -14,15 +14,17 @@ export const dynamic = "force-dynamic";
 export default async function StudioPage({
   searchParams,
 }: PageProps<"/admin/studio-paco">) {
-  const { semaine, videotheque, vocal } = await searchParams;
+  const { semaine, videotheque, vocal, make } = await searchParams;
   const destination =
-    vocal === "budget"
-      ? "?vocal=budget"
-      : videotheque === "eleves"
-        ? "?videotheque=eleves"
-        : typeof semaine === "string" && /^\d{4}-\d{2}-\d{2}$/.test(semaine)
-          ? "?semaine=" + semaine
-          : "";
+    make === "connexion"
+      ? "?make=connexion"
+      : vocal === "budget"
+        ? "?vocal=budget"
+        : videotheque === "eleves"
+          ? "?videotheque=eleves"
+          : typeof semaine === "string" && /^\d{4}-\d{2}-\d{2}$/.test(semaine)
+            ? "?semaine=" + semaine
+            : "";
   const member = await authorize().catch((e) => {
     if (e instanceof StudioError && e.status === 401)
       redirect(

@@ -64,7 +64,7 @@ export type LibrarySnapshot = {
     searches: number;
     minutes: number;
     voice: number | null;
-    usd: number;
+    usd: number | null;
   };
   spent: number;
   spentUSD: number;

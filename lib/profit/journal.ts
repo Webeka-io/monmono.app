@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { euroMicros, nativeUsd } from "@/lib/ai/ledger-rates";
 import { isoDay, midnight, parisDay, shiftMonths } from "./calendar";
 import type { Expense } from "./contracts";
 import { scenarioSchema } from "./simulator";
@@ -118,6 +119,9 @@ type ProductionCost = {
   at: Date;
   provider: "voice" | "astra" | "search";
   rated: boolean;
+  gateway?:
+    "reserved" | "cancelled" | "estimated" | "confirmed" | "byok" | null;
+  native?: string | null;
   micros: string | null;
 };
 export function expenses(
@@ -188,11 +192,24 @@ export function expenses(
     const covered =
       item.provider === "voice" &&
       covers.some((c) => c.start <= at && at < c.end);
-    const micros = convert(
-      item.micros === null ? null : BigInt(item.micros),
-      parisDay(item.at),
-      item.provider !== "voice",
-    );
+    const day = parisDay(item.at);
+    const fx = rates.find((rate) => rate.day <= day)?.micros;
+    // Studio voice has already been converted using its stored quote.
+    // Monetary text totals include any tools charged on the same generation.
+    const micros =
+      item.gateway === "reserved"
+        ? null
+        : item.gateway === "cancelled"
+          ? 0
+          : item.gateway && item.provider !== "voice"
+            ? fx && nativeUsd.safeParse(item.native).success
+              ? euroMicros(item.native!, (fx / 1_000_000).toFixed(6))
+              : null
+            : convert(
+                item.micros === null ? null : BigInt(item.micros),
+                day,
+                item.provider !== "voice",
+              );
     result.push({
       id: "studio/" + item.id,
       at,
@@ -200,7 +217,14 @@ export function expenses(
       category: "studio",
       micros,
       covered,
-      state: micros === null || !item.rated ? "incomplete" : "estimated",
+      state:
+        micros === null ||
+        item.gateway === "byok" ||
+        (!item.gateway && !item.rated)
+          ? "incomplete"
+          : item.gateway === "confirmed" || item.gateway === "cancelled"
+            ? "actual"
+            : "estimated",
     });
   }
   return result;

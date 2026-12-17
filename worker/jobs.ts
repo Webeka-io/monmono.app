@@ -94,20 +94,10 @@ async function renew(db: PoolClient, job: Lease, pct: number) {
 }
 
 export async function chargeVoice(job: Lease, characters: number, key: string) {
-  const unit = Number(process.env.PACO_COST_PER_CHARACTER);
-  if (
-    !Number.isFinite(unit) ||
-    unit <= 0 ||
-    !Number.isSafeInteger(characters) ||
-    characters <= 0
-  )
-    throw new MediaError("Coût de la voix ou plafonds de dépense absents.");
-  const estimate = (n: number) => Math.ceil(unit * n * 1e6) / 1e6;
-  const cost = estimate(characters);
-  const settle = await reserveCost("voice", key, cost, new Date(), {
+  const reservation = await reserveCost("voice", key, new Date(), {
     label: job.id,
     characters,
-    async beforeReserve(db) {
+    async beforeReserve(db, cost) {
       await renew(db, job, 1);
       // Disabling weekly preparation must also stop paid takes in a queued
       // or interrupted weekly job. Manual jobs remain independent.
@@ -125,22 +115,14 @@ export async function chargeVoice(job: Lease, characters: number, key: string) {
         throw new MediaError(
           "Prise suspendue. Vérifiez la préparation et la date proposée.",
         );
+      await event(db, job.id, "voice_cost", String(cost));
+      await db.query(
+        "update studio.paco_render_jobs set cost=cost+$2 where id=$1",
+        [job.id, cost],
+      );
     },
   });
-  await tx(async (db) => {
-    await renew(db, job, 1);
-    await event(db, job.id, "voice_cost", String(cost));
-    await db.query(
-      "update studio.paco_render_jobs set cost=cost+$2 where id=$1",
-      [job.id, cost],
-    );
-  });
-  return (actualCharacters?: number) =>
-    settle(
-      actualCharacters === undefined ? undefined : estimate(actualCharacters),
-      undefined,
-      actualCharacters,
-    );
+  return reservation;
 }
 
 async function currentVersion(db: PoolClient, job: Work) {
@@ -228,13 +210,6 @@ async function prepare(
         : "Texte ou scène invalide.",
     );
   }
-  if (
-    !offline &&
-    (!process.env.ELEVENLABS_API_KEY || !process.env.ELEVENLABS_VOICE_ID)
-  )
-    throw new MediaError(
-      "Voix officielle non configurée. Aucun remplacement automatique.",
-    );
   try {
     const result = await renderEpisode({
       dir,
@@ -264,10 +239,6 @@ async function prepare(
           )))
     )
       throw new MediaError(e.message);
-    if (e instanceof Error && e.message.startsWith("ElevenLabs indisponible"))
-      throw new MediaError(
-        "Voix indisponible. Vérifie le quota et la voix ElevenLabs.",
-      );
     throw new MediaError(
       "Rendu interrompu. Vérifie le kit, le texte, la voix et les dépendances du worker.",
     );

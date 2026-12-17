@@ -1,9 +1,15 @@
+import { generationId } from "./ledger-proof";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { z } from "zod";
-import { billingScope, type Plan } from "@/lib/billing/policy";
+import { billingScope, legacySchema, type Plan } from "@/lib/billing/policy";
 import type { Json } from "@/lib/database.types";
 import type { AICost, StressRates } from "@/lib/profit/contracts";
 import { ProviderIssue } from "./issues";
+import { gatewayRoute, gatewayScope } from "./gateway";
+import { euroMicros, publicRate } from "./ledger-rates";
+import type { LedgerStep } from "./ledger-contracts";
+
+export { generationId };
 
 export type Operation = {
   id: string;
@@ -11,10 +17,23 @@ export type Operation = {
   plan: Plan;
   tier: Plan | "trial";
   feature: string;
+  session?: string;
 };
-const active = new AsyncLocalStorage<Operation>();
+type Context = { usage: Operation; outstanding: Set<string> };
+const active = new AsyncLocalStorage<Context>();
+
+// The quota and billable attempt have separate outcomes. On a thrown error,
+// reject unfinished educational results without releasing any financial hold.
 export function withUsageBudget<T>(usage: Operation, fn: () => Promise<T>) {
-  return active.run(usage, fn);
+  const outstanding = new Set<string>();
+  return active.run({ usage, outstanding }, async () => {
+    try {
+      return await fn();
+    } catch (error) {
+      await Promise.allSettled([...outstanding].map((id) => result(id, false)));
+      throw error;
+    }
+  });
 }
 function micros(s?: string) {
   return s && /^[1-9]\d{0,7}$/.test(s) ? Number(s) * 10000 : 0;
@@ -38,24 +57,87 @@ export async function costAction(
   if (!mode) throw new ProviderIssue("configuration");
   const { admin } = await import("@/lib/server");
   const { data, error } = await admin()
-    .rpc(contract ? "contract_action" : "paco_cost_action", {
+    .rpc(contract ? "contract_action" : "paco_gateway_action", {
       p_mode: mode,
       p_action: action,
-      p_input: { ...payload, caps: monthlyCaps() },
+      p_input: contract
+        ? payload
+        : {
+            ...payload,
+            caps: monthlyCaps(),
+            // Reporting and the admin dashboard must still work when generation
+            // is stopped. This placeholder can never be used for a reservation.
+            scope: gatewayScope() ?? "disabled",
+          },
     })
-    .abortSignal(AbortSignal.timeout(6000));
+    .abortSignal(
+      AbortSignal.timeout(
+        ["bind", "settle", "result"].includes(action) ? 1200 : 6000,
+      ),
+    );
   if (error || data == null) throw new ProviderIssue("budget");
   return data;
 }
-export async function reportAI(from: string, to: string): Promise<AICost[]> {
+
+// Reject malformed or repeated pages instead of displaying spurious free AI.
+// Extra typed detail fields come from the versioned internal SQL projection.
+const amount = z.int().nonnegative();
+const reportPage = z
+  .array(
+    z
+      .looseObject({
+        id: z.uuid(),
+        at: z.iso.datetime({ offset: true }),
+        plan: z.enum(["free", "pilot", "premium"]),
+        feature: z.enum(["chat", "analysis", "oral", "transcribe", "voice"]),
+        state: z.enum(["actual", "estimated", "incomplete"]),
+        micros: amount.nullable(),
+        provision: amount,
+        estimated: amount.nullable(),
+        actual: amount.nullable(),
+        pending: amount,
+      })
+      .refine(
+        (row) =>
+          row.micros === (row.actual ?? row.estimated) &&
+          (row.state === "incomplete" ||
+            (row.state === "estimated"
+              ? row.estimated !== null
+              : row.actual !== null)),
+      ),
+  )
+  .max(1000);
+
+export async function reportAI(
+  from: string,
+  to: string,
+  user: string,
+): Promise<AICost[]> {
   const rows: AICost[] = [];
+  const seen = new Set<string>();
   for (let offset = 0; ; offset += 1000) {
-    const page = await costAction("report", { from, to, offset });
-    if (!Array.isArray(page)) throw new ProviderIssue("provider");
-    rows.push(...(page as AICost[]));
+    const page = reportPage.parse(
+      await costAction("report", { from, to, offset, user }),
+    );
+    for (const row of page) {
+      if (seen.has(row.id)) throw new ProviderIssue("provider");
+      seen.add(row.id);
+      rows.push(row);
+    }
     if (page.length < 1000) return rows;
   }
 }
+export async function coverageAI(user: string) {
+  const date = z.iso.datetime({ offset: true }).nullable();
+  return z
+    .object({
+      costCoverageStart: date,
+      lastReconciliation: date,
+      missing: z.int().nonnegative(),
+    })
+    .parse(await costAction("coverage", { user }));
+}
+
 export async function stressRates(): Promise<StressRates> {
   const c = monthlyCaps();
   const caps = {
@@ -64,177 +146,235 @@ export async function stressRates(): Promise<StressRates> {
     voiceCap: c.voice,
     globalCap: c.global,
   };
-  const price = await costAction("rate", {}).catch(() => null);
-  const rate = z
-    .object({
-      fx: z.int(),
-      input_price: z.int(),
-      output_price: z.int(),
-      audio_price: z.int(),
-      transcript_price: z.int(),
-      credit_price: z.int(),
-    })
-    .safeParse(price);
-  if (!rate.success) return caps;
-  const r = rate.data;
-  // Units per million tokens, with a conservative transport ceiling of
-  // 50,000 microdollars for text and 10,000 for the short verbal reply.
-  const total = (a: number, b: number) =>
-    Number((BigInt(a) * BigInt(b) + 999999999999n) / 1000000000000n);
-  const text = (out: number, limit: number) =>
-    total(
-      Math.floor((limit * 10 - out * 16) / 4) * r.input_price +
-        out * r.output_price,
-      r.fx,
-    );
-  const audio = total(16384 * r.audio_price + 2048 * r.transcript_price, r.fx);
-  return {
-    ...caps,
-    chat: text(450, 50000),
-    analysis: text(1400, 50000),
-    audio,
-    voice: 20 * (text(120, 10000) + audio + 240 * r.credit_price),
-  };
+  if (!gatewayScope()) return caps;
+  try {
+    const rates = z
+      .array(z.unknown())
+      .parse(await costAction("rates", {}))
+      .map(publicRate);
+    // SQL supplies a single effective tariff per scope/model/step. The stress
+    // scenario uses the maximum permitted hold per step, once per turn.
+    const max = (step: LedgerStep, model: string | undefined) => {
+      const rate = rates.find((r) => r.step === step && r.model === model);
+      return rate && euroMicros(rate.maxUsd, rate.fx, true);
+    };
+    const chat = max("text", process.env.PACO_CHAT_MODEL);
+    const analysis = max("text", process.env.PACO_ANALYSIS_MODEL);
+    const audio = max("transcription", process.env.PACO_TRANSCRIPTION_MODEL);
+    const voice = max("speech", process.env.PACO_SPEECH_MODEL);
+    return {
+      ...caps,
+      chat,
+      analysis,
+      audio,
+      // claimTurn enforces at least 3 seconds between successive turns.
+      voice: chat && audio && voice ? 20 * (chat + audio + voice) : undefined,
+    };
+  } catch {
+    // An unpriced scenario cannot establish a safe maximum expense.
+    return caps;
+  }
 }
-
-export const inOperation = () => !!active.getStore();
-
+const closed = { text: false, audio: false, voice: false };
 export async function availability() {
-  // Mock voice and isolated legacy preview transports have their own gates.
-  if (process.env.PACO_COACH_PROVIDER !== "openai")
-    return { text: true, audio: true, voice: true };
+  const c = monthlyCaps();
+  if (legacySchema() || !billingScope() || !gatewayScope() || !c.global)
+    return closed;
+  const text = gatewayRoute("chat").ok;
+  const analysis = gatewayRoute("analysis").ok;
+  const audio = gatewayRoute("transcription").ok;
+  if (!text && !analysis && !audio) return closed;
   const status = await costAction("available", {}).catch(() => null);
   const flags = z
     .object({ text: z.boolean(), audio: z.boolean(), voice: z.boolean() })
     .safeParse(status);
-  return flags.success
-    ? flags.data
-    : { text: false, audio: false, voice: false };
+  if (!flags.success) return closed;
+  return {
+    text: !!c.text && flags.data.text && (text || analysis),
+    audio: !!c.audio && flags.data.audio && audio,
+    voice:
+      !!c.voice &&
+      flags.data.voice &&
+      text &&
+      audio &&
+      gatewayRoute("speech").ok,
+  };
 }
 
-export async function provision(
-  model: "text" | "transcription" | "speech",
-  max: number,
-  grants: Record<"openai" | "eleven" | "voice", number>,
-  duration?: number,
-) {
-  const use = active.getStore();
-  if (!use) {
-    // Outside an authenticated operation only the disposable loopback test
-    // harness has synthetic transports. Never dispatch a live unmetered call.
-    if (
-      process.env.SUPABASE_ENV === "local" &&
-      !process.env.VERCEL &&
-      /@127\.0\.0\.1:54322\/test_[a-f0-9]{32}$/.test(
-        process.env.PACO_DATABASE_URL ?? "",
-      )
-    )
-      return;
-    throw new ProviderIssue("budget");
-  }
-  const eleven = model === "speech";
+type Provision = {
+  step: LedgerStep;
+  model: string;
+  provider: string;
+  wallet: string;
+  serviceTier?: string;
+  maxInput?: number;
+  maxOutput?: number;
+  durationMs?: number;
+  characters?: number;
+  tools?: number;
+  attempt?: number;
+};
+const ticket = z.object({ ok: z.literal(true), id: z.uuid() });
+const limits: Record<string, number> = {
+  voice: 120,
+  oral: 700,
+  analysis: 1400,
+  chat: 450,
+};
+const within = (value: number | undefined, max: number) =>
+  value !== undefined &&
+  Number.isSafeInteger(value) &&
+  value >= 1 &&
+  value <= max;
+
+export async function provision(input: Provision): Promise<string> {
+  const current = active.getStore();
+  if (!current || legacySchema()) throw new ProviderIssue("budget");
+  const use = current.usage;
   const voice = use.feature === "voice";
-  const bucket = voice ? "voice" : model === "text" ? "text" : "audio";
-  if (!monthlyCaps()[bucket] || !monthlyCaps().global || (eleven && !voice))
+  const { step, model, maxInput, maxOutput, durationMs, characters } = input;
+  const task =
+    step === "text"
+      ? use.feature === "analysis" || use.feature === "oral"
+        ? "analysis"
+        : "chat"
+      : step;
+  const route = gatewayRoute(task);
+  const bucket = voice ? "voice" : step === "text" ? "text" : "audio";
+  const caps = monthlyCaps();
+  if (
+    !route.ok ||
+    route.scope !== input.wallet ||
+    route.scope !== gatewayScope() ||
+    route.model !== model ||
+    route.provider !== input.provider ||
+    route.serviceTier !== (input.serviceTier ?? "standard") ||
+    (input.tools ?? 0) !== 0 ||
+    (input.attempt ?? 1) !== 1 ||
+    !caps.global ||
+    !caps[bucket] ||
+    !z.uuid().safeParse(use.id).success ||
+    !z.uuid().safeParse(use.userId).success ||
+    (voice && !z.uuid().safeParse(use.session).success) ||
+    (step === "speech" && (!voice || !within(characters, 240))) ||
+    (step === "transcription" &&
+      ((!voice && use.feature !== "transcribe") ||
+        !within(durationMs, voice ? 15000 : 90000))) ||
+    (step === "text" &&
+      (!within(maxInput, 65536) || !within(maxOutput, limits[use.feature])))
+  )
     throw new ProviderIssue("budget");
+
   const value = await costAction("reserve", {
     user: use.userId,
-    grants,
     operation: use.id,
     tier: use.tier,
     feature: use.feature,
     bucket,
-    vendor: eleven ? "elevenlabs" : "openai",
-    model: eleven
-      ? "eleven_flash_v2_5"
-      : model === "text"
-        ? "gpt-4.1-mini"
-        : "gpt-4o-mini-transcribe",
-    currency: eleven ? "credits" : "USD",
-    max,
-    duration: duration ? Math.ceil(duration * 1000) : null,
+    step,
+    attempt: 1,
+    model,
+    serviceTier: route.serviceTier,
+    ...(voice && { session: use.session! }),
+    ...(step === "text" && { maxInput: maxInput!, maxOutput: maxOutput! }),
+    ...(step === "transcription" && { durationMs: durationMs! }),
+    ...(step === "speech" && { characters: characters! }),
   });
-  const ticket = z
-    .object({ ok: z.literal(true), id: z.uuid() })
-    .safeParse(value);
-  if (!ticket.success) throw new ProviderIssue("budget");
-  return ticket.data.id;
+  // A replay of this operation may return its original id with ok=false.
+  // Never send another model request, including after a lost SQL response.
+  const reserved = ticket.safeParse(value);
+  if (!reserved.success) throw new ProviderIssue("budget");
+  current.outstanding.add(reserved.data.id);
+  return reserved.data.id;
 }
 
-// Only numeric measurements are forwarded. Missing evidence, dropped
-// connections or a settlement failure leave the provision in place.
-async function settle(id: string, metrics: Record<string, Json>) {
-  try {
-    await costAction("settle", { id, ...metrics });
-  } catch {
-    /* reconcile in admin */
-  }
-}
-const count = z.int().nonnegative().max(2000000);
-const usage = z.union([
-  z
-    .object({
-      prompt_tokens: count,
-      completion_tokens: count,
-      prompt_tokens_details: z
-        .object({ cached_tokens: count.optional() })
-        .nullish(),
-    })
-    .transform((v) => ({
-      input: v.prompt_tokens,
-      output: v.completion_tokens,
-      cached: v.prompt_tokens_details?.cached_tokens ?? null,
-    })),
-  z.object({ input_tokens: count, output_tokens: count }).transform((v) => ({
-    input: v.input_tokens,
-    output: v.output_tokens,
-    cached: null,
-  })),
-]);
-export async function measure(id: string | undefined, response: Response) {
-  if (!id || !response.ok) return response;
-  const seen = async (data: unknown) => {
-    const metrics = z.object({ usage }).safeParse(data);
-    if (metrics.success) await settle(id, metrics.data.usage);
-  };
-  if (!response.headers.get("content-type")?.startsWith("text/event-stream")) {
-    await response
-      .clone()
-      .json()
-      .then(seen)
-      .catch(() => {});
-    return response;
-  }
-  if (!response.body) return response;
-  let line = "";
-  const decoder = new TextDecoder();
-  const tap = new TransformStream<Uint8Array, Uint8Array>({
-    async transform(chunk, controller) {
-      controller.enqueue(chunk);
-      line += decoder.decode(chunk, { stream: true });
-      const lines = line.split("\n");
-      line = lines.pop() ?? "";
-      if (line.length > 65536) line = "";
-      for (const row of lines) {
-        if (!row.startsWith("data:") || !row.includes('"usage"')) continue;
-        try {
-          await seen(JSON.parse(row.slice(5)));
-        } catch {
-          /* incomplete frame */
-        }
-      }
-    },
-  });
-  return new Response(response.body.pipeThrough(tap), {
-    status: response.status,
-    headers: response.headers,
-  });
-}
-export async function measureSpeech(
-  id: string | undefined,
-  response: Response,
+const metric = z.int().min(0).max(10_000_000);
+const metadata = z.object({
+  generationId: generationId.optional(),
+  input: metric.optional(),
+  output: metric.optional(),
+  cached: metric.optional(),
+  reasoning: metric.optional(),
+  credits: metric.optional(),
+  tools: metric.optional(),
+  billedMs: metric.optional(),
+  characters: metric.optional(),
+  provider: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,64}$/)
+    .optional(),
+  servedModel: z
+    .string()
+    .regex(/^[A-Za-z0-9_./:-]{1,128}$/)
+    .optional(),
+  byok: z.boolean().optional(),
+});
+
+// Retry idempotent writes only. The durable SQL reservation is itself the
+// recovery queue. Binding is independent from usage, parsing and validation.
+async function record(
+  action: "bind" | "settle" | "result",
+  id: string,
+  data: Record<string, Json>,
 ) {
-  const charged = response.headers.get("character-cost");
-  if (id && response.ok && charged && /^\d{1,6}(\.\d{1,6})?$/.test(charged))
-    await settle(id, { units: Math.ceil(Number(charged)) });
+  if (!z.uuid().safeParse(id).success || !gatewayScope())
+    throw new ProviderIssue("budget");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const saved = ticket.safeParse(
+      await costAction(action, { id, ...data }).catch(() => null),
+    );
+    if (saved.success && saved.data.id === id) return;
+  }
+  throw new ProviderIssue("budget");
+}
+export function bind(id: string, generation: string) {
+  return record("bind", id, { generationId: generationId.parse(generation) });
+}
+type Metrics = {
+  status: "ok" | "failed" | "aborted" | "not_sent";
+  input?: number;
+  output?: number;
+  cached?: number;
+  reasoning?: number;
+  durationMs?: number;
+  characters?: number;
+  credits?: number;
+  generationId?: string;
+  actualModel?: string;
+  provider?: string;
+  serviceTier?: string;
+  tools?: number;
+  byok?: boolean;
+};
+export async function settle(id: string, metrics: Metrics) {
+  const technical = {
+    ok: "success",
+    failed: "failed",
+    aborted: "aborted",
+    not_sent: "unsent",
+  } as const;
+  const parsed = metadata.safeParse({
+    ...metrics,
+    servedModel: metrics.actualModel,
+    billedMs: metrics.durationMs,
+  });
+  // Missing or malformed metrics never clear the maximum hold. A generation
+  // ID, even on failure, proves that this is not an unsent request.
+  const proof = generationId.safeParse(metrics.generationId);
+  const uncertain =
+    !parsed.success ||
+    (metrics.status === "not_sent" && proof.success) ||
+    (metrics.serviceTier !== undefined && metrics.serviceTier !== "standard");
+  await record("settle", id, {
+    technical: uncertain ? "unknown" : technical[metrics.status],
+    ...(parsed.success
+      ? parsed.data
+      : proof.success
+        ? { generationId: proof.data }
+        : {}),
+  });
+}
+export async function result(id: string, accepted: boolean) {
+  await record("result", id, { outcome: accepted ? "accepted" : "rejected" });
+  active.getStore()?.outstanding.delete(id);
 }

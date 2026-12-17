@@ -49,6 +49,5 @@ export type VoiceStart = {
   id: string;
   seconds: number;
   context: VoiceContext;
-  token?: string;
   mode: "mock" | "test" | "live";
 };

@@ -33,6 +33,7 @@ import { Suspend } from "./Dashboard";
 import Tiktok from "./Tiktok";
 import { Automation } from "./Automation";
 import { VocalBudget } from "./VocalBudget";
+import { MakePairing } from "./MakePairing";
 
 const make = "https://eu1.make.com/1026124/scenarios/9240027";
 const consoles = {
@@ -550,14 +551,15 @@ function Guide() {
         <li>
           Applique les migrations en local, vérifie les prérequis, teste la
           prévisualisation. Après autorisation, déploie l’API et contrôle sur
-          monmono.app les chemins exacts, la clé obligatoire, les réponses sans
-          cache ni redirection.
+          www.monmono.app les chemins exacts, la clé obligatoire, les réponses
+          sans cache ni redirection.
         </li>
         <li>
           Dans le scénario 9240027, associe uniquement au module 3 une connexion
           HTTP par clé d’API, en-tête <code>X-Paco-Key</code>, domaine
-          monmono.app. Utilise la clé dédiée du Studio. Protège les journaux.
-          Les autres appels HTTP gardent leurs jetons temporaires ou URL signée.
+          www.monmono.app. Utilise la clé dédiée du Studio. Protège les
+          journaux. Les autres appels HTTP gardent leurs jetons temporaires ou
+          URL signée.
         </li>
         <li>
           En diagnostic, contrôle la date et la chaîne YouTube. Mets le module 1
@@ -609,6 +611,7 @@ export function SettingsPanel() {
   const ready = s.slots.filter((x) => slotState(s, x) === "Prêt").length;
   return (
     <>
+      {admin && s.settings.makePairing && <MakePairing key={s.userId} />}
       {admin && <VocalBudget key={s.userId} />}
       {admin && <Automation />}
       <section className="card stack">

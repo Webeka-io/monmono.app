@@ -1,5 +1,6 @@
+import { legacySchema } from "@/lib/billing/policy";
 import { availability } from "@/lib/ai/costs";
-import { audioConfig } from "@/lib/ai/audio";
+import { audioConfig } from "@/lib/ai/audio-config";
 import { gatewaySettings } from "@/lib/ai/config";
 import { authorized, consent, json } from "@/lib/ai/server";
 import { getPlan, permissions } from "@/lib/access";
@@ -23,7 +24,11 @@ export async function GET(req: Request) {
         rights.chatLimit,
       ),
       analysis: status(analysis, true, rights.analysisLimit),
-      oral: status(analysis, rights.exam, rights.analysisLimit),
+      oral: status(
+        analysis && !legacySchema(),
+        rights.exam,
+        rights.analysisLimit,
+      ),
       transcribe: status(
         budget.audio && !!audioConfig(),
         rights.voice,

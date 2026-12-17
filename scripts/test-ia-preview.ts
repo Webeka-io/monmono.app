@@ -60,12 +60,14 @@ async function checked(response: APIResponse, task?: Task) {
   return response;
 }
 function model(task: Task) {
-  return task === "transcribe" ? "gpt-transcribe" : "openai/gpt-4.1-mini";
+  return task === "transcribe"
+    ? "openai/gpt-transcribe"
+    : "openai/gpt-4.1-mini";
 }
 async function testService(task: Task, fn: () => Promise<void>) {
   if (!selected.includes(task)) return;
   const start = Date.now();
-  let state = "fonctionnel et testé";
+  let state = "fonctionnel · coût et routage à rapprocher";
   try {
     await fn();
   } catch (e) {
@@ -94,6 +96,15 @@ async function run() {
       (!process.env.VERCEL_ENV || process.env.VERCEL_ENV === "preview"),
     "cible_refusee",
   );
+  const cents = process.env.PACO_TEST_MAX_CENTS ?? "";
+  check(
+    key &&
+      maxCalls > 0 &&
+      process.env.PACO_TEST_MAX_CALLS === String(maxCalls) &&
+      /^[1-9]\d{0,2}$/.test(cents) &&
+      process.env.PACO_TEST_APPROVED === "yes",
+    "autorisation_test_manquante",
+  );
   const http = await request.newContext({
     baseURL: url,
     timeout: 55000,
@@ -120,9 +131,10 @@ async function run() {
       "projet_non_isole",
     );
     check(
-      key &&
-        maxCalls > 0 &&
-        process.env.PACO_TEST_MAX_CALLS === String(maxCalls),
+      Number.isSafeInteger(marker.cap) &&
+        marker.cap > 0 &&
+        marker.cap <= Number(cents) * 10000 &&
+        selected.every((task) => marker.gateway?.[task] === true),
       "autorisation_test_manquante",
     );
     const admin = createClient<Database>(

@@ -3,10 +3,12 @@ import { isAbsolute, join } from "node:path";
 import { live, transaction, StudioError } from "./db";
 import type { Member } from "./admin";
 import { limits } from "../../worker/budget";
+import { voiceEstimate } from "../../worker/studio-rates";
+import { gatewayRoute } from "../ai/gateway";
 import type { Snapshot } from "./types";
 import { parisWindow } from "./make-http";
 
-export function resources() {
+export function resources(paired = false) {
   const dir = process.env.PACO_KIT_DIR;
   const kit =
     !!dir &&
@@ -18,16 +20,15 @@ export function resources() {
       "Personnage/Paco-conseil.png",
     ].every((f) => existsSync(join(dir, f)));
   const keys = [
-    "PACO_MAKE_KEY",
-    "PACO_OPENAI_API_KEY",
-    "PACO_OPENAI_ORG_ID",
-    "ELEVENLABS_API_KEY",
+    ...(paired ? [] : ["PACO_MAKE_KEY"]),
     "ZERNIO_PROFILE_ID",
     "ZERNIO_API_KEY",
   ];
   if (process.env.SUPABASE_ENV !== "local") keys.push("PACO_MAKE_DATABASE_URL");
 
   const missing = keys.filter((k) => !process.env[k]);
+  const route = gatewayRoute("studio");
+  if (!route.ok) missing.push(route.reason);
   if (!kit) missing.push("PACO_KIT_DIR (worker)");
   return {
     kit,
@@ -58,6 +59,24 @@ export async function snapshot(who: Member): Promise<Snapshot> {
         "select paused,enabled,preparation,notifications,prepare_at,remind_at from studio.paco_settings where singleton",
       )
     )[0];
+    const pairing =
+      process.env.PACO_MAKE_PAIRING === "enabled" &&
+      process.env.PACO_MAKE_KEY === undefined;
+    const paired =
+      pairing &&
+      !!(
+        await rows(
+          "select exists(select 1 from studio.paco_make_pairing) as paired",
+        )
+      )[0].paired;
+    const allowPairing =
+      admin &&
+      pairing &&
+      !paired &&
+      !settings.enabled &&
+      settings.paused &&
+      !live();
+    const requestId = process.env.PACO_MAKE_REQUEST_ID || "";
     return {
       ...who,
       now: new Date().toISOString(),
@@ -120,7 +139,20 @@ export async function snapshot(who: Member): Promise<Snapshot> {
           )
         : [],
       settings: {
-        ...resources(),
+        ...resources(paired),
+        makePairing: !admin
+          ? undefined
+          : paired
+            ? "paired"
+            : allowPairing
+              ? "ready"
+              : undefined,
+        makeConnectUrl:
+          allowPairing &&
+          /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(requestId)
+            ? "https://eu1.make.com/1026124/credentials-requests/inbox?requestId=" +
+              requestId
+            : undefined,
         ...settings,
         worker_login: !!(
           await rows(
@@ -129,7 +161,10 @@ export async function snapshot(who: Member): Promise<Snapshot> {
         )[0]?.rolcanlogin,
         health: admin
           ? await rows(
-              "select component,checked_at,success_at,ok,detail,remedy from studio.paco_heartbeats order by component",
+              `select component,checked_at,success_at,ok,detail,remedy,
+              (select max((details->>'validatedAt')::timestamptz) from studio.paco_costs
+                where provider=component and details->>'gateway'='true' and details->>'context'='worker') as "validatedAt"
+               from studio.paco_heartbeats order by component`,
             )
           : [],
         usage: admin
@@ -140,7 +175,11 @@ export async function snapshot(who: Member): Promise<Snapshot> {
         where c.created_at>=date_trunc('month',now(),'Europe/Paris'))
         select episode as label,count(*) filter(where provider='astra')::int as calls,
         sum(coalesce((details->>'inputTokens')::int,0)+coalesce((details->>'outputTokens')::int,0))::int as tokens,
-        sum(estimate_usd)::float as usd,coalesce(sum(coalesce(actual,reserved)) filter(where provider='voice'),0)::float as "voiceEUR",
+        coalesce(sum(estimate_usd) filter(where details->>'status' is distinct from 'reserved'),0)::float as usd,
+        coalesce(sum(coalesce(actual,reserved)) filter(where provider='voice' and details->>'status' is distinct from 'reserved'),0)::float as "voiceEUR",
+        coalesce(sum((details->>'provisionUSD')::numeric) filter(where details->>'status'='reserved'),0)::float as "pendingUSD",
+        count(*) filter(where details->>'status'='confirmed')::int as confirmed,
+        count(*) filter(where details->>'status'='byok')::int as byok,
         count(*) filter(where settled_at is null)::int as uncertain from costs group by episode order by episode`)
           : [],
         costs: admin
@@ -149,13 +188,13 @@ export async function snapshot(who: Member): Promise<Snapshot> {
         coalesce(sum(coalesce(c.actual,c.reserved)),0)::float as month,sum(c.actual)::float as actual,
         count(c.request_key) filter(where c.settled_at is null)::int as uncertain
         from (values('astra'),('search'),('voice')) t(provider)
-        left join studio.paco_costs c on c.provider=t.provider and c.created_at>=date_trunc('month',now(),'Europe/Paris') group by t.provider`)
+        left join studio.paco_costs c on (c.provider=t.provider or (t.provider='search' and c.details->>'search'='true')) and c.created_at>=date_trunc('month',now(),'Europe/Paris') group by t.provider`)
             ).map((c) => ({
               ...c,
               ...limits(c.provider),
               weekEstimate:
                 c.provider === "voice"
-                  ? 10500 * Number(process.env.PACO_COST_PER_CHARACTER) || null
+                  ? voiceEstimate(10500)
                   : c.provider === "astra"
                     ? 21
                     : 7,

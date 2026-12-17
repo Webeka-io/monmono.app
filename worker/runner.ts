@@ -4,6 +4,7 @@ import { processJob, sweepUncommitted, takeJob } from "./jobs";
 import { runTiktok } from "./tiktok";
 
 import { weeklyTick } from "./weekly";
+import { reconcileStudio } from "./studio-reconcile";
 import { heartbeat } from "./health";
 import { libraryTick } from "./library";
 
@@ -58,11 +59,22 @@ async function render() {
 // Rédaction hors transaction et indépendante du rendu. Aucun départ social.
 async function editorial() {
   do {
-    await weeklyTick().catch(() => failure("PACO_WEEK"));
+    await weeklyTick(new Date(), undefined, undefined, signal).catch(() =>
+      failure("PACO_WEEK"),
+    );
     if (!once) await sleep(15000, undefined, { signal }).catch(() => {});
   } while (!once && !signal.aborted);
 }
-Promise.all([maintenance(), render(), editorial()]).catch(() => {
+// Do not delay the publication, rendering or heartbeat loops on a receipt GET.
+async function receipts() {
+  do {
+    await reconcileStudio("worker", signal).catch(() => {
+      if (!signal.aborted) failure("PACO_GATEWAY_RECEIPTS");
+    });
+    if (!once) await sleep(60000, undefined, { signal }).catch(() => {});
+  } while (!once && !signal.aborted);
+}
+Promise.all([maintenance(), render(), editorial(), receipts()]).catch(() => {
   failure("PACO_STOP");
   controller.abort();
 });

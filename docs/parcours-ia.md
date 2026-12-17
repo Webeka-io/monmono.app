@@ -1,5 +1,7 @@
 # L’aide de Paco dans l’espace élève
 
+Les échanges IA autorisés passent par Vercel AI Gateway. La [dictée](ai.md) reste indépendante du chat, de la synthèse et de l’analyse. Les sélecteurs serveur bloquent séparément les fonctions non vérifiées. Les fiches locales, la préparation manuelle et la relecture restent accessibles selon les droits.
+
 Quand l’élève a donné son accord, que le service est disponible et que son solde le permet, l’action avec Paco apparaît en premier. Chaque génération exige un geste distinct. Ouvrir un écran, accorder une autorisation, modifier du texte ou consulter les soldes ne lance aucune génération.
 
 ## Accord et retrait

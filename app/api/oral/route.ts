@@ -1,3 +1,4 @@
+import { legacySchema } from "@/lib/billing/policy";
 import { withUsageBudget } from "@/lib/ai/coach-budget";
 import { createHash } from "node:crypto";
 import { getPlan, permissions, reserveUsage, type Plan } from "@/lib/access";
@@ -77,6 +78,7 @@ export function GET(req: Request) {
     const { profile } = (await readData(userId, db)).data;
     const rights = permissions(plan);
     const aiConfigured = !!(
+      !legacySchema() &&
       profile.ai &&
       rights.analysisLimit &&
       rights.perMinute &&
@@ -187,7 +189,7 @@ export function POST(req: Request) {
         checkMove(previous, cmd);
         let evidence;
         if (cmd.action === "answer" && cmd.kind === "ai" && cmd.answer) {
-          const config = gatewaySettings("analysis");
+          const config = !legacySchema() && gatewaySettings("analysis");
           if (!config)
             return json(
               {
@@ -209,14 +211,15 @@ export function POST(req: Request) {
             JSON.stringify(cmd),
           );
           lease = await lockOral(userId, id, cmd.revision, requestId);
-          if (!(await consent(account)))
+          const profile = await consent(account);
+          if (!profile)
             return failure(
               "Ton accord est nécessaire pour la correction IA.",
               403,
             );
           let result;
           try {
-            result = await withUsageBudget(quota, () =>
+            result = await withUsageBudget({ ...quota, feature: "oral" }, () =>
               gradeOral(
                 {
                   question: context ? context + ". " + question : question,
@@ -227,6 +230,8 @@ export function POST(req: Request) {
               ),
             );
             req.signal.throwIfAborted();
+            if ((await consent(account))?.revision !== profile.revision)
+              return failure("Ton accord a changé pendant la correction.", 403);
           } catch (error) {
             return json(
               {

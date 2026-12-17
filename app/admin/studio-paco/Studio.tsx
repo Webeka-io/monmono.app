@@ -86,7 +86,8 @@ export default function Studio({
   const [s, set] = useState(initial);
   const [page, show] = useState<Area>(() =>
     params.has("tiktok") ||
-    (initial.role === "admin" && params.get("vocal") === "budget")
+    (initial.role === "admin" &&
+      (params.get("vocal") === "budget" || params.get("make") === "connexion"))
       ? "settings"
       : initial.role === "admin" && params.get("videotheque") === "eleves"
         ? "classroom"

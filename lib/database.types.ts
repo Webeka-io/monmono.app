@@ -72,7 +72,6 @@ export type Database = {
           stripe_mode: "test" | "live"
           offer_code: "premium_1m" | "premium_3m" | "premium_6m" | null
           billing_anchor: string | null
-          stripe_account: string | null
           cancel_at_period_end: boolean
           current_period_start: string | null
           cancel_at: string | null
@@ -95,7 +94,6 @@ export type Database = {
           stripe_mode?: "test" | "live"
           offer_code?: "premium_1m" | "premium_3m" | "premium_6m" | null
           billing_anchor?: string | null
-          stripe_account?: string | null
           cancel_at_period_end?: boolean
           current_period_start?: string | null
           cancel_at?: string | null
@@ -117,7 +115,6 @@ export type Database = {
           stripe_mode?: "test" | "live"
           offer_code?: "premium_1m" | "premium_3m" | "premium_6m" | null
           billing_anchor?: string | null
-          stripe_account?: string | null
           cancel_at_period_end?: boolean
           current_period_start?: string | null
           cancel_at?: string | null
@@ -556,6 +553,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      paco_text_grant: {
+        Args: { p_id: string | null; p_max: number; p_cap: number }
+        Returns: boolean
+      }
       quota_v2: {
         Args: { p_user: string; p_input: Json }
         Returns: Json
@@ -569,6 +570,7 @@ export type Database = {
         Returns: Json
       }
       paco_cost_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
+      paco_gateway_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
       contract_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
       marketing_action:{ Args:{p_action:string;p_input:Json}; Returns:Json }
       billing_limit: {

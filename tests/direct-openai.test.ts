@@ -1,262 +1,190 @@
+import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { test, mock } from "node:test";
-import { Pool } from "pg";
-import { audioConfig, transcribe } from "../lib/ai/audio";
-import { withVoiceBudget } from "../lib/ai/coach-budget";
-import { resolveGateway } from "../lib/ai/config";
-import { context } from "../lib/ai/context";
-import { emptyData } from "../lib/model";
+import { readFileSync, readdirSync } from "node:fs";
+import {
+  gatewayRoute,
+  openGateway,
+  gatewayGeneration,
+} from "../lib/ai/gateway";
+import { gatewayEnv, gatewayPreviewEnv } from "./gateway-fixture";
 
-const env = {
-  NODE_ENV: "test" as const,
-  APP_URL: "http://127.0.0.1:3000",
-  SUPABASE_ENV: "local",
-  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "local-test",
-  SUPABASE_SECRET_KEY: "local-test",
-  PACO_DATABASE_URL:
-    "postgres://postgres@127.0.0.1:54322/test_" + "a".repeat(32),
-  PACO_COACH_PROVIDER: "openai",
-  PACO_COACH_MAX_USD_CENTS: "1500",
-  PACO_COACH_CREDITS_UNTIL: "2027-01-13",
-  PACO_VOICE_TRANSPORT: "direct",
-  PACO_VOICE_MAX_CREDITS: "3000",
-  PACO_VOICE_MONTHLY_BUDGET_CENTS: "1000",
-  PACO_OPENAI_API_KEY: "shared-fixture",
-  PACO_COACH_OPENAI_API_KEY: "coach-fixture",
-  PACO_COACH_OPENAI_ORG_ID: "org-fixture",
-  OPENAI_BASE_URL: "https://ignored.invalid",
-  OPENAI_API_KEY: "unused",
-  PACO_TRANSCRIPTION_MODEL: "whisper-1",
-  AI_GATEWAY_API_KEY: "unused",
-  PACO_CHAT_MODEL: "openai/unwanted",
-  PACO_ANALYSIS_MODEL: "openai/unwanted",
-};
-
-if (process.argv.includes("--verify-direct")) {
-  void verify();
-} else {
-  test("OpenAI direct · aucun repli sur la passerelle ou une autre clé si configuration invalide", (t) => {
-    t.mock.method(Date, "now", () => Date.parse("2026-12-20"));
-    assert.equal(resolveGateway("chat", env).provider, "openai");
-    assert.equal(resolveGateway("analysis", env).apiKey, "coach-fixture");
-    assert.equal(
-      resolveGateway("chat", { ...env, PACO_COACH_OPENAI_API_KEY: undefined })
-        .apiKey,
-      "shared-fixture",
-    );
-    for (const change of [
-      { PACO_COACH_PROVIDER: "opena" },
-      { PACO_COACH_OPENAI_API_KEY: "" },
-      { PACO_COACH_MAX_USD_CENTS: "0" },
-      { PACO_COACH_CREDITS_UNTIL: "2026-12-19" },
-      { PACO_DATABASE_URL: undefined },
-    ]) {
-      const bad = { ...env, ...change };
-      assert.throws(() => resolveGateway("chat", bad), {
-        code: "configuration",
-      });
-      assert.equal(audioConfig(bad), null);
-    }
-  });
-
-  test("OpenAI direct · requêtes SDK, budget, erreurs et annulation avec HTTP et Postgres simulés", () => {
-    execFileSync(
-      process.execPath,
-      [
-        "--conditions=react-server",
-        "--import=tsx",
-        "tests/direct-openai.test.ts",
-        "--verify-direct",
-      ],
-      { env, timeout: 20_000 },
-    );
-  });
-}
-
-async function verify() {
-  mock.method(Date, "now", () => Date.parse("2026-12-20"));
-  let blocked = false;
-  const debits: number[] = [];
-  const voiceDebits: number[] = [];
-  mock.method(Pool.prototype, "connect", async () => ({
-    release() {},
-    async query(sql: string, values: unknown[] = []) {
-      if (/insert into studio.paco_limits/i.test(sql)) {
-        if (blocked) return { rows: [], rowCount: 0 };
-        const meter = values[0] === "coach:v1:voice" ? voiceDebits : debits;
-        meter.push(Number(values[1]));
-      }
-      return { rows: [{ hits: 1 }], rowCount: 1 };
+test("Ancien financement direct, secrets croisés et configuration ambiguë ne donnent jamais accès", () => {
+  const env = gatewayEnv();
+  for (const patch of [
+    { PACO_AI_MODE: "off" },
+    { PACO_AI_MODE: "typo" },
+    { PACO_AI_MODE: undefined },
+    { PACO_COACH_PROVIDER: "openai" },
+    { PACO_TEXT_GRANT: "true" },
+    {
+      AI_GATEWAY_API_KEY: "",
+      OPENAI_API_KEY: "obsolete",
+      PACO_COACH_OPENAI_API_KEY: "unused",
+      PACO_OPENAI_API_KEY: "unused",
     },
-  }));
-  const usage = { prompt_tokens: 8, completion_tokens: 9, total_tokens: 17 };
-  let calls = 0;
-  let answer: unknown;
-  globalThis.fetch = async (url, init) => {
-    calls++;
-    assert.equal(debits.length, calls);
-    assert.equal(init?.cache, "no-store");
+    { PACO_GATEWAY_BILLING_VERIFIED: "false" },
+    { PACO_GATEWAY_KEY_SHA256: "invalid" },
+    { PACO_GATEWAY_PRIVACY_VERIFIED: "false" },
+    { PACO_CHAT_MODEL: "openai/other" },
+    { PACO_GATEWAY_AUTH: "oidc" },
+    { MONMONO_BILLING_SCHEMA: "20261216" },
+    { PACO_GATEWAY_ENV: "live" },
+  ])
+    assert.equal(gatewayRoute("chat", { ...env, ...patch }).ok, false);
+  assert.equal(
+    gatewayRoute("chat", { ...env, PACO_COACH_CREDITS_UNTIL: "2000-01-01" }).ok,
+    true,
+  );
+  const preview = gatewayPreviewEnv();
+  assert.equal(gatewayRoute("chat", preview).ok, true);
+  for (const patch of [
+    { VERCEL_TEAM_ID: "foreign" },
+    { VERCEL_PROJECT_ID: "foreign" },
+    { VERCEL_ENV: "production" },
+  ])
+    assert.equal(gatewayRoute("chat", { ...preview, ...patch }).ok, false);
+  const live = {
+    ...preview,
+    VERCEL_ENV: "production",
+    SUPABASE_ENV: "production",
+    PACO_GATEWAY_ENV: "live",
+    APP_URL: "https://www.monmono.app",
+    NEXT_PUBLIC_SUPABASE_URL: "https://rnlcflixvukjyrkcpqof.supabase.co",
+    PACO_GATEWAY_SCOPE: "monmono-live",
+  };
+  assert.equal(gatewayRoute("analysis", live).ok, true);
+  assert.equal(gatewayRoute("studio", live, "worker").ok, false);
+});
+
+test("Lecture du justificatif strictement bornée au même périmètre et à GET", async () => {
+  const env = gatewayEnv();
+  let n = 0;
+  const read: typeof fetch = async (url, init) => {
+    n++;
+    assert.equal(
+      String(url),
+      "https://ai-gateway.vercel.sh/v1/generation?id=gen_demo",
+    );
+    assert.equal(init?.method, "GET");
     assert.equal(init?.redirect, "error");
-    const headers = new Headers(init?.headers);
-    assert.equal(headers.get("authorization"), "Bearer coach-fixture");
-    assert.equal(headers.get("openai-organization"), "org-fixture");
-    if (init?.body instanceof FormData) {
+    return new Response(null, { status: 404 });
+  };
+  for (const [id, scope] of [
+    ["gen_demo", "monmono-live"],
+    ["../other", "monmono-test"],
+  ])
+    await assert.rejects(
+      gatewayGeneration(id, scope, AbortSignal.timeout(1000), env, "app", read),
+    );
+  assert.equal(
+    (
+      await gatewayGeneration(
+        "gen_demo",
+        "monmono-test",
+        AbortSignal.timeout(1000),
+        { ...env, PACO_AI_MODE: "off" },
+        "app",
+        read,
+      )
+    ).status,
+    404,
+  );
+  assert.equal(n, 1);
+});
+
+test("Un adaptateur, une requête. Pas de nouvelle tentative sur refus ni envoi hors modèle", async () => {
+  let n = 0;
+  const env = gatewayEnv();
+  const client = openGateway("chat", {
+    env,
+    fetch: async (url, init) => {
+      n++;
       assert.equal(
         String(url),
-        "https://api.openai.com/v1/audio/transcriptions",
+        "https://ai-gateway.vercel.sh/v4/ai/language-model",
       );
-      assert.equal(init.body.get("model"), "gpt-4o-mini-transcribe");
-      assert.equal(init.body.get("language"), "fr");
-      assert.equal(debits.at(-1), 60_000);
-      return Response.json({ text: answer });
-    }
-    assert.equal(String(url), "https://api.openai.com/v1/chat/completions");
-    const body = String(init?.body);
-    const request = JSON.parse(body);
-    assert.equal(request.model, "gpt-4.1-mini");
-    assert.equal(request.store, false);
-    assert.equal(request.service_tier, "default");
-    assert.equal(
-      debits.at(-1),
-      Math.ceil(
-        ((Buffer.byteLength(body) + 1024) * 4 + request.max_tokens * 16) / 10,
-      ),
-    );
-    assert.doesNotMatch(body, /private@example.org/);
-    if (answer instanceof Response) return answer;
-    if (request.stream) {
-      assert.equal(request.max_tokens, 450);
-      const parts = [
-        {
-          choices: [
-            {
-              index: 0,
-              delta: { role: "assistant", content: answer },
-              finish_reason: null,
-            },
-          ],
-        },
-        { choices: [{ index: 0, delta: {}, finish_reason: "stop" }] },
-        { choices: [], usage },
-      ];
-      return new Response(
-        parts.map((x) => "data: " + JSON.stringify(x) + "\n\n").join("") +
-          "data: [DONE]\n\n",
-        {
-          headers: { "Content-Type": "text/event-stream" },
-        },
+      assert.equal(init?.redirect, "error");
+      return Response.json(
+        { error: { message: "refus", type: "error" } },
+        { status: 503 },
       );
-    }
-    if (request.max_tokens !== 120) {
-      assert.ok([700, 1400].includes(request.max_tokens));
-      assert.equal(request.response_format.type, "json_schema");
-      assert.equal(request.response_format.json_schema.strict, true);
-      assert.equal(
-        request.response_format.json_schema.schema.additionalProperties,
-        false,
-      );
-    }
-    const content =
-      typeof answer === "string" ? answer : JSON.stringify(answer);
-    return Response.json({
-      choices: [
-        {
-          index: 0,
-          message: { role: "assistant", content },
-          finish_reason: "stop",
-        },
-      ],
-      usage,
+    },
+  });
+  const run = () =>
+    client.gateway(client.route.model).doGenerate({
+      prompt: [{ role: "user", content: [{ type: "text", text: "test" }] }],
     });
-  };
-  const { chat, gradeOral, analyze } = await import("../lib/ai/provider");
-  const { directReply } = await import("../lib/ai/direct");
-  const ctx = context(emptyData(), 1, []);
-  const signal = new AbortController().signal;
-  answer = "Comment te sens-tu ?";
-  const { result, source } = await chat(
-    ctx,
-    "Salut private@example.org",
-    signal,
-  );
-  let text = "";
-  for await (const part of source) text += part;
-  assert.equal(text, answer);
-  assert.equal(await result.finishReason, "stop");
-  assert.equal((await result.totalUsage).totalTokens, 17);
-  const audio = { duration: 1, data: new Blob(["synthetic"]), ext: "wav" };
-  const config = audioConfig();
-  assert.ok(config);
-  await withVoiceBudget(async () => {
-    assert.equal(await directReply("Paco", "Salut", signal), answer);
-    assert.equal(await transcribe(audio, config, signal), answer);
-    answer = " ";
-    assert.equal(await transcribe(audio, config, signal), "");
+  await assert.rejects(async () => run());
+  await assert.rejects(async () => run());
+  assert.equal(n, 1);
+  const wrong = openGateway("chat", {
+    env,
+    fetch: async () => {
+      n++;
+      throw Error();
+    },
   });
-  assert.deepEqual(
-    voiceDebits,
-    debits.slice(1).map((value) => value * 2),
+  await assert.rejects(async () =>
+    wrong.gateway("openai/other").doGenerate({ prompt: [] }),
   );
-  await assert.rejects(transcribe({ ...audio, ext: "webm" }, config, signal), {
-    code: "invalid_output",
-  });
-  const oral = {
-    question: "Pourquoi ?",
-    answer: "Pour ne pas éblouir les autres.",
-    criteria: [{ id: "a", text: "éblouissement" }],
-    minimum: 1,
-  };
-  answer = {
-    recognized: [{ id: "a", quote: "ne pas éblouir les autres" }],
-    missing: [],
-    verdict: "correct",
-  };
-  assert.deepEqual((await gradeOral(oral, signal)).grade, answer);
-  answer = {
-    successes: [],
-    difficulties: [],
-    reportedFeedback: [],
-    proposedGoal: null,
-    clarifyingQuestion: null,
-    nextLessonQuestion: null,
-    exerciseId: null,
-  };
-  assert.deepEqual(
-    (await analyze(ctx, "J’ai roulé.", undefined, signal, [])).analysis,
-    answer,
-  );
-  answer = Response.json(
-    {
-      error: {
-        code: "insufficient_quota",
-        message: "insufficient_quota private",
-        type: "insufficient_quota",
+  assert.equal(n, 1);
+});
+
+test("Aucune inférence directe ni utilisation de clé fournisseur dans le code actif", () => {
+  for (const root of ["app", "lib", "worker", "components", "scripts"]) {
+    const files = readdirSync(root, {
+      recursive: true,
+      encoding: "utf8",
+    }).filter((f) => /\.(?:[cm]?[jt]sx?)$/.test(f));
+    for (const file of files) {
+      const code = readFileSync(root + "/" + file, "utf8");
+      assert.doesNotMatch(
+        code,
+        /api\.openai\.com|api\.elevenlabs\.io\/(?:v1\/)?text-to-speech|createOpenAI\(|\b(?:PACO_(?:COACH_)?)?OPENAI_(?:API_KEY|ORG_ID)\b/,
+        root + "/" + file,
+      );
+      if (file !== "ai/gateway.ts")
+        assert.doesNotMatch(
+          code,
+          /createGateway\(|ai-gateway\.vercel\.sh\/v[14]\//,
+          root + "/" + file,
+        );
+    }
+  }
+});
+
+test("Les tentatives Gateway documentées distinguent BYOK, bascule de modèle et route unique", async () => {
+  const { gatewayEvidence } = await import("../lib/ai/gateway");
+  const route = gatewayRoute("chat", gatewayEnv());
+  assert.equal(route.ok, true);
+  const evidence = (
+    credentialType: string,
+    provider = "openai",
+    providerAttemptCount = 1,
+    canonicalSlug = route.model,
+  ) =>
+    gatewayEvidence(
+      {
+        gateway: {
+          routing: {
+            modelAttempts: [
+              {
+                success: true,
+                canonicalSlug,
+                providerAttemptCount,
+                providerAttempts: [{ success: true, provider, credentialType }],
+              },
+            ],
+          },
+        },
       },
-    },
-    { status: 429 },
-  );
-  await assert.rejects(directReply("Paco", "Salut", signal), {
-    code: "budget",
-    message: "budget",
-  });
-  assert.equal(calls, 8);
-  await assert.rejects(directReply("Paco", "x".repeat(30000), signal));
-  await assert.rejects(directReply("Paco", "Salut", AbortSignal.abort()));
-  await assert.rejects(transcribe({ ...audio, duration: 91 }, config, signal));
-  blocked = true;
-  await assert.rejects(directReply("Paco", "Salut", signal), {
-    code: "budget",
-  });
-  await assert.rejects(transcribe(audio, config, signal), { code: "budget" });
-  const denied = await chat(ctx, "Salut", signal);
-  await assert.rejects(
-    async () => {
-      for await (const chunk of denied.source) assert.fail(chunk);
-    },
-    { code: "budget" },
-  );
-  assert.equal(calls, 8);
-  assert.equal(debits.length, 8);
-}
+      route,
+    );
+  assert.equal(evidence("system").unexpected, false);
+  assert.equal(evidence("byok").byok, true);
+  assert.equal(evidence("byok").unexpected, true);
+  assert.equal(evidence("system", "azure").unexpected, true);
+  assert.equal(evidence("system", "openai", 2).unexpected, true);
+  assert.equal(evidence("system", "openai", 1, "other/model").unexpected, true);
+  assert.equal(gatewayEvidence({}, route).byok, undefined);
+});

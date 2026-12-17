@@ -343,8 +343,10 @@ function Details({
         )}
         <p>
           Les plafonds ne sont jamais considérés comme des charges. La
-          projection utilise les coûts maximaux par requête et par minute. La
-          transcription du direct est déjà incluse dans la minute.
+          projection utilise les réservations maximales par requête et par
+          minute. Une minute d’appel inclut la transcription des tours, le texte
+          et la synthèse vocale. Les tarifs Gateway se vérifient dans Coûts et
+          alertes.
         </p>
       </details>
     </>

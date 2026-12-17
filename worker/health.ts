@@ -1,12 +1,13 @@
-import { allowance, creditWindow } from "./budget";
+import { limits } from "./budget";
+import { episodeEstimate, voiceEstimate, positive } from "./studio-rates";
 import { access, constants, statfs, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute } from "node:path";
 import { verifyPacoV2 } from "./engine/library";
-import { production, transaction } from "../lib/studio/db";
+import { production, StudioError, transaction } from "../lib/studio/db";
 import { storageReady } from "../lib/studio/storage";
-import { checkAstra, astraModel } from "./astra-client";
-import { checkVoiceCredits, verifyKit, voiceId } from "./engine";
+import { astraModel } from "./astra-client";
+import { alignedVoice, verifyKit } from "./engine";
 import { designatedAdmin, mailConfig } from "./reminders";
 
 type Check = {
@@ -29,74 +30,57 @@ export function budgetCheck(
   now = new Date(),
   reservedUSD = 0,
 ) {
-  const read = (key: string) => {
-    const value = Number(env["PACO_" + key]);
-    return Number.isFinite(value) && value > 0 ? value : 0;
-  };
-  const labels = ["Astra", "Recherche", "Voix"];
-  const caps = ["ASTRA_", "SEARCH_", ""].map((scope, i) => {
-    const daily = read(scope + "DAILY_BUDGET"),
-      monthly = read(scope + "MONTHLY_BUDGET");
+  const caps = (["astra", "search", "voice"] as const).map((provider, i) => {
+    const { dailyLimit, monthlyLimit } = limits(provider, env);
     return {
-      configured:
-        daily > 0 &&
-        monthly > 0 &&
-        (i === 2 || [daily, monthly].every(Number.isSafeInteger)),
+      configured: !!dailyLimit && !!monthlyLimit,
       label:
-        labels[i] + " " + daily + "/" + monthly + (i === 2 ? " €" : " appels"),
+        ["Astra", "Recherche", "Voix"][i] +
+        " " +
+        (dailyLimit ?? "—") +
+        "/" +
+        (monthlyLimit ?? "—") +
+        (i === 2 ? " €" : " appels"),
     };
   });
-  const unit = read("COST_PER_CHARACTER");
-  const daily = read("OPENAI_DAILY_USD"),
-    monthly = read("OPENAI_MONTHLY_USD"),
-    chars = read("ELEVENLABS_CHARACTER_LIMIT");
-  const credit = creditWindow(env, now);
-  const available = Math.max(0, (credit ?? 0) - reservedUSD);
-  const estimate =
-    7 *
-    (allowance("research") + allowance("script") + allowance("review") + 0.01);
+  const daily = positive(env, "PACO_STUDIO_DAILY_USD");
+  const monthly = positive(env, "PACO_STUDIO_MONTHLY_USD");
+  const chars = positive(env, "PACO_ELEVENLABS_CHARACTER_LIMIT");
+  const episode = episodeEstimate(env, now);
+  const voice = voiceEstimate(10500, env, now);
+  const available = Math.max(0, (monthly ?? 0) - reservedUSD);
   const valid =
+    !!daily &&
     available > 0 &&
-    unit > 0 &&
-    caps.every((c) => c.configured) &&
-    daily > 0 &&
-    monthly > 0 &&
-    chars > 0 &&
-    Number.isSafeInteger(chars);
+    !!episode &&
+    !!voice &&
+    !!chars &&
+    Number.isSafeInteger(chars) &&
+    caps.every((c) => c.configured);
   return check(
     "budget",
     valid,
     "Plafonds jour/mois · " +
       caps.map((c) => c.label).join(" · ") +
-      " · OpenAI " +
-      daily +
+      " · Gateway " +
+      (daily ?? "—") +
       "/" +
-      monthly +
-      " USD · " +
-      (credit
-        ? "Plafond cumulé des crédits inclus " +
-          credit +
-          " USD jusqu’au " +
-          env.PACO_OPENAI_INCLUDED_UNTIL +
-          " exclu. Reste estimé " +
-          (Math.floor(available * 100) / 100).toLocaleString("fr-FR") +
-          " USD."
-        : "Crédits inclus non confirmés ou expirés.") +
-      " · ElevenLabs " +
-      chars +
-      " caractères/mois. Pour 7 épisodes sans reprise, prévoir 21 appels Astra, 7 recherches (" +
-      (Math.ceil(estimate * 100) / 100).toLocaleString("fr-FR") +
-      " USD de réservation cumulée) et jusqu’à 10 500 caractères" +
-      (unit
-        ? " (" +
-          (Math.ceil(10500 * unit * 100) / 100).toLocaleString("fr-FR") +
-          " € estimés)."
-        : "."),
+      (monthly ?? "—") +
+      " USD · reste mensuel prudent " +
+      (Math.floor(available * 100) / 100).toLocaleString("fr-FR") +
+      " USD · voix " +
+      (chars ?? "—") +
+      " caractères/mois. " +
+      (episode && voice
+        ? "7 épisodes sans reprise · 21 appels Astra avec 7 recherches (" +
+          (Math.ceil(episode * 700) / 100).toLocaleString("fr-FR") +
+          " USD), jusqu’à 10 500 caractères (" +
+          (Math.ceil(voice * 100) / 100).toLocaleString("fr-FR") +
+          " €)."
+        : "Tarifs ou change datés incomplets."),
     valid
       ? ""
-      : available > 0
-        ? "Renseigne tous les plafonds et le coût par caractère avant activation."
-        : "Vérifie le solde de l’organisation, le plafond cumulé des crédits inclus et leur date limite avant activation.",
+      : "Vérifiez les tarifs et plafonds PACO_STUDIO, les appels, les caractères et les engagements du mois.",
   );
 }
 
@@ -169,105 +153,72 @@ async function cacheCheck() {
   }
 }
 
-async function astraCheck(probe: boolean) {
-  let model: string;
+export function astraCheck(
+  probe: boolean,
+  env: Record<string, string | undefined> = process.env,
+) {
   try {
-    model = astraModel();
-  } catch {
+    const model = astraModel(env);
+    return check(
+      "astra",
+      probe ? true : null,
+      model +
+        " · configuration Gateway pour la rédaction et la recherche, sans inférence de contrôle.",
+      probe ? "" : "Vérifier PACO_PROVIDER_CHECKS sur le worker de production.",
+    );
+  } catch (e) {
     return check(
       "astra",
       false,
-      "Modèle Astra ou clé absents ou incompatibles.",
-      "Vérifie les accès OpenAI dédiés à Astra sur le worker.",
-    );
-  }
-  if (!probe)
-    return check(
-      "astra",
-      null,
-      model + " · Accès non vérifié.",
-      "Autorise les contrôles de disponibilité sur le worker de production.",
-    );
-  try {
-    const result = await checkAstra();
-    return check(
-      "astra",
-      true,
-      result.model + " au catalogue · " + result.quota,
-      "Confirme recherche et sortie structurée avec le premier traitement autorisé.",
-    );
-  } catch {
-    return check(
-      "astra",
-      false,
-      "Accès au modèle non confirmé.",
-      "Vérifie la clé, les droits sur le modèle et les quotas.",
+      e instanceof StudioError
+        ? e.message
+        : "Configuration Gateway non confirmée.",
+      "Vérifiez le modèle, les droits de recherche et les sorties structurées du Studio.",
     );
   }
 }
 
-export async function voiceCheck(probe: boolean, send = fetch) {
-  const key = process.env.ELEVENLABS_API_KEY;
-  if (
-    process.env.PACO_RENDER_OFFLINE === "true" &&
-    process.env.SUPABASE_ENV === "local"
-  )
+export function voiceCheck(
+  probe: boolean,
+  env: Record<string, string | undefined> = process.env,
+) {
+  if (env.PACO_RENDER_OFFLINE === "true" && env.SUPABASE_ENV === "local")
     return check("voice", null, "Voix de démonstration locale, non publiable.");
-  if (
-    !key ||
-    process.env.ELEVENLABS_VOICE_ID !== voiceId ||
-    process.env.PACO_RENDER_OFFLINE !== "false"
-  )
-    return check(
-      "voice",
-      false,
-      "Voix officielle indisponible.",
-      "Vérifie le mode, la clé et l’identifiant Mon Mono - Paco.",
-    );
-  if (!probe)
-    return check(
-      "voice",
-      null,
-      "Accès à la voix non vérifié.",
-      "Autorise les contrôles de disponibilité sur le worker de production.",
-    );
   try {
-    await checkVoiceCredits(key, 1, AbortSignal.timeout(20000), send);
+    const route = alignedVoice(env);
     return check(
       "voice",
-      true,
-      "Voix privée de Paco, tarif et crédits inclus vérifiés. Dépassement désactivé.",
+      probe ? true : null,
+      route.model +
+        " · configuration Gateway déclarée pour la voix privée et les horodatages. Aucune synthèse de contrôle.",
+      probe ? "" : "Vérifier PACO_PROVIDER_CHECKS sur le worker de production.",
     );
   } catch (e) {
     return check(
       "voice",
       false,
-      e instanceof Error && e.message.startsWith("ElevenLabs indisponible ·")
-        ? e.message
-        : "Accès ElevenLabs non confirmé.",
-      "Vérifie les droits de lecture de la voix, des modèles et du forfait ainsi que le solde de crédits inclus.",
+      e instanceof StudioError ? e.message : "Voix Gateway indisponible.",
+      "Vérifiez le mode, la voix privée, ses droits et l’alignement sur Gateway.",
     );
   }
 }
 
-let nextProbe = 0;
 export async function heartbeat(now: Date): Promise<void> {
   const allowed = production() && process.env.PACO_PROVIDER_CHECKS === "true";
-  const probe = allowed && now.getTime() >= nextProbe;
-  const [kit, poses, cache, storage, providers] = await Promise.all([
+  const [kit, poses, cache, storage] = await Promise.all([
     kitCheck(),
     poseCheck(),
     cacheCheck(),
     storageReady(),
-    !allowed || probe
-      ? Promise.all([astraCheck(probe), voiceCheck(probe)])
-      : [],
   ]);
   await transaction(async (db) => {
     const {
       rows: [status],
     } = await db.query(`select current_user as role,rolcanlogin,notifications,
-      (select coalesce(sum(estimate_usd),0) from studio.paco_costs) as reserved_usd,
+      (select coalesce(sum(case when details->>'status'='confirmed' then (details->>'totalUSD')::numeric
+         else greatest((details->>'provisionUSD')::numeric,(details->>'estimateUSD')::numeric) end),0)
+       from studio.paco_costs where details->>'gateway'='true' and details->>'status'<>'cancelled'
+         and created_at>=date_trunc('month',now(),'Europe/Paris')) as reserved_usd,
       (select email_state from studio.paco_reminders order by monday desc limit 1) as last_email
       from pg_roles cross join studio.paco_settings where rolname=current_user`);
     const worker =
@@ -300,7 +251,8 @@ export async function heartbeat(now: Date): Promise<void> {
       poses,
       cache,
       budgetCheck(process.env, now, Number(status.reserved_usd)),
-      ...providers,
+      astraCheck(allowed),
+      voiceCheck(allowed),
       check(
         "reminder",
         !external || (!!valid && !failure),
@@ -330,7 +282,6 @@ export async function heartbeat(now: Date): Promise<void> {
         [c.component, now, c.ok, c.detail, c.remedy],
       );
   }, "worker");
-  if (probe) nextProbe = now.getTime() + 3600000;
   // Témoin local au conteneur après écriture effective en base. Aucune donnée privée.
   if (process.env.PACO_HEALTH_FILE)
     await writeFile(process.env.PACO_HEALTH_FILE, now.toISOString(), {

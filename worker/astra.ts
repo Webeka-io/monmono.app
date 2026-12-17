@@ -130,7 +130,7 @@ export async function generateEpisode(
   const examples = references
     .filter((e) => e.rubric === rubric)
     .map((e) => e.content.topic);
-  await checkAstra(o.env, o.send);
+  await checkAstra(o.env);
   const { topic, documents } = await research(o, {
     ...context,
     examples,

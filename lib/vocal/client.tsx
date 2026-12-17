@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import type { VoiceConversation } from "@elevenlabs/react";
 import type { VoiceCard, VoiceContext, Target } from "./types";
 import { ask, handsFree, type Exchange } from "./hands-free";
 import type { VoiceNotice } from "./guard";
@@ -26,7 +25,8 @@ export type CallSettings = {
   stream: MediaStream;
   mode: string;
   greeting?: string;
-  token?: string;
+  // Reject legacy clients carrying an unbounded WebRTC token.
+  token?: never;
   direct?: {
     audio: AudioContext;
     target: Target;
@@ -110,13 +110,11 @@ export function beginCall(options: CallSettings, send: Send) {
     muted = false,
     serial = 0,
     sequence = 0;
-  let real: VoiceConversation | undefined;
   let media: ReturnType<typeof handsFree> | undefined;
   const history: Exchange[] = [];
   let pending: AbortController | undefined;
   let phase: CallState = "connecting";
   let deadline: ReturnType<typeof setTimeout>;
-  let animation: ReturnType<typeof setInterval> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const emit = (event: CallEvent) => {
     if (!signal.aborted) send(event);
@@ -135,9 +133,7 @@ export function beginCall(options: CallSettings, send: Send) {
     history.length = 0;
     clearTimeout(deadline);
     clearTimeout(timer);
-    clearInterval(animation);
     release(stream);
-    if (real) void real.endSession().catch(() => {});
     send({ type: "state", state: reason });
   }
   function lost() {
@@ -149,7 +145,6 @@ export function beginCall(options: CallSettings, send: Send) {
       if (signal.aborted || !active) return;
       muted = value;
       for (const track of tracks) track.enabled = !value;
-      real?.setMicMuted(value);
       media?.listen(!value && phase === "listening");
       emit({ type: "muted", value });
     },
@@ -162,8 +157,6 @@ export function beginCall(options: CallSettings, send: Send) {
         lines.interrupt();
         media?.interrupt();
         media?.listen(!muted);
-        real?.setVolume({ volume: 0 });
-        real?.sendUserActivity();
         emit({ type: "volume", value: 0 });
         state("listening");
       }
@@ -212,12 +205,7 @@ export function beginCall(options: CallSettings, send: Send) {
       if (signal.aborted || !active) return;
       const prompt =
         "On termine ici. Note une question à poser à ton moniteur avant la prochaine leçon.";
-      if (mock) {
-        if (phase === "listening") speak(prompt);
-      } else
-        real?.sendContextualUpdate(
-          "Il reste au plus 30 secondes. Conclus en une phrase sans relancer.",
-        );
+      if (mock && phase === "listening") speak(prompt);
     },
   };
   function speak(text: string) {
@@ -284,7 +272,7 @@ export function beginCall(options: CallSettings, send: Send) {
     for (const track of tracks)
       track.addEventListener("ended", lost, { signal });
     void connectDirect().catch(lost);
-  } else void connectReal().catch(lost);
+  } else lost();
   return controls;
 
   async function connectDirect() {
@@ -391,71 +379,6 @@ export function beginCall(options: CallSettings, send: Send) {
         resume();
       },
     );
-  }
-
-  async function connectReal() {
-    if (!options.token || !window.RTCPeerConnection) throw Error();
-    // Le SDK ne prend pas de MediaStream préexistant. Libérer le précontrôle
-    // avant sa capture WebRTC et conserver uniquement le périphérique choisi.
-    const inputDeviceId = tracks[0].getSettings().deviceId;
-    release(stream);
-    const { Conversation } = await import("@elevenlabs/react");
-    if (signal.aborted) return;
-    const call = await Conversation.startSession({
-      conversationToken: options.token,
-      connectionType: "webrtc",
-      textOnly: false,
-      inputDeviceId,
-      useWakeLock: false,
-      stripAudioTags: true,
-      dynamicVariables: {
-        mode,
-        context: JSON.stringify({
-          gearbox: context.gearbox,
-          goal: context.goal,
-          topic: context.topic,
-          passage: context.passage,
-          questions: context.cards?.map((c) => c.question),
-        }),
-        seconds,
-      },
-      onConnect: connected,
-      onDisconnect: ({ reason }) =>
-        close(reason === "error" ? "lost" : "ended"),
-      onError: lost,
-      onGuardrailTriggered: () => close(),
-      onModeChange: ({ mode: next }) => {
-        if (!active || signal.aborted) return;
-        if (next === "speaking") real?.setVolume({ volume: 1 });
-        else lines.completed();
-        state(next);
-      },
-      onInterruption: () => {
-        lines.interrupt();
-        state("listening");
-      },
-      onAgentResponseCorrection: lines.correction,
-      onMessage: (message) => {
-        if (signal.aborted) return;
-        lines.message(message);
-        if (message.role === "user") {
-          if (stopNotice(message.message)) close();
-          else state("thinking");
-        }
-      },
-    });
-    if (signal.aborted) {
-      await call.endSession();
-      return;
-    }
-    real = call;
-    if (muted) call.setMicMuted(true);
-    animation = setInterval(() => {
-      emit({
-        type: "volume",
-        value: Math.max(0, Math.min(1, call.getOutputVolume())),
-      });
-    }, 80);
   }
 }
 

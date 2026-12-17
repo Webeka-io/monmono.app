@@ -1,6 +1,6 @@
-# Activer Premium en production
+# Configurer Premium en production
 
-Ce guide ouvre les paiements récurrents sur **www.monmono.app**, sans achat préalable. Après ouverture, chaque paiement confirmé par un élève sera réel.
+Garde `BILLING_SALES_ENABLED=false` pendant la configuration et les contrôles sur **www.monmono.app**. Tu peux vérifier le catalogue et le portail sans créer de session de paiement. L’ouverture des ventes demande une autorisation distincte.
 
 **Avant d’ouvrir les ventes**
 
@@ -31,9 +31,16 @@ Pour le trimestre et le semestre, choisis une fréquence personnalisée en **moi
 
 Le webhook permet à Mon Mono de confirmer la facture et d’ouvrir les droits, même si l’élève ferme la page juste après avoir payé.
 
-## 3 Configure le portail client
+## 3 Configure le portail dédié à Mon Mono
 
-Dans [Paramètres → Billing → Portail client](https://dashboard.stripe.com/settings/billing/portal), enregistre une configuration par défaut active. Autorise l’historique des factures et la mise à jour de la carte. Désactive les changements de formule et de quantité. Pour la résiliation, conserve le parcours Mon Mono. Si tu l’actives aussi dans Stripe, choisis **à la fin de la période**.
+Crée ou réutilise une [configuration du portail client Stripe](https://docs.stripe.com/api/customer_portal/configurations) réservée à **Mon Mono Premium**. Laisse intacts le portail par défaut et les réglages partagés avec les autres activités.
+
+- Vérifie `active=true`, `is_default=false`, `metadata.app=monmono` et `metadata.product` égal à `STRIPE_PRODUCT_ID`. Le portail doit appartenir directement au compte Stripe de l’application. Désactive la modification du profil client et le lien de connexion public (`login_page.enabled=false`).
+- Fixe `default_return_url` à `https://www.monmono.app/app/parametres#mon-abonnement`. En test dédié, remplace le domaine par l’origine de test configurée dans `APP_URL`.
+- Active l’historique des factures et la mise à jour de la carte. Désactive les changements de formule ou de quantité, la suspension et la résiliation dans Stripe. L’élève résilie dans **Mon Mono → Paramètres → Mon abonnement**.
+- Réserve à chaque élève une fiche Stripe `Customer` propre à Mon Mono. Le portail affiche les factures de cette fiche. Avant l’ouverture, le serveur vérifie le propriétaire, les abonnements et les factures. Une facture indépendante ou liée à un autre produit bloque l’accès. La résiliation reste accessible depuis Mon Mono.
+
+Enregistre l’identifiant `bpc_…` dans `STRIPE_PORTAL_CONFIGURATION_ID` côté serveur. En mode réel, si cet identifiant manque ou si la configuration est invalide, le portail reste indisponible. Le serveur ne bascule jamais sur le portail par défaut.
 
 ## 4 Crée une destination pour le site
 
@@ -92,6 +99,7 @@ Ouvre [Vercel → projet qui porte www.monmono.app](https://vercel.com/webeka), 
 | `STRIPE_ACCOUNT_ID`       | Compte réel de l’étape 1 · `acct_…`                        |
 | `STRIPE_SECRET_KEY`       | Clé secrète du compte · `sk_live_…`                        |
 | `STRIPE_WEBHOOK_SECRET`   | Secret de l’étape 5 · `whsec_…`                            |
+| `STRIPE_PORTAL_CONFIGURATION_ID` | Portail dédié de l’étape 3 · `bpc_…`                  |
 | `STRIPE_PRODUCT_ID`       | Identifiant `prod_…` de l’étape 1                          |
 | `STRIPE_PRICE_PREMIUM_1M` | Identifiant `price_…` du tarif 9,99 €                      |
 | `STRIPE_PRICE_PREMIUM_3M` | Identifiant `price_…` du tarif 24,99 €                     |
@@ -137,7 +145,12 @@ Avant la fusion, rapproche les migrations de MonMono avec le dépôt. Applique u
 
 Déploie la version à trois formules en gardant les ventes fermées. Vérifie dans **Vercel → Deployments** la bonne révision, le domaine www.monmono.app et les mentions **Ready · Production · Current**. Prévois les relances des confirmations et le suivi des factures. Le calcul automatique de taxes Stripe est désactivé dans ce parcours. Valide le traitement fiscal du TTC avant encaissement.
 
-**10 Quand tout est prêt, ouvre les ventes.**
+**10 Vérifie la configuration, ventes fermées.**
+
+Exécute `pnpm stripe:catalogue --check` dans l’environnement privé de production. Vérifie le mode réel, les trois tarifs, le portail dédié et `ventes: false`. Si le contrôle échoue, corrige la configuration dédiée sans modifier les réglages partagés.
+
+**Ouverture ultérieure, uniquement après autorisation explicite**
+
 Passe uniquement `BILLING_SALES_ENABLED` à `true`. Enregistre puis ouvre **Deployments → … → Redeploy** sur la bonne version Production. Dès sa mise en ligne, les paiements sont réels. Sur [/premium](https://www.monmono.app/premium), les boutons visent un compte gratuit confirmé, profil terminé, hors pilote et hors essai. Un tarif absent peut signaler un prix mal configuré.
 
 **Première vente** Surveille la facture payée, les réponses 2xx dans Workbench et le droit Premium avec son échéance dans Mon Mono. Si le paiement est encaissé sans droit, ne fais pas payer une deuxième fois. Rapproche la facture et le webhook.

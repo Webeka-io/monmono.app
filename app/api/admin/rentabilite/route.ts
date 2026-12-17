@@ -1,3 +1,4 @@
+import { checkProfitSession, requireProfitSources } from "@/lib/profit/session";
 import { authorize, fail } from "@/lib/studio/admin";
 import { StudioError } from "@/lib/studio/db";
 import { privateHeaders } from "@/app/auth/config";
@@ -13,22 +14,14 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const { userId } = await authorize(req, true);
-    if (
-      req.headers.has("x-studio-user") &&
-      req.headers.get("x-studio-user") !== userId
-    )
-      throw new StudioError("Session modifiée.", 403);
+    checkProfitSession(req, userId, false);
     const url = new URL(req.url);
     if (url.searchParams.getAll("format").length > 1) throw new SyntaxError();
     const csv = url.searchParams.get("format") === "csv";
     if (csv) url.searchParams.delete("format");
     const data = await overview(userId, parseFilters(url));
     if (csv) {
-      if (data.failures.length)
-        throw new StudioError(
-          "Export indisponible tant que certaines sources ne répondent pas.",
-          503,
-        );
+      requireProfitSources(data.failures);
       return new Response(exportCSV(data), {
         headers: {
           ...privateHeaders,
@@ -53,8 +46,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const { userId } = await authorize(req, true);
-    if (new URL(req.url).search || req.headers.get("x-studio-user") !== userId)
+    if (new URL(req.url).search)
       throw new StudioError("Session modifiée. Rechargez le tableau.", 403);
+    checkProfitSession(req, userId, true);
     const input = commands.parse(await readJson(req, 100000));
     const inserted = await writeRecords(userId, input);
     return Response.json({ inserted }, { headers: privateHeaders });

@@ -1,8 +1,9 @@
+import { gatewayEnv, gatewayPreviewEnv } from "./gateway-fixture";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { audioConfig, transcribe } from "../lib/ai/audio";
+import { audioConfig } from "../lib/ai/audio";
 import { resolveGateway } from "../lib/ai/config";
 import { context } from "../lib/ai/context";
 import { asIssue, ProviderIssue } from "../lib/ai/issues";
@@ -217,12 +218,13 @@ test("V2 · oral structuré avec partition, citations présentes et sans donnée
 });
 
 test("V2 · configuration de passerelle, identité d’exécution et refus d’un autre projet", () => {
+  const preview = gatewayPreviewEnv();
   const env = {
-    PACO_CHAT_MODEL: "openai/gpt-4.1-mini",
-    VERCEL: "1",
-    VERCEL_ENV: "preview",
-    SUPABASE_ENV: "preview",
-    VERCEL_PROJECT_ID: "project-test",
+    ...preview,
+    PACO_GATEWAY_AUTH: "oidc",
+    AI_GATEWAY_API_KEY: undefined,
+    PACO_GATEWAY_KEY_SHA256: undefined,
+    PACO_ANALYSIS_MODEL: undefined,
   };
   const token =
     (overrides: Record<string, unknown> = {}) =>
@@ -230,7 +232,8 @@ test("V2 · configuration de passerelle, identité d’exécution et refus d’u
       const claims = {
         iss: "https://oidc.vercel.com/test",
         environment: "preview",
-        project_id: "project-test",
+        project_id: preview.VERCEL_PROJECT_ID,
+        owner_id: preview.VERCEL_TEAM_ID,
         exp: Date.now() / 1000 + 120,
         ...overrides,
       };
@@ -238,16 +241,25 @@ test("V2 · configuration de passerelle, identité d’exécution et refus d’u
         "a." + Buffer.from(JSON.stringify(claims)).toString("base64url") + ".b"
       );
     };
-  assert.equal(resolveGateway("chat", env, token()).apiKey, undefined);
+  assert.equal(resolveGateway("chat", env, token()).identity, "oidc");
+  assert.equal("apiKey" in resolveGateway("chat", env, token()), false);
+  assert.throws(() =>
+    resolveGateway(
+      "chat",
+      { ...env, AI_GATEWAY_API_KEY: "ambiguous" },
+      token(),
+    ),
+  );
   assert.equal(
-    resolveGateway("chat", { ...env, AI_GATEWAY_API_KEY: "fixture" }, () => {
+    resolveGateway("chat", preview, () => {
       throw new Error();
     }).model,
-    env.PACO_CHAT_MODEL,
+    preview.PACO_CHAT_MODEL,
   );
   for (const read of [
     () => "",
     token({ project_id: "another" }),
+    token({ owner_id: "other" }),
     token({ exp: 0 }),
     token({ environment: "production" }),
     token({ iss: "https://other.invalid" }),
@@ -296,56 +308,44 @@ test("V2 · erreur de politique, modèle, coût, aucune charge avant livraison n
   assert.deepEqual(calls, ["released"]);
 });
 
-test("V2 · transcription, contrat français moderne et fin des anciens modèles (HTTP simulé)", async (t) => {
-  const audio = { duration: 1, ext: "webm", data: new Blob(["synthetic"]) };
-  const env = {
-    OPENAI_API_KEY: "fixture",
-    PACO_TRANSCRIPTION_MODEL: "gpt-transcribe",
-  };
-  assert.equal(audioConfig({ ...env, PACO_AUDIO_SECONDS: "91" }, now), null);
-  assert.equal(audioConfig({ ...env, PACO_AUDIO_BYTES: "4000001" }, now), null);
-  assert.equal(
-    audioConfig({ ...env, PACO_TRANSCRIPTION_MODEL: "unlisted" }, now),
-    null,
+test("V2 · dictée indépendante de la synthèse, modèles retirés et configuration ambiguë bloqués", () => {
+  const env = gatewayEnv();
+  assert.deepEqual(audioConfig(env), {
+    model: "openai/gpt-transcribe",
+    limits: { seconds: 90, bytes: 4_000_000 },
+  });
+  assert.deepEqual(
+    audioConfig({
+      ...env,
+      PACO_GATEWAY_VERIFIED_SPEECH: "false",
+      PACO_AUDIO_SECONDS: "10",
+      PACO_AUDIO_BYTES: "100000",
+    })?.limits,
+    { seconds: 10, bytes: 100_000 },
   );
-  assert.equal(audioConfig({ ...env, OPENAI_API_KEY: undefined }, now), null);
-  const stub = t.mock.method(
-    globalThis,
-    "fetch",
-    async (url: string, init: RequestInit) => {
-      assert.equal(url, "https://api.openai.com/v1/audio/transcriptions");
-      const form = init.body as FormData;
-      if (form.get("model") === "gpt-transcribe") {
-        assert.deepEqual(form.getAll("languages[]"), ["fr"]);
-        assert.equal(form.has("language"), false);
-        assert.equal(form.has("response_format"), false);
-      } else {
-        assert.equal(form.get("language"), "fr");
-        assert.equal(form.has("languages[]"), false);
-      }
-      return Response.json({
-        text: "Je prépare le giratoire.",
-        languages: [{ code: "fr" }],
-      });
-    },
-  );
-  for (const model of ["gpt-transcribe", "whisper-1"]) {
-    const settings = { ...env, PACO_TRANSCRIPTION_MODEL: model };
-    const config = audioConfig(settings, now);
-    assert.ok(config);
-    assert.equal(
-      !!audioConfig(settings, Date.parse("2027-02-26")),
-      model === "gpt-transcribe",
-    );
-    assert.equal(
-      await transcribe(audio, config, new AbortController().signal),
-      "Je prépare le giratoire.",
-    );
-  }
-  assert.equal(stub.mock.callCount(), 2);
+  for (const change of [
+    { PACO_AUDIO_SECONDS: "91" },
+    { PACO_AUDIO_BYTES: "4000001" },
+    { PACO_AUDIO_SECONDS: "0" },
+    { PACO_AUDIO_BYTES: "" },
+    { PACO_GATEWAY_VERIFIED_TRANSCRIPTION: "false" },
+    { PACO_GATEWAY_PRIVACY_VERIFIED: "false" },
+    { PACO_AI_MODE: "off" },
+    { PACO_AI_MODE: "openai" },
+    { PACO_COACH_PROVIDER: "openai" },
+    { AI_GATEWAY_API_KEY: undefined, OPENAI_API_KEY: "unused" },
+    ...[
+      "gpt-transcribe",
+      "unlisted",
+      "whisper-1",
+      "gpt-4o-transcribe",
+      "gpt-4o-mini-transcribe",
+    ].map((model) => ({ PACO_TRANSCRIPTION_MODEL: model })),
+  ])
+    assert.equal(audioConfig({ ...env, ...change }), null);
 });
 
-test("V2 · contrat AI SDK installé, diffusion et repli OIDC avec HTTP simulé uniquement", () => {
+test("V2 · contrat AI SDK installé, diffusion et sélection explicite OIDC avec HTTP simulé uniquement", () => {
   execFileSync(
     process.execPath,
     [

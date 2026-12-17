@@ -9,6 +9,7 @@ const versionId = id,
 const paused = z.boolean();
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 export const commandSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("reconcileStudio") }),
   z.strictObject({
     action: z.literal("automation"),
     preparation: z.boolean(),
