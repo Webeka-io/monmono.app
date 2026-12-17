@@ -83,3 +83,23 @@ test("Éléments LCP et volumes par type, sans reflet des URL privées", () => {
   assert.ok(markdown.includes("Image (octets, p75) | 42 | 0"));
   assert.doesNotMatch(markdown, /identifiant/);
 });
+
+test("Séries complémentaires · un passage froid interrompu ne valide pas le cache chaud", async () => {
+  const { combine } = await import("../scripts/perf/series.mjs");
+  const visit = { ...row, run: 1, label: "avant" };
+  const broken = { ...visit, cache: "cold", failed: "timeout" };
+  const results = combine([
+    [broken, visit, { ...visit, account: "fresh" }],
+    [{ ...visit, cache: "cold" }, visit],
+  ]);
+  assert.deepEqual(
+    results.map((r: { run: number }) => r.run),
+    [1, 1, 1, 2, 2],
+  );
+  assert.deepEqual(
+    results.map((r: { failed?: string }) => r.failed),
+    ["timeout", "cache-unconfirmed", undefined, undefined, undefined],
+  );
+  assert.equal(results[1].ms, 100);
+  assert.throws(() => combine([[visit], [{ ...visit, label: "après" }]]));
+});

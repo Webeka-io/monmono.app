@@ -54,6 +54,22 @@ function observe() {
     last = 0,
     sum = 0;
   addEventListener("click", (e) => (metrics.click = e.timeStamp), true);
+  if (location.pathname === "/") {
+    new PerformanceObserver((list) => {
+      if (!list.getEntries().some((e) => e.name === "first-contentful-paint"))
+        return;
+      // The callback can be delivered after the paint. Do not copy any DOM
+      // content. A still-visible loading status is positive evidence only.
+      metrics.fcpView = document.querySelector(".watch")?.getClientRects()
+        .length
+        ? "landing"
+        : document
+              .querySelector('p.standalone[role="status"]')
+              ?.getClientRects().length
+          ? "loading"
+          : "other";
+    }).observe({ type: "paint", buffered: true });
+  }
   for (const type of ["largest-contentful-paint", "layout-shift", "longtask"]) {
     new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
@@ -252,9 +268,10 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       errors++;
     }
   });
-  let current;
+  let current, stage;
   async function measure(scenario, action, full = false) {
     current = scenario;
+    stage = "action";
     requests.clear();
     errors = 0;
     pageErrors = 0;
@@ -262,11 +279,13 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
     httpErrors = {};
     consoleErrors = 0;
     await action();
+    stage = "interactive";
     await page.waitForFunction(ready, {
       scenario,
       account,
       answer: mockAnswer,
     });
+    stage = "paint";
     const data = await page.evaluate(async (full) => {
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -275,6 +294,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       return { ms: Math.round(performance.now() - start), start };
     }, full);
     if (full) {
+      stage = "load";
       await page.waitForLoadState("load");
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
     }
@@ -286,8 +306,36 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
         const n = performance.getEntriesByType("navigation")[0];
         const paint = performance.getEntriesByName("first-contentful-paint")[0];
         const { lcp, lcpElement, cls } = window.mm;
+        // Only retain time offsets for static resource categories. A literal
+        // URL can include query parameters or a student identifier.
+        const lastResponse = {};
+        if (full) {
+          for (const resource of performance.getEntriesByType("resource")) {
+            const path = new URL(resource.name).pathname;
+            const key = path.endsWith(".css")
+              ? "css"
+              : path.endsWith(".js")
+                ? "script"
+                : path.endsWith(".woff")
+                  ? "font"
+                  : path === "/api/session"
+                    ? "session"
+                    : path === "/monmono/paysage.svg"
+                      ? "landscape"
+                      : path === "/monmono/paco-conseil.webp"
+                        ? "portrait"
+                        : null;
+            if (key)
+              lastResponse[key] = Math.max(
+                lastResponse[key] ?? 0,
+                Math.round(resource.responseEnd),
+              );
+          }
+        }
         return {
           ...(full && {
+            lastResponse,
+            fcpView: window.mm.fcpView,
             ttfb: Math.round(n.responseStart),
             fcp: paint && Math.round(paint.startTime),
             lcp,
@@ -421,7 +469,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
         );
       } catch (e) {
         const failed = e.name === "TimeoutError" ? "timeout" : "interaction";
-        save({ scenario: current, failed, errors });
+        save({ scenario: current, failed, stage, errors });
         const steps = landing
           ? flow === "guest"
             ? ["public", "media"]
