@@ -49,3 +49,17 @@ Un rejet pédagogique ou une coupure après envoi ne rembourse aucune dépense f
 En cas d’incident, suspendre la capacité concernée ou arrêter l’inférence par `PACO_AI_MODE=off`. Conserver l’identité de consultation et les révisions de tarifs nécessaires au rapprochement, sans réactiver le financement historique. Ne pas rejouer le SQL, modifier les quotas ou ajouter une seconde charge pour une facture de crédits.
 
 `pnpm exec tsx --test tests/ledger-gateway.test.ts` utilise uniquement des doubles HTTP. Les scénarios vérifient notamment les montants décimaux, le rejet des justificatifs incohérents, le BYOK, les indisponibilités et les doubles clics. Ces essais ne prouvent aucun débit réel.
+
+## Chat et transcription du 17 décembre 2026
+
+Le plafond pour le chat et les vocaux est de **15 USD par mois de Paris**, contrôles compris. La migration `20261217135634_paco_gateway_usd_limit.sql` bloque les nouvelles réservations au-delà de 14,95 USD dans la base réelle. Les 0,05 USD restants sont réservés aux essais isolés hors de cette base. Ce garde-fou porte sur le registre élève, tous portefeuilles réels confondus. Il ne couvre ni les requêtes externes au registre ni le Studio. Un essai hors registre doit tenir dans le reliquat des 0,05 USD. Le budget projet Vercel n’a pas pu être installé avec les droits disponibles. Aucun achat ni changement de recharge.
+
+Le contrôle s’exécute sous le verrou des réservations avant l’envoi au fournisseur. Une tentative en attente reste provisionnée à son maximum. Un reçu confirmé sans BYOK la remplace par son coût en USD arrondi au micro-dollar supérieur. Les limites en euros de l’application continuent de s’appliquer en parallèle. Le global et chaque poste ont été initialisés à 1 395 centimes EUR, partagés entre les deux services. L’enveloppe globale s’applique à leur somme. Les appels restent fermés.
+
+Prix initiaux du portefeuille `monmono-live`, source fournisseur au tarif standard, enregistrés par le déploiement avec une référence technique distincte de tout compte. Les changements ultérieurs passent par l’administration.
+
+- GPT-4.1 mini sur OpenAI coûte 0,40 USD par million de jetons en entrée, 0,10 USD pour le cache et 1,60 USD en sortie. Provision de 0,030 USD pour au plus 65 536 jetons en entrée et 450 en sortie.
+- GPT Transcribe sur OpenAI coûte 0,000075 USD par seconde. Décompte prudent à la seconde supérieure et provision de 0,008 USD pour au plus 90 secondes. Le WebM de contrôle de 6,44 secondes a été décompté à 7 secondes, soit 0,000525 USD.
+- Change de gestion [BCE du 16 décembre 2026](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml), 1 EUR pour 1,0704 USD. Les reçus des deux modèles en environnement isolé ont confirmé un fournisseur OpenAI, sans BYOK. Aucune autre route n’est ouverte par cette configuration.
+
+Pour retirer immédiatement l’accès, fermer les enveloppes concernées ou définir `PACO_AI_MODE=off` puis redéployer et vérifier le domaine. Garder les tarifs, le registre et ses garde-fous en place. Tester le contrôle USD sur une base locale migrée avec `supabase/gateway-tests/usd-limit.sql` qui annule ses données d’essai.
