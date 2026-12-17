@@ -93,7 +93,7 @@ export default async function Videos({
             aria-label={step.title + " · " + phase}
           >
             <track
-              src={"/videos-paco/sous-titres?id=" + step.id + "&phase=" + phase}
+              src={`/videos-paco/sous-titres?id=${step.id}&phase=${phase}&v=${clip.hash}`}
               kind="captions"
               srcLang="fr"
               label="Français"
