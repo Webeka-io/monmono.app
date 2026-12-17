@@ -282,3 +282,217 @@ pnpm bench:compare docs/performance/final-avant.jsonl docs/performance/final-apr
 ```
 
 Les chemins sous `docs/performance` correspondent à une exécution de travail. Utiliser une copie jetable du dépôt ou remplacer ces destinations par des chemins de sortie neufs afin de conserver les fichiers livrés.
+
+## Compléments et diagnostics de la dernière série
+
+Les deux compléments sur ordinateur ajoutent les passages 11 et 12 avec de nouveaux comptes synthétiques, les mêmes serveurs et les deux versions à chaque fois. Les résultats réunis gardent les trois dépassements du délai de 15 s. Aucun serveur n’a été redémarré entre le début de cette série et les compléments. Les exécutions suivantes omettent `--paired` pour observer un contexte à la fois. Elles omettent aussi les captures. Elles ont leur propre comparateur et restent hors des p75 de la série principale.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 1 --out ../work/release-extra-1 --scenario guest,connected --profile desktop --paired --shots
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 1 --out ../work/release-extra-2 --scenario fresh,heavy --profile desktop --paired --shots
+node scripts/perf/series.mjs ../work/assembled-1-a.jsonl ../work/release/before.jsonl ../work/release-extra-1/before.jsonl ../work/release-extra-2/before.jsonl
+node scripts/perf/server.mjs ../work/assembled-1-a.jsonl ../work/ab-ref docs/performance/final-avant.jsonl
+node scripts/perf/series.mjs ../work/assembled-1-b.jsonl ../work/release/after.jsonl ../work/release-extra-1/after.jsonl ../work/release-extra-2/after.jsonl
+node scripts/perf/server.mjs ../work/assembled-1-b.jsonl ../work/safe-start docs/performance/final-apres.jsonl
+pnpm bench:compare docs/performance/final-avant.jsonl docs/performance/final-apres.jsonl docs/performance/final.md > ../work/release.json
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/isolated-release --scenario connected --profile desktop
+node scripts/perf/series.mjs ../work/isolated-release-a.jsonl ../work/isolated-release/before.jsonl
+node scripts/perf/server.mjs ../work/isolated-release-a.jsonl ../work/ab-ref docs/performance/bureau-isole-avant.jsonl
+node scripts/perf/series.mjs ../work/isolated-release-b.jsonl ../work/isolated-release/after.jsonl
+node scripts/perf/server.mjs ../work/isolated-release-b.jsonl ../work/safe-start docs/performance/bureau-isole-apres.jsonl
+pnpm bench:compare docs/performance/bureau-isole-avant.jsonl docs/performance/bureau-isole-apres.jsonl docs/performance/bureau-isole.md > ../work/bureau-isole.json
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/mobile-diagnostic --scenario fresh,heavy --profile mobile
+node scripts/perf/series.mjs ../work/mobile-diagnostic-a.jsonl ../work/mobile-diagnostic/before.jsonl
+node scripts/perf/server.mjs ../work/mobile-diagnostic-a.jsonl ../work/ab-ref docs/performance/mobile-isole-avant.jsonl
+node scripts/perf/series.mjs ../work/mobile-diagnostic-b.jsonl ../work/mobile-diagnostic/after.jsonl
+node scripts/perf/server.mjs ../work/mobile-diagnostic-b.jsonl ../work/safe-start docs/performance/mobile-isole-apres.jsonl
+pnpm bench:compare docs/performance/mobile-isole-avant.jsonl docs/performance/mobile-isole-apres.jsonl docs/performance/mobile-isole.md > ../work/mobile-isole.json
+```
+
+## Contrôle sans le prérendu public et essai du retour arrière
+
+La variante de contrôle provient du même produit que `55ad0d6`. Le retrait du prérendu préserve la reprise de lecture WebKit. Cette vérification fonctionnelle en parallèle des autres suites ne fournit aucun p75. Créer une copie vierge et garder les valeurs locales de test hors de Git. Les commandes supposent le répertoire de travail décrit plus haut et des destinations libres.
+
+```sh
+mkdir ../work/variant
+(
+  export GIT_INDEX_FILE=/workspace/work/verify-without-static
+  git read-tree 0df984c
+  for c in 35d3a71 aa062d5; do
+    git diff --binary "$c^" "$c" | git apply --cached --3way -R
+  done
+  git checkout-index -a --prefix=/workspace/work/variant/
+)
+cp .env.local ../work/variant/
+cd ../work/variant
+export APP_URL=http://127.0.0.1:3011 MM_LOCAL_PORT=3011
+pnpm install --frozen-lockfile --offline
+pnpm build
+MM_PERF=1 pnpm start --hostname 127.0.0.1 -p 3011 > ../variant-start 2>&1 &
+# Attendre le démarrage avant les contrôles.
+pnpm typecheck
+pnpm e2e e2e/public.spec.ts e2e/performance.spec.ts e2e/progression.spec.ts --workers=2 --output=test-results/variant
+pnpm bench --url http://127.0.0.1:3011 --runs 1 --profile mobile --out ../variant-smoke --label eleve
+node scripts/perf/server.mjs ../variant-smoke/eleve.jsonl ../variant-start /workspace/perf/docs/performance/essais/variante-eleve.jsonl
+```
+
+Sur le candidat avec prérendu à `0819028`, le retour du navigateur vers Progression sans filtre de date déclenche la lecture au moment du parcours réel de l’historique. Revenir au worktree principal dans un autre terminal. Conserver la référence sur le port 3013. Arrêter uniquement le serveur du candidat précédent sur le port 3000 avant de reconstruire. Les vérifications fonctionnelles peuvent se chevaucher. Lancer la nouvelle comparaison seulement quand elles sont terminées, sans captures ni contextes simultanés.
+
+```sh
+cd /workspace/perf
+pnpm lint
+pnpm test
+pnpm build
+pnpm typecheck
+MM_PERF=1 pnpm start --hostname 127.0.0.1 > ../work/back-start 2>&1 &
+# Attendre le démarrage avant les contrôles.
+pnpm e2e e2e/performance.spec.ts --output=test-results/traversal
+pnpm exec tsx --env-file=.env.local scripts/perf/history.mjs
+PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/performance.spec.ts e2e/progression.spec.ts --output=test-results/back-wk
+pnpm integration
+pnpm e2e --workers=4
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/back-mobile --scenario fresh --profile mobile
+node scripts/perf/series.mjs ../work/back-a.jsonl ../work/back-mobile/before.jsonl
+node scripts/perf/series.mjs ../work/back-b.jsonl ../work/back-mobile/after.jsonl
+node scripts/perf/server.mjs ../work/back-a.jsonl ../work/ab-ref docs/performance/retour-avant.jsonl
+node scripts/perf/server.mjs ../work/back-b.jsonl ../work/back-start docs/performance/retour-apres.jsonl
+pnpm bench:compare docs/performance/retour-avant.jsonl docs/performance/retour-apres.jsonl docs/performance/retour.md > ../work/back.json
+```
+
+## Vérification du retrait du prérendu
+
+Une fois les suites, la mesure du retour et la vérification rapide de la variante terminées, comparer directement le rendu dynamique des deux versions. La référence reste sur le port 3013, le contrôle sans prérendu sur 3011. Les deux profils et les deux états de cache sont conservés. Un seul contexte est actif à la fois.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3011 --runs 10 --out ../work/variant-compare --scenario connected
+node scripts/perf/series.mjs ../work/variant-a.jsonl ../work/variant-compare/before.jsonl
+node scripts/perf/series.mjs ../work/variant-b.jsonl ../work/variant-compare/after.jsonl
+node scripts/perf/server.mjs ../work/variant-a.jsonl ../work/ab-ref docs/performance/dynamique-avant.jsonl
+node scripts/perf/server.mjs ../work/variant-b.jsonl ../work/variant-start docs/performance/dynamique-apres.jsonl
+pnpm bench:compare docs/performance/dynamique-avant.jsonl docs/performance/dynamique-apres.jsonl docs/performance/dynamique.md > ../work/dynamique.json
+```
+
+Le LCP à chaud sur mobile a franchi le seuil d’alerte. La répétition reprend sans changement les deux profils et les deux états de cache du navigateur.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3011 --runs 10 --out ../work/variant-repeat --scenario connected
+node scripts/perf/series.mjs ../work/variant-repeat-a.jsonl ../work/variant-repeat/before.jsonl
+node scripts/perf/series.mjs ../work/variant-repeat-b.jsonl ../work/variant-repeat/after.jsonl
+node scripts/perf/server.mjs ../work/variant-repeat-a.jsonl ../work/ab-ref docs/performance/dynamique-bis-avant.jsonl
+node scripts/perf/server.mjs ../work/variant-repeat-b.jsonl ../work/variant-start docs/performance/dynamique-bis-apres.jsonl
+pnpm bench:compare docs/performance/dynamique-bis-avant.jsonl docs/performance/dynamique-bis-apres.jsonl docs/performance/dynamique-bis.md > ../work/dynamique-bis.json
+```
+
+Le dépassement du délai d’une visite à cache vide rend aussi le cache de la visite suivante incertain. Pour conserver ces deux lignes et obtenir au moins dix mesures valides par état, ajouter un passage sur les deux versions. Les commandes ci-dessous ont régénéré les fichiers de la répétition en incluant la série entière et le complément.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3011 --runs 1 --out ../work/variant-extra --profile mobile --scenario connected
+node scripts/perf/series.mjs ../work/variant-total-a.jsonl ../work/variant-repeat/before.jsonl ../work/variant-extra/before.jsonl
+node scripts/perf/series.mjs ../work/variant-total-b.jsonl ../work/variant-repeat/after.jsonl ../work/variant-extra/after.jsonl
+node scripts/perf/server.mjs ../work/variant-total-a.jsonl ../work/ab-ref docs/performance/dynamique-bis-avant.jsonl
+node scripts/perf/server.mjs ../work/variant-total-b.jsonl ../work/variant-start docs/performance/dynamique-bis-apres.jsonl
+pnpm bench:compare docs/performance/dynamique-bis-avant.jsonl docs/performance/dynamique-bis-apres.jsonl docs/performance/dynamique-bis.md > ../work/dynamique-bis.json
+```
+
+## Vérifier les calculs complémentaires
+
+Depuis la racine du worktree livré avec Node 24, la commande suivante donne les effectifs, la médiane et le p75 en millisecondes du parcours privé à cinq étapes. La fenêtre « Accueil → Progression » exclut les retours et le rechargement. Une étape requise absente écarte la séquence de cette seule analyse. Le contrôle final compte les documents où les intervalles de profil, d’historique et de droits se recouvrent, puis les lectures du journal effectuées par le navigateur pendant l’ouverture de l’accueil.
+
+```sh
+node <<'NODE'
+const fs = require("node:fs");
+const actions = ["home","paco","text","audio","progression"];
+const p75 = v => v[Math.ceil(0.75 * v.length) - 1];
+function median(v) {
+  const i = Math.floor(v.length / 2);
+  return v.length % 2 ? v[i] : (v[i-1] + v[i]) / 2;
+}
+for (const version of ["avant", "apres"]) {
+  const file = "docs/performance/final-" + version + ".jsonl";
+  const rows = fs.readFileSync(file, "utf8").trim().split("\n").map(s => JSON.parse(s));
+  const usable = rows.filter(r => !r.failed && actions.includes(r.scenario));
+  const groups = Object.groupBy(usable, r => [r.environment, r.profile, r.cache, r.account].join("/"));
+  for (const [key, list] of Object.entries(groups)) {
+    const runs = Object.values(Object.groupBy(list, r => r.run));
+    const totals = runs.filter(rs =>
+      actions.every(s => rs.filter(r => r.scenario === s && Number.isFinite(r.ms)).length === 1)
+    ).map(rs => rs.reduce((sum,r) => sum + r.ms, 0)).sort((a,b) => a-b);
+    console.log(version, key, totals.length, median(totals), p75(totals));
+  }
+  const home = usable.filter(r => r.scenario === "home");
+  const docs = home.map(r => r.server?.find(s => s.route === "/app" &&
+    s.intervals.some(i => i.step === "history"))).filter(Boolean);
+  const overlap = docs.filter(d => {
+    const three = ["profile","history","rights"].map(name => d.intervals.find(i => i.step === name));
+    return three.every(Boolean) &&
+      Math.max(...three.map(i => i.at)) < Math.min(...three.map(i => i.at + i.ms));
+  });
+  const calls = home.map(r => r.calls["GET /api/journal"] ?? 0);
+  console.log(version, "chevauchements / documents / accueils", overlap.length, docs.length, home.length);
+  console.log("GET journal / accueils avec répétition", calls.reduce((x,y) => x+y,0), calls.filter(n => n>1).length);
+}
+NODE
+```
+
+La commande ci-dessous compare les captures finales après décodage RVB, sans compression supplémentaire ni seuil de couleur. Sharp est chargé depuis l’installation locale de Next. Les colonnes donnent le nombre de pixels différents, leur part en pourcentage, puis les deux coins du rectangle qui les contient. Pour refaire le contrôle sur une autre série, remplacer le chemin par le répertoire de sortie du banc lancé avec `--shots`.
+
+```sh
+node - docs/performance/captures-finales <<'NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+const sharp = require(require.resolve("sharp", {paths:[fs.realpathSync("node_modules/next")]}));
+const dir=process.argv[2];
+(async()=>{
+for(const name of fs.readdirSync(dir).filter(n=>n.startsWith("before-")&&n.endsWith(".png"))){
+ const after=name.replace("before-","after-");
+ if(!fs.existsSync(path.join(dir,after))) continue;
+ const [a,b]=await Promise.all([name,after].map(s=>sharp(path.join(dir,s)).removeAlpha().raw().toBuffer({resolveWithObject:true})));
+ const {width:w,height:h}=a.info;
+ if(w!==b.info.width||h!==b.info.height) throw Error("Taille différente");
+ let d=0,x1=w,y1=h,x2=0,y2=0;
+ for(let i=0;i<w*h;i++){
+ const j=3*i;
+ if(a.data[j]===b.data[j] && a.data[j+1]===b.data[j+1] && a.data[j+2]===b.data[j+2]) continue;
+ d++; const x=i%w,y=Math.floor(i/w);
+ x1=Math.min(x,x1);y1=Math.min(y,y1);x2=Math.max(x,x2);y2=Math.max(y,y2);
+ }
+ console.log(name,d,(100*d/w/h).toFixed(3),d?[x1,y1,x2,y2].join(","):"-");
+}
+})();
+NODE
+```
+
+### Diffs à examiner séparément
+
+Le dossier de travail contient le diff complet `test-results/monmono-perf.patch`, captures et résultats compris. Les trois autres diffs excluent les documents de performance. Les utiliser sur la référence `4bc6d014` avec `git apply --check` avant chaque application.
+
+1. `01-eleve-media.patch` contient les changements élève, la reprise vidéo, les contrôles et les outils. Il maintient la page publique dynamique et le traitement de la session par le serveur. Cette variante a été compilée, typée, testée et parcourue une fois sur mobile, puis comparée à la référence sur la page publique connectée.
+2. `02-accueil-public.patch` ajoute au premier diff le prérendu de la page publique, la session privée et les changements d’images. Ces deux diffs reconstituent le produit mesuré dans la dernière campagne complète. Garder le second hors du périmètre d’intégration pour le moment.
+3. `03-retour.patch` ajoute le correctif du retour arrière et les assertions associées. On peut l’appliquer après le premier diff, indépendamment du second. Les trois diffs reconstituent exactement les sources de la branche livrée.
+
+La combinaison 01 et 03 seule doit faire l’objet d’une campagne complète avant toute décision. Aucun p75 de la branche complète ne lui est attribué. Playwright peut nettoyer le répertoire temporaire. Pour régénérer les diffs, utiliser les commandes suivantes depuis le dernier commit livré dans le dépôt qui contient cet historique.
+
+```sh
+set -eu
+mkdir -p test-results
+base=4bc6d014617596015535d524309481c45ca20f14
+git diff --binary "$base" HEAD > test-results/monmono-perf.patch
+# Un index distinct préserve le dépôt et tous les changements en cours.
+tmp=$(mktemp -d test-results/index.XXXXXX)
+export GIT_INDEX_FILE="$PWD/$tmp/index"
+git read-tree 0df984c
+for c in 35d3a71 aa062d5; do
+  git diff --binary "$c^" "$c" | git apply --cached --3way -R
+done
+split=$(git write-tree)
+git diff --binary "$base" "$split" -- . ':!docs/performance' > test-results/01-eleve-media.patch
+git diff --binary "$split" 0df984c -- . ':!docs/performance' > test-results/02-accueil-public.patch
+git diff --binary 0df984c 0819028 -- . ':!docs/performance' > test-results/03-retour.patch
+git read-tree "$base"
+git apply --cached --check test-results/monmono-perf.patch
+git apply --cached test-results/01-eleve-media.patch
+git diff --cached --exit-code "$split" -- . ':!docs/performance'
+git apply --cached test-results/03-retour.patch
+git apply --cached test-results/02-accueil-public.patch
+git diff --cached --exit-code HEAD -- . ':!docs/performance'
+```
