@@ -15,6 +15,7 @@ import {
   localReview,
   mergeLesson,
   perception,
+  practiceProgress,
   priority,
   type Draft,
   type Lesson,
@@ -105,6 +106,97 @@ test("Lucas relit sa réussite, le retour rapporté et son hésitation avant tou
   assert.equal(afterQuiz.exercise?.id, "giratoire-regard");
   assert.equal(saved.lessons.length, 1);
   assert.equal(activeGoal(saved)?.id, first.id);
+  assert.equal(practiceProgress(saved).get("giratoires"), "active");
+});
+
+test("La route d’un débutant ne déduit rien de ses heures, de l’examen ou du brouillon", () => {
+  const data = lucas();
+  data.profile.stage = "beginner";
+  data.profile.exam = tomorrow;
+  data.draft.lesson = clarify(data.draft, "manual", []);
+  for (const gearbox of ["manual", "auto", ""] as const) {
+    data.profile.gearbox = gearbox;
+    const progress = practiceProgress(data);
+    assert.equal(progress.size, gearbox === "manual" ? 13 : 12);
+    assert.equal(progress.has("embrayage"), gearbox === "manual");
+    assert.ok(!progress.has("stress") && !progress.has("examen"));
+    assert.ok([...progress.values()].every((state) => state === "unknown"));
+  }
+});
+
+test("C2 distingue la réussite en giratoire, les contrôles en cours et les manœuvres sans objectif", () => {
+  const user = lucas();
+  const first = clarify(user.draft, "manual", []);
+  const second: Lesson = {
+    ...nextLesson(first, "alone"),
+    skill: "controles",
+    goal: "Vérifier mes angles morts",
+  };
+  const data = mergeLesson(mergeLesson(user, first), second);
+  const progress = practiceProgress(data);
+  assert.equal(progress.get("giratoires"), "resolved");
+  assert.equal(progress.get("controles"), "active");
+  assert.equal(progress.get("manoeuvres"), "unknown");
+  assert.equal(progress.get("installation"), "unknown");
+
+  const difficulty: Lesson = {
+    ...lesson(tomorrow),
+    skill: "giratoires",
+    difficulty: "J’hésite à nouveau.",
+  };
+  const reopened = mergeLesson(data, difficulty);
+  assert.equal(practiceProgress(reopened).get("giratoires"), "active");
+  assert.equal(practiceProgress(reopened).get("controles"), "active");
+  assert.deepEqual(
+    practiceProgress(forgetItem(reopened, difficulty.id)),
+    progress,
+  );
+  assert.equal(
+    practiceProgress(forgetItem(data, second.id)).get("giratoires"),
+    "active",
+  );
+});
+
+test("Deux réussites hors de l’ordre des bornes ne valident pas les autres compétences", () => {
+  const goal: Lesson = {
+    ...lesson(),
+    skill: "autonomie",
+    goal: "Choisir mon itinéraire",
+  };
+  const other: Lesson = {
+    ...nextLesson(goal, "alone"),
+    skill: "installation",
+    goal: "Régler mon siège",
+  };
+  const data = emptyData();
+  data.lessons = [goal, other, nextLesson(other, "alone")];
+  const progress = practiceProgress(data);
+  assert.equal(progress.get("autonomie"), "resolved");
+  assert.equal(progress.get("installation"), "resolved");
+  assert.equal(progress.get("commandes"), "unknown");
+});
+
+test("Le retour « seul » exige un objectif antérieur toujours présent sur le même thème", () => {
+  const user = lucas();
+  const first = clarify(user.draft, "manual", []);
+  const second = nextLesson(first, "alone");
+  const data = mergeLesson(mergeLesson(user, first), second);
+  assert.equal(practiceProgress(data).get("giratoires"), "resolved");
+  assert.equal(
+    practiceProgress(forgetItem(data, first.id)).get("giratoires"),
+    "unknown",
+  );
+  for (const lessons of [
+    [second],
+    [{ ...first, skill: "manoeuvres" as const }, second],
+    [{ ...first, goal: "" }, second],
+    [{ ...first, date: "2026-03-29" }, second],
+    [second, { ...first, date: second.date }],
+  ]) {
+    const progress = practiceProgress({ ...data, lessons });
+    assert.ok(![...progress.values()].includes("resolved"));
+    assert.equal(second.followUp.result, "alone");
+  }
 });
 
 test("Le suivi distingue l’aide, le point non travaillé et la réussite en autonomie", () => {
@@ -114,6 +206,7 @@ test("Le suivi distingue l’aide, le point non travaillé et la réussite en au
   for (const result of ["skipped", "other", "help", "hard"] as const) {
     const next = mergeLesson(data, nextLesson(first, result));
     assert.deepEqual(activeGoal(next), activeGoal(data));
+    assert.equal(practiceProgress(next).get("giratoires"), "active");
     if (result === "skipped")
       assert.deepEqual(
         priority(next, [], tomorrow),
@@ -251,6 +344,11 @@ test("Un objectif d’accueil peut être revu après une leçon", () => {
     followUp: { id, skill: "controles", result: "alone", text: "Ça a été." },
   });
   assert.equal(activeGoal(next), null);
+  assert.equal(practiceProgress(next).get("controles"), "resolved");
+  assert.equal(
+    practiceProgress(forgetItem(next, id)).get("controles"),
+    "unknown",
+  );
 });
 
 test("Dates à Paris et minutes de séance", () => {

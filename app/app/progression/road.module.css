@@ -1,0 +1,328 @@
+.route {
+  --road: clamp(56px, 17.5vw, 104px);
+  --bend: max(16.5%, 50% - 230px);
+  --post: clamp(36px, 11vw, 60px);
+  --margin: max(5.5%, (100% - 710px) / 2);
+  --border: clamp(1.6px, 0.4vw, 2.8px);
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 980px);
+  margin-inline: auto;
+  padding-block: max(24px, env(safe-area-inset-top))
+    max(36px, env(safe-area-inset-bottom));
+  background: var(--cream);
+}
+
+.surface,
+.car {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.surface {
+  width: 100%;
+  height: 100%;
+  stroke-linecap: square;
+  z-index: -1;
+}
+
+.shoulder {
+  stroke: #eae2d0;
+  stroke-width: calc(var(--road) + 10px);
+  transform: translateY(3px);
+}
+
+.asphalt {
+  stroke: var(--navy);
+  stroke-width: var(--road);
+}
+
+.edges {
+  stroke: #adc3d9;
+  stroke-width: calc(var(--road) - 8px);
+}
+
+.lane {
+  stroke: var(--navy);
+  stroke-width: calc(var(--road) - 8px - 2 * var(--border));
+}
+
+.dashes {
+  stroke: white;
+  stroke-width: calc(var(--road) * 0.047);
+  stroke-linecap: butt;
+  stroke-dasharray: calc(var(--road) * 0.27) calc(var(--road) * 0.23);
+  stroke-dashoffset: calc(var(--road) * -0.19);
+}
+
+.car {
+  width: calc(var(--road) * 0.72);
+  height: auto;
+  filter: drop-shadow(1px 3px 3px #0106198c);
+  will-change: transform;
+  z-index: 1;
+}
+
+.route .sign {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  width: fit-content;
+  max-width: 90%;
+  margin-inline: auto;
+  border: 3px solid var(--navy);
+  border-radius: 12px;
+  padding: 0.4em 0.95em;
+  background: var(--cyan);
+  box-shadow:
+    inset 0 0 0 3px white,
+    0 4px var(--navy);
+  font:
+    italic 700 clamp(1.35rem, 3.8vw, 1.8rem)/1.2 Poppins,
+    sans-serif;
+  letter-spacing: -0.04em;
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.route a.sign:hover {
+  background: #86e8ff;
+  color: var(--navy);
+}
+
+.sign svg {
+  width: 1.18em;
+  height: 1.18em;
+}
+
+.start,
+.finish {
+  margin-inline: auto;
+  width: var(--road);
+}
+
+.start {
+  height: 4px;
+  margin-top: calc(var(--road) * 0.83);
+  border-block: 1px solid var(--navy);
+  background: white;
+}
+
+.finish {
+  width: calc(var(--road) * 1.24);
+  aspect-ratio: 5;
+  margin-bottom: calc(var(--road) * 0.73);
+  background: conic-gradient(
+      var(--navy) 25%,
+      white 0 50%,
+      var(--navy) 0 75%,
+      white 0
+    )
+    0 0 / 20% 100%;
+  outline: 2px solid var(--navy);
+  box-shadow:
+    0 0 0 4px white,
+    0 4px 0 4px #0914361a;
+}
+
+.steps {
+  list-style: none;
+  padding: calc(var(--road) * 0.8) 0;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: clamp(365px, 64vw, 510px);
+  padding-block: clamp(7.25rem, 30vw, 10.375rem);
+}
+
+.text {
+  width: min(44%, 320px);
+  margin-left: var(--margin);
+}
+
+.step:nth-child(even) {
+  justify-content: flex-end;
+}
+
+.step:nth-child(even) .text {
+  margin-right: var(--margin);
+  margin-left: 0;
+}
+
+.route .text h2 {
+  font-size: clamp(1.23rem, 5.8vw, 2.1rem);
+  font-style: italic;
+  text-wrap: balance;
+  margin-bottom: 0.65em;
+}
+
+.bend {
+  position: absolute;
+  right: var(--bend);
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+
+.step:nth-child(even) .bend {
+  right: auto;
+  left: var(--bend);
+}
+
+.marker {
+  position: absolute;
+  right: calc(var(--road) * 0.5 + 9px);
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: var(--post);
+  aspect-ratio: 0.88;
+  padding-top: calc(var(--post) * 0.18);
+  border-radius: 50% 50% 12% 12% / 39% 39% 10% 10%;
+  background: linear-gradient(
+    to bottom,
+    var(--orange) 28%,
+    var(--navy) 28% calc(28% + 2px),
+    white 0
+  );
+  border: clamp(2px, 0.45vw, 3px) solid var(--navy);
+  box-shadow:
+    inset -3px -3px 0 #09143616,
+    0 3px var(--navy),
+    0 8px 0 -1px #eae2d0;
+  font:
+    normal 700 calc(var(--post) * 0.43)/1 Poppins,
+    sans-serif;
+  letter-spacing: -0.04em;
+}
+
+.step:nth-child(even) .marker {
+  left: calc(var(--road) * 0.5 + 9px);
+  right: auto;
+}
+
+.group {
+  font-size: clamp(1rem, 3.9vw, 1.28rem);
+  line-height: 1.28;
+  color: #38435d;
+}
+
+.group + .group {
+  margin-top: 0.75em;
+}
+.group ul {
+  padding: 0;
+  display: grid;
+  gap: 0.52em;
+  list-style: none;
+}
+
+.group li {
+  display: flex;
+  align-items: center;
+  gap: 0.58em;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 1.12em;
+  height: 1.12em;
+  flex: none;
+  border-radius: 50%;
+  border: 1.8px solid #77849b;
+}
+
+.group:is([data-state="resolved"], [data-state="active"]) {
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.group > div {
+  margin-bottom: 0.45em;
+  font:
+    700 0.74em/1.3 DM,
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #02617d;
+}
+
+.group[data-state="resolved"] .dot {
+  border: none;
+  background: var(--cyan);
+}
+.group[data-state="active"] > div {
+  color: #ab3905;
+}
+.group[data-state="active"] .dot {
+  border: 2px solid var(--orange);
+}
+.group[data-state="active"] .dot::before {
+  content: "";
+  border-radius: 50%;
+  width: 64%;
+  height: 64%;
+  background: var(--orange);
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  top: -20px;
+  width: 8px;
+  height: 14px;
+  background: var(--orange);
+  animation: fall linear both;
+}
+
+.confetti i:nth-child(3n) {
+  background: var(--cyan);
+}
+.confetti i:nth-child(3n + 1) {
+  background: #f7b51a;
+}
+.confetti i:nth-child(4n) {
+  height: 8px;
+  border-radius: 50%;
+}
+.confetti i:nth-child(even) {
+  animation-name: tumble;
+}
+
+@keyframes fall {
+  to {
+    transform: translate3d(var(--drift), 110vh, 0) rotate(610deg)
+      rotateY(500deg);
+  }
+}
+@keyframes tumble {
+  to {
+    transform: translate3d(var(--drift), 110vh, 0) rotate(-430deg)
+      rotateX(450deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti {
+    display: none;
+  }
+  .car {
+    will-change: auto;
+  }
+}

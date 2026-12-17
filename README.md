@@ -26,6 +26,12 @@ La fixture [Playwright Lucas](e2e/lucas.spec.ts) crée puis supprime un compte t
 
 Le tri local utilise des expressions françaises, donc un récit ambigu peut demander une correction manuelle. « Enregistrer le brouillon » permet de suspendre la saisie. Les étapes de relecture et les réponses de l’accueil sont enregistrées au passage à l’étape suivante. Une date passée ne confirme jamais une leçon.
 
+### Ma progression et Mon suivi
+
+La [capture mobile du parcours](docs/ma-route-mobile.mp4) montre un compte fictif. La route de `/app/progression` est en lecture seule. La voiture suit le défilement. Les coches représentent les objectifs que l’élève déclare avoir atteints seul lors d’un débrief ultérieur. Elles ne constituent pas une validation officielle. Le bilan détaillé et les corrections restent accessibles depuis **Paramètres → Mon suivi** (`/app/suivi`).
+
+Pour vérifier la route et les vocaux sans solliciter de prestataire, lancer `pnpm e2e e2e/road.spec.ts e2e/voice.spec.ts` avec Supabase local et la version compilée sur le port 3000.
+
 ## Studio Paco
 
 Le [guide du Studio](docs/studio-paco.md) détaille l’installation, la création du premier administrateur, les essais locaux, le worker vidéo et le retour arrière. L’entrée est dans `/admin`. L’accès élève ne donne aucun droit de production. L’import de MP4 reste disponible sans fournisseur de voix ou de texte. La diffusion est désactivée par défaut. Seul le scénario Make 9240027 peut demander le départ d’un épisode.
@@ -58,7 +64,7 @@ Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). 
 
 ### Modifier l’interface dans v0.dev
 
-Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier `NextLessonCard` dans `app/app/page.tsx`, `PacoMessage` dans `app/app/paco/page.tsx`, `SkillHistory` dans `app/app/progression/page.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
+Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier `NextLessonCard` dans `app/app/page.tsx`, `PacoMessage` dans `app/app/paco/page.tsx`, `SkillHistory` dans `app/app/suivi/page.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
 
 ### Ajouter un défi vidéo ou un Reel
 

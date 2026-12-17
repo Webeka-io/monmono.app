@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Trash2 } from "lucide-react";
+import { Mic, Send, Square, Trash2 } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { acquireMicrophone } from "@/lib/ai/microphone";
 import type { AudioLimits } from "@/lib/ai/audio";
@@ -23,28 +23,68 @@ function close(capture: Capture | null) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
-export function Voice({ onText }: { onText: (text: string) => void }) {
+type VoiceProps = {
+  onText: (text: string) => void;
+  chat?: {
+    hasDraft: boolean;
+    onActiveChange: (active: boolean) => void;
+    onSend: (text: string, clip: Blob) => void;
+  };
+};
+
+export function Voice(props: VoiceProps) {
   const { data, plan, userId } = useStudent();
   if (!data.profile.ai || plan === "free") return null;
-  return <RecordVoice key={userId} onText={onText} userId={userId} />;
+  return <RecordVoice key={userId} {...props} userId={userId} />;
+}
+
+export function VoicePlayer({ clip, label }: { clip: Blob; label: string }) {
+  const playback = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const audio = playback.current;
+    if (!audio) return;
+    const url = URL.createObjectURL(clip);
+    audio.src = url;
+    return () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      URL.revokeObjectURL(url);
+    };
+  }, [clip]);
+  return (
+    <audio
+      controls
+      controlsList="nodownload"
+      aria-label={label}
+      ref={playback}
+      className="tw:block tw:w-full"
+    />
+  );
 }
 
 function RecordVoice({
   onText,
+  chat,
   userId,
-}: {
-  onText: (text: string) => void;
-  userId: string;
-}) {
+}: VoiceProps & { userId: string }) {
   const [limits, setLimits] = useState<AudioLimits | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [clip, setClip] = useState<Blob | null>(null);
-  const playback = useRef<HTMLAudioElement>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const active = pending || recording || !!clip;
+  const onActiveChange = chat?.onActiveChange;
+
+  // Keep the text draft intact while the microphone or a preview is open.
+  useEffect(() => {
+    if (!active || !onActiveChange) return;
+    onActiveChange(true);
+    return () => onActiveChange(false);
+  }, [active, onActiveChange]);
 
   useEffect(() => {
     const api = new AbortController();
@@ -67,14 +107,6 @@ function RecordVoice({
       close(capture.current);
     };
   }, [userId]);
-
-  useEffect(() => {
-    if (!clip || !playback.current) return;
-    const url = URL.createObjectURL(clip);
-    // The audio element only receives the object URL for its own clip.
-    playback.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [clip]);
 
   function finish() {
     close(capture.current);
@@ -156,7 +188,7 @@ function RecordVoice({
     }
   }
 
-  async function send() {
+  async function transcribe(direct: boolean) {
     if (!clip || pending) return;
     setPending(true);
     setError("");
@@ -171,8 +203,10 @@ function RecordVoice({
         signal,
       });
       const reply = await res.json();
-      if (res.ok && reply.text) {
-        onText(reply.text);
+      if (signal?.aborted) return;
+      if (res.ok && typeof reply.text === "string" && reply.text.trim()) {
+        if (direct && chat) chat.onSend(reply.text.trim(), clip);
+        else onText(reply.text.trim());
         setClip(null);
       } else setError(reply.error || "Transcription indisponible.");
     } catch {
@@ -190,10 +224,12 @@ function RecordVoice({
           {!recording && !clip && (
             <>
               <p className="muted tw:text-sm">
-                À l’arrêt uniquement. Enregistre jusqu’à {limits.seconds} s (
-                {(limits.bytes / 1e6).toLocaleString("fr-FR")} Mo). À ta
-                demande, OpenAI transcrira ton vocal en français. Mon Mono ne
-                conserve pas le son. Tu pourras corriger le texte.
+                Jusqu’à {limits.seconds} s (
+                {(limits.bytes / 1e6).toLocaleString("fr-FR")} Mo). OpenAI
+                transcrit ton vocal en français à ta demande.{" "}
+                {chat
+                  ? "Paco reçoit le texte. Le son reste disponible sur cette page uniquement."
+                  : "Mon Mono ne conserve pas le son. Tu pourras corriger le texte."}
               </p>
               <button
                 type="button"
@@ -228,24 +264,39 @@ function RecordVoice({
           )}
           {clip && (
             <>
-              <audio
-                controls
-                aria-label="Écouter mon vocal"
-                ref={playback}
-                className="tw:w-full"
-              />
-              <div className="row">
+              <VoicePlayer clip={clip} label="Écouter mon vocal" />
+              {chat && (
+                <small>
+                  Paco reçoit le texte transcrit par OpenAI. Tu peux le relire
+                  avant l’envoi.
+                </small>
+              )}
+              {pending && <span role="status">Transcription…</span>}
+              <div className={chat ? "stack" : "row"}>
+                {chat && (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={pending}
+                    onClick={() => transcribe(true)}
+                  >
+                    <Send size={16} aria-hidden />
+                    {chat.hasDraft
+                      ? "Envoyer le texte et le vocal"
+                      : "Envoyer le vocal à Paco"}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="secondary"
                   disabled={pending}
-                  onClick={send}
+                  onClick={() => transcribe(false)}
                 >
-                  {pending ? "Transcription…" : "Transcrire avec OpenAI"}
+                  {chat ? "Relire avant l’envoi" : "Transcrire avec OpenAI"}
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className={chat ? "link" : "secondary"}
                   disabled={pending}
                   onClick={() => {
                     setClip(null);

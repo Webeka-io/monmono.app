@@ -89,7 +89,7 @@ export function sameOrigin(request: Request) {
 export function internalPath(next: unknown) {
   if (next === "/admin/studio-paco") return next;
   return typeof next === "string" &&
-    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|parametres|entrainement(?:\/[a-zA-Z0-9_-]+)?))?)$/.test(
+    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|suivi|parametres|entrainement(?:\/[a-zA-Z0-9_-]+)?))?)$/.test(
       next,
     )
     ? next

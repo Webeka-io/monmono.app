@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { admin, signup } from "./helpers";
+import { guestKey, guestLifetime } from "../lib/guest";
 
 async function start(page: Page, stage: string) {
   const button = (name: string) =>
@@ -22,6 +23,13 @@ async function skipUntilReview(page: Page, questions: RegExp[]) {
   ).toBeVisible();
   await page.getByRole("button", { name: "Valider mon bilan" }).click();
   await expect(page).toHaveURL(/\/app$/);
+}
+
+async function openHistory(page: Page) {
+  await page.getByRole("link", { name: "Paramètres" }).click();
+  await page.getByRole("link", { name: "Mon suivi" }).click();
+  await expect(page).toHaveURL(/\/app\/suivi$/);
+  await expect(page.getByRole("heading", { name: "Mon suivi" })).toBeVisible();
 }
 
 test("Première leçon en automatique sans date, brouillon et retour sans perte", async ({
@@ -66,7 +74,34 @@ test("Première leçon en automatique sans date, brouillon et retour sans perte"
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Abandonner" }).click();
     await expect(page).toHaveURL(/\/app$/);
+    await page.evaluate(
+      ({ key, lifetime }) => {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            id: crypto.randomUUID(),
+            exercise_id: "cycliste",
+            version: 1,
+            choice: 1,
+            expires: Date.now() + lifetime,
+          }),
+        );
+      },
+      { key: guestKey, lifetime: guestLifetime },
+    );
+    await page.reload();
+    const invitation = page.getByText("Garder ton résultat ?");
+    await expect(invitation).toBeVisible();
     await page.getByRole("link", { name: "Ma progression" }).click();
+    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(page.getByRole("navigation")).toHaveCount(0);
+    await expect(invitation).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/embrayage/i);
+    await page.locator('a[href="/app"]').click();
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(invitation).toBeVisible();
+    await page.getByRole("button", { name: "Continuer sans résultat" }).click();
+    await openHistory(page);
     await expect(
       page.getByText("Aucune leçon confirmée pour le moment."),
     ).toBeVisible();
@@ -109,7 +144,7 @@ test("Nouvel essai après échec, reformulation avant enregistrement et recomman
     ).toBeVisible();
     await page.reload();
     await expect(page.getByText("Hors du rétroviseur")).toBeVisible();
-    await page.getByRole("link", { name: "Ma progression" }).click();
+    await openHistory(page);
     await expect(page.getByText("Penser aux angles morts")).toBeVisible();
     await expect(page.getByText("Contrôles trop tardifs")).toHaveCount(0);
 
