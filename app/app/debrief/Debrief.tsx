@@ -1,5 +1,6 @@
 "use client";
 
+import { Dictate } from "@/components/Dictate";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -441,23 +442,37 @@ export default function Debrief({
                   </button>
                 ))}
                 {lesson.followUp && (
-                  <label>
-                    En quelques mots (facultatif)
-                    <textarea
-                      rows={2}
-                      maxLength={2000}
-                      onChange={(event) =>
+                  <>
+                    <label>
+                      En quelques mots (facultatif)
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        onChange={(event) =>
+                          editLesson({
+                            ...lesson,
+                            followUp: lesson.followUp && {
+                              ...lesson.followUp,
+                              text: event.target.value,
+                            },
+                          })
+                        }
+                        value={lesson.followUp.text}
+                      />
+                    </label>
+                    <Dictate
+                      value={lesson.followUp.text}
+                      change={(v) =>
                         editLesson({
                           ...lesson,
                           followUp: lesson.followUp && {
                             ...lesson.followUp,
-                            text: event.target.value,
+                            text: v,
                           },
                         })
                       }
-                      value={lesson.followUp.text}
                     />
-                  </label>
+                  </>
                 )}
               </section>
             )}
@@ -598,18 +613,25 @@ export default function Debrief({
             >
               Je ne sais pas
             </button>
-            <label>
-              Ma réponse
-              <textarea
-                ref={answerField}
-                maxLength={800}
-                rows={3}
+            <>
+              <label>
+                Ma réponse
+                <textarea
+                  ref={answerField}
+                  maxLength={800}
+                  rows={3}
+                  value={clarification}
+                  onChange={(event) =>
+                    edit({ clarification: event.target.value })
+                  }
+                />
+              </label>
+              <Dictate
                 value={clarification}
-                onChange={(event) =>
-                  edit({ clarification: event.target.value })
-                }
+                change={(v) => edit({ clarification: v })}
+                max={800}
               />
-            </label>
+            </>
           </section>
         )}
         {step === "review" && (

@@ -112,7 +112,7 @@ function NextLessonCard() {
   );
 }
 export default function CoachingHome({ initial }: { initial: Summary }) {
-  const { data, attempts, rights, userId } = useStudent();
+  const { data, attempts, rights, userId, interactive } = useStudent();
   const day = useSyncExternalStore(subscribeDay, today, today);
   const summary =
     rights.personalized && initial?.userId === userId ? initial : null;
@@ -145,6 +145,9 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
     next.skill === "giratoires" &&
     current?.objectiveId === "C2.6" &&
     /décision/i.test(next.goal);
+  const practiceHref = summary?.oralResume
+    ? "/app/entrainement/oral?id=" + summary.oralResume
+    : activity || "/app/entrainement/oral?serie=02";
   const due = summary?.nextReminder && summary.nextReminder <= day;
   return (
     <>
@@ -162,8 +165,18 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
                     ? "On prépare ta première leçon ensemble ?"
                     : "Qu’est-ce qu’on travaille aujourd’hui ?"}
           </p>
+          {interactive && rights.exam && (
+            <Link className="primary" href={practiceHref}>
+              {summary?.oralResume
+                ? "Reprendre avec Paco"
+                : "Commencer avec Paco"}
+            </Link>
+          )}
           <CallButton />
-          <Link className="primary" href="/app/debrief">
+          <Link
+            className={interactive && rights.exam ? "secondary" : "primary"}
+            href="/app/debrief"
+          >
             <MessageCirclePlus size={21} />
             {data.draft
               ? "Reprendre mon débrief"

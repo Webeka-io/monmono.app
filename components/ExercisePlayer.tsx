@@ -355,3 +355,86 @@ export function ExercisePlayer({
     </>
   );
 }
+
+/** Clips indépendants. La fin de lecture ne modifie jamais la tentative. */
+export function StepFilm({
+  src,
+  point,
+}: {
+  src: string;
+  point?: (zone: number) => void;
+}) {
+  const { clip } = useMedia(0);
+  const [failed, fail] = useState(false);
+  const [ended, end] = useState(false);
+  if (failed)
+    return <small>Vidéo indisponible. Continue avec la question.</small>;
+  return (
+    <div>
+      <div style={{ position: "relative", aspectRatio: "16 / 9" }}>
+        <video
+          playsInline
+          muted
+          controls={!ended}
+          aria-label="Scène avec Paco, essai muet"
+          ref={clip}
+          style={{
+            width: "100%",
+            height: "100%",
+            borderRadius: 14,
+            display: "block",
+          }}
+          src={src + "mp4"}
+          onError={() => fail(true)}
+          onEnded={() => end(true)}
+          onPlay={() => end(false)}
+        >
+          <track
+            kind="captions"
+            label="Français"
+            srcLang="fr"
+            src={src + "vtt"}
+          />
+        </video>
+        {point &&
+          ended &&
+          [
+            [164, 121],
+            [342, 206],
+            [152, 232],
+          ].map(([x, y], i) => (
+            <button
+              type="button"
+              aria-label={"Bouchon " + (i + 1)}
+              key={i}
+              style={{
+                position: "absolute",
+                left: x / 5.76 + "%",
+                top: y / 3.24 + "%",
+                transform: "translate(-50%,-50%)",
+                width: 44,
+                height: 44,
+                borderRadius: 24,
+                border: "2px solid white",
+                background: "transparent",
+              }}
+              onClick={() => point(i + 1)}
+            />
+          ))}
+      </div>
+      <button
+        type="button"
+        className="link"
+        style={{ fontSize: 14 }}
+        onClick={() => {
+          if (clip.current) {
+            clip.current.currentTime = 0;
+            void clip.current.play().catch(() => fail(true));
+          }
+        }}
+      >
+        <RotateCcw size={16} /> Revoir le moment
+      </button>
+    </div>
+  );
+}

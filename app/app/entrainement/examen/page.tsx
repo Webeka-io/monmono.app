@@ -1,3 +1,4 @@
+import { Interactive } from "@/components/Interactive";
 import { ActivityVideo, ActivityVideos } from "@/components/ActivityVideo";
 import Link from "next/link";
 import { frenchDate, today } from "@/lib/model";
@@ -115,7 +116,11 @@ export default async function Exam() {
               {reperes.map((r) => (
                 <details id={r.id} key={r.id}>
                   <summary>{r.question}</summary>
-                  <p>{r.reponse}</p>
+                  <Interactive id={r.id} practice />
+                  <details>
+                    <summary>Comprendre</summary>
+                    <p>{r.reponse}</p>
+                  </details>
                   <Sources urls={r.sources} />
                   <ActivityVideo kind="repere" id={r.id} />
                 </details>

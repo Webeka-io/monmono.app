@@ -1,5 +1,6 @@
 "use client";
 
+import { Dictate } from "@/components/Dictate";
 import { CheckCircle, Heart, MessageSquareQuote, Route } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { blocks, objectives } from "@/lib/v2/objectives";
@@ -68,62 +69,92 @@ export function LessonDate({ lesson, onChange }: Editor) {
 export function LessonObservations({ lesson, onChange }: Editor) {
   return (
     <div className="stack">
-      <label>
-        Ce qu’on a travaillé
-        <textarea
-          rows={2}
-          maxLength={2000}
+      <>
+        <label>
+          Ce qu’on a travaillé
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={lesson.work}
+            onChange={(event) =>
+              onChange({ ...lesson, work: event.target.value })
+            }
+          />
+        </label>
+        <Dictate
           value={lesson.work}
-          onChange={(event) =>
-            onChange({ ...lesson, work: event.target.value })
-          }
+          change={(v) => onChange({ ...lesson, work: v })}
         />
-      </label>
-      <label>
-        <CheckCircle size={18} aria-hidden /> Ma réussite
-        <textarea
-          rows={2}
-          maxLength={2000}
+      </>
+      <>
+        <label>
+          <CheckCircle size={18} aria-hidden /> Ma réussite
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={lesson.success}
+            onChange={(event) =>
+              onChange({ ...lesson, success: event.target.value })
+            }
+          />
+        </label>
+        <Dictate
           value={lesson.success}
-          onChange={(event) =>
-            onChange({ ...lesson, success: event.target.value })
-          }
+          change={(v) => onChange({ ...lesson, success: v })}
         />
-      </label>
-      <label>
-        Ma difficulté
-        <textarea
-          rows={2}
-          maxLength={2000}
+      </>
+      <>
+        <label>
+          Ma difficulté
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={lesson.difficulty}
+            onChange={(event) =>
+              onChange({ ...lesson, difficulty: event.target.value })
+            }
+          />
+        </label>
+        <Dictate
           value={lesson.difficulty}
-          onChange={(event) =>
-            onChange({ ...lesson, difficulty: event.target.value })
-          }
+          change={(v) => onChange({ ...lesson, difficulty: v })}
         />
-      </label>
-      <label>
-        <Heart size={18} aria-hidden /> Mon ressenti
-        <textarea
-          rows={2}
-          maxLength={2000}
+      </>
+      <>
+        <label>
+          <Heart size={18} aria-hidden /> Mon ressenti
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={lesson.feeling}
+            onChange={(event) =>
+              onChange({ ...lesson, feeling: event.target.value })
+            }
+          />
+        </label>
+        <Dictate
           value={lesson.feeling}
-          onChange={(event) =>
-            onChange({ ...lesson, feeling: event.target.value })
-          }
+          change={(v) => onChange({ ...lesson, feeling: v })}
         />
-      </label>
-      <label>
-        <MessageSquareQuote size={18} aria-hidden /> Remarque du moniteur que je
-        rapporte
-        <textarea
-          rows={2}
-          maxLength={2000}
+      </>
+      <>
+        <label>
+          <MessageSquareQuote size={18} aria-hidden /> Remarque du moniteur que
+          je rapporte
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={lesson.feedback}
+            onChange={(event) =>
+              onChange({ ...lesson, feedback: event.target.value })
+            }
+          />
+        </label>
+        <Dictate
           value={lesson.feedback}
-          onChange={(event) =>
-            onChange({ ...lesson, feedback: event.target.value })
-          }
+          change={(v) => onChange({ ...lesson, feedback: v })}
         />
-      </label>
+      </>
     </div>
   );
 }
@@ -219,35 +250,49 @@ export function DebriefReview({ lesson, onChange }: Editor) {
                 ))}
               </select>
             </label>
-            <label>
-              Mon commentaire
-              <textarea
-                maxLength={2000}
-                rows={2}
+            <>
+              <label>
+                Mon commentaire
+                <textarea
+                  maxLength={2000}
+                  rows={2}
+                  value={follow.text}
+                  onChange={(event) =>
+                    onChange({
+                      ...lesson,
+                      followUp: { ...follow, text: event.target.value },
+                    })
+                  }
+                />
+              </label>
+              <Dictate
                 value={follow.text}
-                onChange={(event) =>
-                  onChange({
-                    ...lesson,
-                    followUp: { ...follow, text: event.target.value },
-                  })
+                change={(v) =>
+                  onChange({ ...lesson, followUp: { ...follow, text: v } })
                 }
               />
-            </label>
+            </>
           </>
         )}
         <LessonObservations lesson={lesson} onChange={editFields} />
         {lesson.precision !== undefined && (
-          <label>
-            Ma précision
-            <textarea
-              rows={2}
-              maxLength={2000}
+          <>
+            <label>
+              Ma précision
+              <textarea
+                rows={2}
+                maxLength={2000}
+                value={lesson.precision}
+                onChange={(event) =>
+                  onChange({ ...lesson, precision: event.target.value })
+                }
+              />
+            </label>
+            <Dictate
               value={lesson.precision}
-              onChange={(event) =>
-                onChange({ ...lesson, precision: event.target.value })
-              }
+              change={(v) => onChange({ ...lesson, precision: v })}
             />
-          </label>
+          </>
         )}
       </section>
       {plan !== "free" && <LessonFacts lesson={lesson} onChange={onChange} />}
@@ -303,17 +348,23 @@ export function DebriefReview({ lesson, onChange }: Editor) {
         </label>
         {lesson.skill && (
           <>
-            <label>
-              Mon objectif
-              <textarea
-                rows={2}
-                maxLength={2000}
+            <>
+              <label>
+                Mon objectif
+                <textarea
+                  rows={2}
+                  maxLength={2000}
+                  value={lesson.goal}
+                  onChange={(event) =>
+                    onChange({ ...lesson, goal: event.target.value })
+                  }
+                />
+              </label>
+              <Dictate
                 value={lesson.goal}
-                onChange={(event) =>
-                  onChange({ ...lesson, goal: event.target.value })
-                }
+                change={(v) => onChange({ ...lesson, goal: v })}
               />
-            </label>
+            </>
             {plan !== "free" &&
               (choices.length > 0 || lesson.exerciseId ? (
                 <label>
@@ -353,17 +404,23 @@ export function DebriefReview({ lesson, onChange }: Editor) {
                   ton moniteur.
                 </p>
               ))}
-            <label>
-              Ma question pour la prochaine leçon
-              <textarea
-                rows={3}
-                maxLength={2000}
+            <>
+              <label>
+                Ma question pour la prochaine leçon
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={lesson.question}
+                  onChange={(event) =>
+                    onChange({ ...lesson, question: event.target.value })
+                  }
+                />
+              </label>
+              <Dictate
                 value={lesson.question}
-                onChange={(event) =>
-                  onChange({ ...lesson, question: event.target.value })
-                }
+                change={(v) => onChange({ ...lesson, question: v })}
               />
-            </label>
+            </>
           </>
         )}
       </section>

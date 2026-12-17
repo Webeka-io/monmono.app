@@ -12,6 +12,7 @@ import { useStudent } from "@/components/Student";
 import { acquireMicrophone } from "@/lib/ai/microphone";
 import type { AudioLimits } from "@/lib/ai/audio";
 
+let owner: AbortController | null = null;
 type Capture = {
   recorder: MediaRecorder;
   stream: MediaStream;
@@ -30,16 +31,18 @@ function close(capture: Capture | null) {
 }
 
 type Dictation = {
+  oral?: boolean;
   quotas: ReturnType<typeof usePacoQuotas>;
   onText: (text: string) => void;
   onActive?: (active: boolean) => void;
 };
-export function Voice({ onText, onActive, quotas }: Dictation) {
+export function Voice({ onText, onActive, quotas, oral }: Dictation) {
   const { data, userId } = useStudent();
   if (!data.profile.ai) return null;
   return (
     <RecordVoice
       key={userId}
+      oral={oral}
       quotas={quotas}
       onText={onText}
       onActive={onActive}
@@ -49,6 +52,7 @@ export function Voice({ onText, onActive, quotas }: Dictation) {
 }
 
 function RecordVoice({
+  oral,
   quotas,
   onText,
   onActive,
@@ -63,8 +67,9 @@ function RecordVoice({
   const [seconds, setSeconds] = useState(0);
   const [clip, setClip] = useState<{ blob: Blob; id: string } | null>(null);
   const playback = useRef<HTMLAudioElement>(null);
+  const request = useRef<AbortController | null>(null);
   const capture = useRef<Capture | null>(null);
-  const controller = useRef<AbortController | null>(null);
+
   useEffect(() => {
     onActive?.(pending || recording || !!clip);
     return () => onActive?.(false);
@@ -72,7 +77,7 @@ function RecordVoice({
 
   useEffect(() => {
     const api = new AbortController();
-    controller.current = api;
+
     fetch("/api/transcribe", {
       headers: { "x-student": userId },
       signal: api.signal,
@@ -86,7 +91,26 @@ function RecordVoice({
         if (!api.signal.aborted)
           setError("Transcription indisponible. Tu peux écrire ton récit.");
       });
+    function cancel() {
+      request.current?.abort();
+      if (owner === request.current) owner = null;
+      close(capture.current);
+      capture.current = null;
+      setPending(false);
+      setRecording(false);
+      setClip(null);
+      setSeconds(0);
+    }
+    function visibility() {
+      if (document.hidden) cancel();
+    }
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", cancel);
     return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", cancel);
+      request.current?.abort();
+      if (owner === request.current) owner = null;
       api.abort();
       close(capture.current);
     };
@@ -107,6 +131,7 @@ function RecordVoice({
   }, [clip]);
 
   function finish() {
+    if (owner === request.current) owner = null;
     close(capture.current);
     capture.current = null;
     setPending(false);
@@ -116,15 +141,27 @@ function RecordVoice({
 
   async function record() {
     if (exhausted || !limits || pending || recording) return;
+    if (owner || document.hidden)
+      return setError("Une autre écoute est en cours.");
+    document
+      .querySelectorAll("video,audio")
+      .forEach((el) => (el as HTMLMediaElement).pause());
+    window.speechSynthesis?.cancel();
     setError("");
     setPending(true);
-    const signal = controller.current?.signal;
+    owner = request.current = new AbortController();
+    const signal = request.current.signal;
     let stream: MediaStream | undefined;
     try {
       const permission = await acquireMicrophone(
         navigator.mediaDevices,
         window.MediaRecorder,
       );
+      if (signal.aborted) {
+        if (permission.ok)
+          permission.stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       if (!permission.ok) {
         finish();
         setError(permission.message);
@@ -183,6 +220,7 @@ function RecordVoice({
       setRecording(true);
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
+      if (signal.aborted) return;
       finish();
       setError(
         "Micro inaccessible. Vérifie ton autorisation ou écris ton récit.",
@@ -196,7 +234,7 @@ function RecordVoice({
     setError("");
     const form = new FormData();
     form.set("audio", clip.blob, "vocal");
-    const signal = controller.current?.signal;
+    const signal = request.current?.signal;
     try {
       const res = await fetch("/api/transcribe", {
         method: "POST",
@@ -205,6 +243,7 @@ function RecordVoice({
         signal,
       });
       const reply = await res.json();
+      if (signal?.aborted) return;
       if (res.ok && reply.text) {
         if (!signal?.aborted) {
           onText(reply.text);
@@ -216,8 +255,10 @@ function RecordVoice({
         setError("Transcription interrompue. Réessaie ou écris ton récit.");
     } finally {
       form.delete("audio");
-      if (!signal?.aborted) refreshBalances();
-      setPending(false);
+      if (!signal?.aborted) {
+        refreshBalances();
+        setPending(false);
+      }
     }
   }
 
@@ -239,18 +280,23 @@ function RecordVoice({
               <button
                 type="button"
                 className="secondary"
+                style={{ minHeight: 44 }}
                 disabled={pending}
                 onClick={record}
               >
-                <Mic size={18} />
-                {pending ? "Autorisation…" : "Enregistrer un vocal"}
+                <Mic size={20} />
+                {pending
+                  ? "Autorisation…"
+                  : oral
+                    ? "Répondre à Paco"
+                    : "Enregistrer un vocal"}
               </button>
             </>
           )}
           {recording && (
             <div className="row">
               <span className="tw:font-bold tw:text-red-800" role="timer">
-                ● Enregistrement · {seconds} s
+                ● Je t’écoute · {seconds} s
               </span>
               <button
                 type="button"

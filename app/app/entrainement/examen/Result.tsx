@@ -1,4 +1,5 @@
 "use client";
+import { Dictate } from "@/components/Dictate";
 import { useState } from "react";
 import Link from "next/link";
 import { objectiveLabel, objectives } from "@/lib/v2/objectives";
@@ -139,6 +140,7 @@ export function Result({
               placeholder="Note le point à retravailler, sans nom ni autre détail personnel."
             />
           </label>
+          {!pending && <Dictate value={feedback} change={change} />}
           <label>
             Ajouter un objectif, par ordre de priorité
             <select

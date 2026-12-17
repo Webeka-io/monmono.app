@@ -1,4 +1,5 @@
 "use client";
+import { Dictate } from "@/components/Dictate";
 import Link from "next/link";
 import {
   BookOpenCheck,
@@ -76,6 +77,15 @@ function Exam() {
               }}
             />
           </label>
+          {readyToEdit && (
+            <Dictate
+              value={text}
+              change={(v) => {
+                set(v);
+                confirm(false);
+              }}
+            />
+          )}
           {review ? (
             <>
               <label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Dictate } from "@/components/Dictate";
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { useStudent } from "./Student";
@@ -56,16 +57,22 @@ function MemoryNote({ note }: { note: Note }) {
       </small>
       {edit ? (
         <>
-          <label>
-            Élément à retenir
-            <textarea
+          <>
+            <label>
+              Élément à retenir
+              <textarea
+                value={edit.text}
+                maxLength={2000}
+                onChange={(event) =>
+                  setEdit({ ...edit, text: event.target.value })
+                }
+              />
+            </label>
+            <Dictate
               value={edit.text}
-              maxLength={2000}
-              onChange={(event) =>
-                setEdit({ ...edit, text: event.target.value })
-              }
+              change={(v) => setEdit({ ...edit, text: v })}
             />
-          </label>
+          </>
           <label>
             Catégorie
             <select

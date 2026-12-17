@@ -52,15 +52,17 @@ export async function bootstrap(welcome = false) {
     .order("created_at", { ascending: false })
     .limit(rights.fullHistory ? 1000 : 1);
   if (error) throw Error("ATTEMPTS_READ");
+  let interactive = false;
   let previewFiles: string[] | undefined;
   if (
-    process.env.PACO_RECAP_LOCAL_DIR &&
+    (process.env.PACO_RECAP_LOCAL_DIR || process.env.PACO_APP_DIR) &&
     process.env.SUPABASE_ENV === "local" &&
     !process.env.VERCEL
   ) {
     const { authorize } = await import("./studio/admin");
     const reviewer = await authorize(undefined, true).catch(() => null);
     if (reviewer?.userId === userId) {
+      interactive = !!process.env.PACO_APP_DIR;
       const { recapIndex } = await import("./library/recap-preview");
       previewFiles = (await recapIndex().catch(() => [])).map((x) => x.file);
     }
@@ -74,6 +76,7 @@ export async function bootstrap(welcome = false) {
     attempts,
     rights,
     billing,
+    ...(interactive ? { interactive: true } : {}),
     ...(previewFiles?.length && { previewFiles }),
     voiceEnabled: voiceMode() !== "off",
   };

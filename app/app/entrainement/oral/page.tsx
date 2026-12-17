@@ -1,4 +1,5 @@
 "use client";
+import { Interactive } from "@/components/Interactive";
 import Link from "next/link";
 import type { OralView } from "@/lib/v2/oral";
 import styles from "./oral.module.css";
@@ -237,6 +238,17 @@ function OralPractice({ userId }: { userId: string }) {
                   </div>
                 )}
               </>
+            )}
+            {session.phase !== "done" && (
+              <Interactive
+                session={session.id}
+                rev={session.revision}
+                corrected={session.phase === "correction"}
+                point={(zone) => {
+                  edit("Bouchon " + zone);
+                  move({ action: "answer", kind: "mental", zone });
+                }}
+              />
             )}
             {session.phase === "question" && (
               <Question

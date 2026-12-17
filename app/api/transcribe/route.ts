@@ -35,6 +35,9 @@ export async function POST(req: Request) {
     ) {
       return failure("Vérifie ton compte et tes préférences IA.", 403);
     }
+    const rights = permissions(await getPlan(account.userId));
+    if (!rights.voice || !rights.perMinute || !(await availability()).audio)
+      return failure("Dictée indisponible.", 403);
     const config = audioConfig();
     if (!config)
       throw new ProviderIssue(
