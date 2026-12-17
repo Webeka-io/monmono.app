@@ -131,6 +131,7 @@ test.describe("Session de l’élève au premier affichage", () => {
 
   test("Déconnexion entre le HTML privé et l’hydratation, sans retour de focus", async ({
     page,
+    browserName,
   }) => {
     await withStudent(page, async (userId) => {
       const scripts = Promise.withResolvers<void>();
@@ -151,15 +152,38 @@ test.describe("Session de l’élève au premier affichage", () => {
           expected ? path + " " + response.status() : "appel inattendu",
         );
       });
-      await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
+      const link = page.getByRole("link", { name: "Raconter ma leçon" });
+      async function pause() {
         held++;
         await scripts.promise;
-        await route.continue();
-      });
+      }
+      // WebKit garde le statut de chargement tant que les modules sont
+      // suspendus. Intercepter alors le HTML privé déjà rendu, avant que
+      // WebKit puisse exécuter le moindre gestionnaire du document.
+      const holdHTML = browserName === "webkit";
+      if (holdHTML) {
+        await page.route(
+          "**/app",
+          async (route) => {
+            const response = await route.fetch();
+            if ((await response.text()).includes("Raconter ma leçon"))
+              await pause();
+            await route.fulfill({ response });
+          },
+          { times: 1 },
+        );
+      } else {
+        await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
+          await pause();
+          await route.continue();
+        });
+      }
+      const visit = page.goto("/app", { waitUntil: "commit" });
       try {
-        await page.goto("/app", { waitUntil: "commit" });
-        const link = page.getByRole("link", { name: "Raconter ma leçon" });
-        await expect(link).toBeVisible();
+        if (!holdHTML) {
+          await visit;
+          await expect(link).toBeVisible();
+        }
         await expect.poll(() => held).toBeGreaterThan(0);
         const logout = await page.request.post("/auth/logout", {
           headers: { origin: localOrigin },
@@ -168,6 +192,10 @@ test.describe("Session de l’élève au premier affichage", () => {
         expect(logout.status()).toBe(303);
         expect(checks).toEqual([]);
         scripts.resolve();
+        if (holdHTML) {
+          await visit;
+          await expect(link).toBeVisible();
+        }
         await expect
           .poll(() => checks)
           .toEqual(["/api/push 403", "/api/billing/status 403"]);
@@ -178,6 +206,7 @@ test.describe("Session de l’élève au premier affichage", () => {
         ).toHaveCount(0);
       } finally {
         scripts.resolve();
+        await visit.catch(() => {});
         await page.unrouteAll({ behavior: "wait" });
       }
     });
