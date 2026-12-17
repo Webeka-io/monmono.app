@@ -75,7 +75,7 @@ Les 18 cas du candidat passent avec ce profil, dont les six contrôles ajoutés 
 
 Sur le build corrigé, 17/18 au premier passage. Le retour simulé sur l’accueil est resté sur `/app` après 12 s. Le test envoyait l’événement dès qu’un lien présent dans le HTML serveur devenait visible. Cela ne garantit pas que le gestionnaire de retour soit installé. La trace de ce premier essai ne permet pas de trancher la cause. Pour contrôler le parcours déjà ouvert, on a ensuite saisi un brouillon dans Paco et attendu le POST de vérification. Il a renvoyé 403 et l’écran a affiché la connexion. Les trois essais WebKit et un essai Chromium ont conservé à juste titre la destination `?next=%2Fapp%2Fpaco`, alors que l’assertion de l’accueil attendait encore `/connexion`.
 
-La version `717426d` conserve le contrôle exact de la redirection de l’accueil et ajoute celui de Paco. Elle vérifie la saisie effective, le 303 de déconnexion, le 403 de la requête privée, la disparition du champ et de la navigation privée. Les deux étapes sont passées sur les deux moteurs. L’événement de focus est simulé. Le cas particulier d’un changement dans un autre onglet pendant l’hydratation initiale reste à vérifier sur appareil. Aucun changement de code applicatif entre ces essais.
+La version `717426d` conserve le contrôle exact de la redirection de l’accueil et ajoute celui de Paco. Elle vérifie la saisie effective, le 303 de déconnexion, le 403 de la requête privée, la disparition du champ et de la navigation privée. Les deux étapes sont passées sur les deux moteurs. L’événement de focus est simulé. Ces essais portent sur un onglet déjà interactif, sans changement de code applicatif entre les essais. Le cas plus précoce est détaillé ci-dessous.
 
 ```sh
 PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/performance.spec.ts -g 'Un changement' --repeat-each=3 --output=test-results/focus
@@ -85,4 +85,21 @@ pnpm exec eslint e2e/performance.spec.ts
 pnpm typecheck
 pnpm e2e e2e/performance.spec.ts --output=test-results/focus-cr-final
 PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/correct-wk
+```
+
+### Déconnexion pendant l’hydratation
+
+L’essai Chromium retarde les scripts de l’espace élève jusqu’après la réception du HTML privé, puis déconnecte le compte avant de les libérer. Sur `35d3a71`, on observe un 403 des rappels puis aucune vérification des droits. Après `f9fa326`, les deux refus sont observés et l’onglet affiche la connexion sans aucun événement de focus. La vérification réutilise le refus de la requête habituelle. Le chemin sans refus ne provoque aucun nouveau contrôle. Le second scénario laisse une saisie en cours pendant une réponse 503 simulée et vérifie qu’il reste possible d’ajouter du texte.
+
+Sur WebKit, bloquer tous les scripts ou le seul module du layout empêche aussi l’apparition du lien pendant les 12 secondes du test. La page affiche encore « Chargement… » et la déconnexion n’a même pas eu lieu. Le commit `ec18f42` intercepte donc la réponse HTML authentifiée après sa production par le serveur. Il attend que la session ait été retirée avant de la remettre au navigateur. Les deux moteurs reçoivent ainsi le HTML calculé avec l’identité précédente avant que le JavaScript de l’espace élève ne puisse vérifier les droits. Les assertions portent sur le lien de l’accueil, le 303 de déconnexion, les deux refus 403 ordonnés avec l’en-tête du bon compte, la destination `/connexion` et la disparition de l’espace élève. Le cas isolé réussit. La vérification se termine après la réponse serveur. Une page déjà livrée peut rester affichée pendant cette attente. Cette garantie suppose JavaScript actif et connexion disponible.
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit
+# Diagnostic, avec retard du seul module du layout puis de la réponse HTML
+pnpm e2e --config=playwright.webkit.config.ts e2e/performance.spec.ts --grep 'Déconnexion entre le HTML' --output=test-results/wk-layout
+pnpm e2e --config=playwright.webkit.config.ts e2e/performance.spec.ts --grep 'Déconnexion entre le HTML' --output=test-results/wk-document
+pnpm exec eslint e2e/performance.spec.ts scripts/perf/bench.mjs
+pnpm typecheck
+pnpm e2e e2e/performance.spec.ts -g 'Session de l’élève' --output=test-results/safety-cr
+pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/safe-wk-2
 ```

@@ -207,9 +207,9 @@ node scripts/perf/server.mjs ../work/solo-b.jsonl ../work/after-start docs/perfo
 pnpm bench:compare docs/performance/isole-avant.jsonl docs/performance/isole-apres.jsonl docs/performance/isole.md > ../work/solo.json
 ```
 
-## Validation des corrections
+## Première validation des corrections de chargement
 
-Les changements de produit s’arrêtent au commit `35d3a71`. Le serveur de référence est inchangé. Le serveur du candidat a été arrêté avant reconstruction dans son worktree. Les tests sont relancés avec le dernier banc `2398e65`. Les profils et critères d’arrêt restent ceux de la première campagne. Les diagnostics de peinture complètent les métriques et n’entrent pas dans le calcul du délai utile.
+Les modifications de chargement sont celles du commit `35d3a71`. Le serveur de référence est inchangé. Le serveur du candidat a été arrêté avant reconstruction dans son worktree. Les tests sont relancés avec le dernier banc `2398e65`. Les profils et critères d’arrêt restent ceux de la première campagne. Les diagnostics de peinture complètent les métriques et n’entrent pas dans le calcul du délai utile.
 
 ```sh
 pnpm lint
@@ -227,3 +227,37 @@ node scripts/perf/server.mjs ../work/last-a.jsonl ../work/ab-ref docs/performanc
 node scripts/perf/server.mjs ../work/last-b.jsonl ../work/correct-start docs/performance/final-apres.jsonl
 pnpm bench:compare docs/performance/final-avant.jsonl docs/performance/final-apres.jsonl docs/performance/final.md > ../work/last.json
 ```
+
+Ces résultats intermédiaires sont publiés sous [correction.md](correction.md) avec les [mesures de référence](correction-avant.jsonl) et les [mesures du candidat](correction-apres.jsonl). Le candidat a dépassé 15 secondes sur trois visites connectées de la page publique sur ordinateur à cache vide, passages 2, 6 et 7. Le document est engagé mais la condition interactive échoue. La tentative de capture de diagnostic échoue aussi. Aucun message d’erreur console, de page ou HTTP ne l’explique. Les trois parcours chauds suivants téléchargent encore des ressources et sont exclus par prudence. Le profil concerné conserve donc 7/10 essais valides pour chacun des deux états de cache sur cette seule série. La série mobile a 10/10 partout. Les deux versions sont rejouées en entier après la correction de session.
+
+## Vérification de la session et nouvelle série complète
+
+Le test ajouté au commit `19ed903` suspend les scripts du document avant l’hydratation et retire la session pendant ce temps. Il reproduit la défaillance sur `35d3a71`. La réponse des rappels vaut 403 et l’onglet ne revalide pas le compte. Le second scénario force un 403 suivi d’une panne Auth au moment de la vérification. Il attend la réponse 503 avant de continuer la saisie dans Paco. Les interceptions des deux scénarios utilisent un contexte sans service worker. WebKit affiche le statut de chargement tant que les modules sont suspendus. Son test `ec18f42` retarde donc la livraison du document après son rendu authentifié. Voir les [détails par moteur](webkit.md). La correction `f9fa326` ne change que le traitement d’un refus. Aucun délai, filtrage d’échec ou marqueur de succès n’a été modifié. Le banc `db47e56` enregistre aussi les compteurs réseau partiels en cas d’échec, dont le début et la fin des transferts et les statuts du document et de la session lorsqu’ils sont connus.
+
+```sh
+# Tests du worktree livré, serveur du candidat précédent encore sur 3000
+pnpm e2e e2e/performance.spec.ts --grep 'Déconnexion entre le HTML' --output=test-results/before-session
+# Arrêter uniquement ce serveur. Reconstruire le candidat puis lancer son serveur dans un terminal séparé
+pnpm lint
+pnpm test
+pnpm build
+pnpm typecheck
+MM_PERF=1 pnpm start --hostname 127.0.0.1 > ../work/safe-start 2>&1
+pnpm e2e e2e/performance.spec.ts -g 'Session de l’élève' --output=test-results/after-session
+pnpm exec tsx --env-file=.env.local scripts/perf/history.mjs
+pnpm integration
+pnpm e2e --workers=3
+PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/safe-wk
+# Conserver séparément les résultats des deux builds
+mv docs/performance/final-avant.jsonl docs/performance/correction-avant.jsonl
+mv docs/performance/final-apres.jsonl docs/performance/correction-apres.jsonl
+mv docs/performance/final.md docs/performance/correction.md
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/release --paired --shots
+node scripts/perf/series.mjs ../work/release-a.jsonl ../work/release/before.jsonl
+node scripts/perf/series.mjs ../work/release-b.jsonl ../work/release/after.jsonl
+node scripts/perf/server.mjs ../work/release-a.jsonl ../work/ab-ref docs/performance/final-avant.jsonl
+node scripts/perf/server.mjs ../work/release-b.jsonl ../work/safe-start docs/performance/final-apres.jsonl
+pnpm bench:compare docs/performance/final-avant.jsonl docs/performance/final-apres.jsonl docs/performance/final.md > ../work/release.json
+```
+
+Les chemins sous `docs/performance` correspondent à une exécution de travail. Utiliser une copie jetable du dépôt ou remplacer ces destinations par des chemins de sortie neufs afin de conserver les fichiers livrés.
