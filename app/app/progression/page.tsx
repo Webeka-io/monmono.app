@@ -1,296 +1,223 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useState } from "react";
+import {
+  ArrowRight,
+  CarFront,
+  ChevronDown,
+  Flag,
+  LockKeyhole,
+  MessageCirclePlus,
+  MessagesSquare,
+  Trophy,
+} from "lucide-react";
 import { useStudent } from "@/components/Student";
-import { Lessons, noteOrigins } from "@/components/Memory";
-import { exercises, skills } from "@/lib/catalog";
-import { activeGoal, openDifficulties, theoryHistory } from "@/lib/coach";
-import { frenchDate, today, type Note } from "@/lib/model";
+import { skills } from "@/lib/catalog";
+import { activeGoal } from "@/lib/coach";
+import { frenchDate, today } from "@/lib/model";
+import { DrivingSummary, DrivingTime } from "./Driving";
+import { ChallengeHistory } from "./Challenges";
+import styles from "./progression.module.css";
 
-type Entry = { text: string; source: string; date: string; label?: string };
-
-function Observations({ entries, empty }: { entries: Entry[]; empty: string }) {
-  if (!entries.length) return <p className="muted">{empty}</p>;
-  return (
-    <>
-      {[...entries]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .map(({ text, source, date, label }, index) => (
-          <article key={index}>
-            {label && <strong>{label}</strong>}
-            <p className="tw:whitespace-pre-wrap">{text}</p>
-            <small className="muted">
-              {source} · {frenchDate(date)}
-            </small>
-          </article>
-        ))}
-    </>
+function NextStep({ goal }: { goal: ReturnType<typeof activeGoal> }) {
+  const { data, rights } = useStudent();
+  const { stage, nextLesson } = data.profile;
+  const first = stage === "beginner" && !data.lessons.length;
+  const retry = rights.exam && stage === "retry";
+  const prepareFirst = !data.draft && !goal && (first || retry);
+  const [expanded, setExpanded] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const longGoal = goal && (goal.goal.length > 100 || goal.goal.includes("\n"));
+  const title =
+    goal?.goal ||
+    (data.draft
+      ? "Ton débrief t’attend"
+      : first
+        ? "Avant ta première leçon"
+        : retry
+          ? "Prépare ton prochain passage"
+          : "Choisis ton prochain objectif");
+  const hint = data.draft
+    ? "Reprends ton récit pour compléter ton bilan."
+    : first
+      ? "Prépare avec Paco une question à poser à ton moniteur sur ton installation au volant."
+      : retry
+        ? "Note ce que tu veux retravailler après l’examen."
+        : "Après ta leçon, note une réussite et un point à retravailler dans ton débrief.";
+  const debrief = (
+    <Link
+      className={prepareFirst ? styles.action : "primary"}
+      href="/app/debrief"
+    >
+      <MessageCirclePlus size={20} aria-hidden />
+      {data.draft ? "Reprendre mon débrief" : "Faire mon débrief"}
+    </Link>
   );
-}
-
-function SkillHistory() {
-  const { data } = useStudent();
-  const notes = (kind: Note["kind"]) =>
-    data.notes
-      .filter((item) => item.kind === kind)
-      .map((note) => ({
-        ...note,
-        source: noteOrigins[note.origin],
-      }));
-  function entries(field: "feedback" | "feeling" | "success"): Entry[] {
-    return [
-      ...data.lessons
-        .filter((l) => l[field])
-        .map((l) => ({ text: l[field], date: l.date, source: "Mon débrief" })),
-      ...notes(field),
-    ];
-  }
-  const successes = entries("success");
-  const feelings = entries("feeling");
-  const difficulties: Entry[] = [];
-  for (const lesson of data.lessons) {
-    if (lesson.followUp?.result === "alone") {
-      const target = lesson.followUp.id;
-      const goal =
-        data.lessons.find((l) => l.id === target)?.goal ||
-        data.notes.find((n) => n.id === target)?.text;
-      if (goal)
-        successes.push({
-          text: goal,
-          label: "Réalisé seul selon toi",
-          source: "Retour sur objectif",
-          date: lesson.date,
-        });
-    }
-    if (lesson.difficulty && !lesson.skill) {
-      difficulties.push({
-        text: lesson.difficulty,
-        source: "Mon débrief",
-        date: lesson.date,
-      });
-    }
-  }
-  const open = openDifficulties(data, today());
-  for (const item of open) {
-    const note = data.notes.find((n) => n.id === item.id);
-    const lesson = data.lessons.find((l) => l.id === item.id);
-    const label = item.recurring
-      ? "Difficulté récurrente"
-      : lesson?.followUp?.result === "help" &&
-          lesson.followUp.skill === item.skill
-        ? "Avec aide"
-        : "À consolider";
-    const row = {
-      text: item.detail,
-      date: item.date,
-      source: note ? noteOrigins[note.origin] : "Mon débrief",
-    };
-    if (item.skill === "stress") {
-      if (!feelings.some((f) => f.text === row.text && f.date === row.date))
-        feelings.push(row);
-    } else difficulties.push({ ...row, label });
-  }
-  for (const note of notes("difficulty")) {
-    if (!note.skill && !open.some((item) => item.id === note.id))
-      difficulties.push(note);
-  }
-
+  const preparation =
+    retry && !goal ? (
+      <Link
+        href="/app/entrainement#examen"
+        className={prepareFirst ? "primary" : styles.action}
+      >
+        Revenir sur mon examen <ArrowRight size={17} aria-hidden />
+      </Link>
+    ) : goal?.question ? (
+      <button
+        type="button"
+        className={styles.action}
+        aria-expanded={preparing}
+        aria-controls="question"
+        onClick={() => setPreparing(!preparing)}
+      >
+        Préparer ma leçon <ChevronDown size={18} aria-hidden />
+      </button>
+    ) : (
+      <Link
+        href="/app/paco#preparation"
+        className={prepareFirst ? "primary" : styles.action}
+      >
+        Préparer ma leçon <ArrowRight size={17} aria-hidden />
+      </Link>
+    );
   return (
-    <div className="fields">
-      <section className="panel stack">
-        <h2>
-          <Award /> Mes réussites
-        </h2>
-        <Observations
-          entries={successes}
-          empty="Tes prochaines réussites apparaîtront ici."
-        />
-      </section>
-      <section className="panel stack">
-        <h2>
-          <Route /> Mes difficultés
-        </h2>
-        <Observations
-          entries={difficulties}
-          empty="Aucune difficulté à reprendre pour le moment."
-        />
-      </section>
-      <section className="panel stack">
-        <h2>
-          <Heart /> Mon ressenti
-        </h2>
-        <Observations
-          entries={feelings}
-          empty="Tu n’as pas encore noté ton ressenti."
-        />
-      </section>
-      <section className="panel stack">
-        <h2>
-          <MessageSquareQuote /> Retours du moniteur
-        </h2>
-        <p className="muted">Ce que tu rapportes de tes leçons.</p>
-        <Observations
-          entries={entries("feedback")}
-          empty="Aucun retour renseigné."
-        />
-      </section>
-    </div>
-  );
-}
-
-function ChallengeHistory() {
-  const { attempts, rights, data } = useStudent();
-  const { first, retries, rows } = theoryHistory(attempts);
-  const all = rights.fullHistory && attempts.length < 1000;
-  return (
-    <section className="panel stack">
-      <h2>Résultats des défis</h2>
-      <p>
-        Les réponses aux exercices mesurent tes connaissances théoriques. Elles
-        ne changent pas ton bilan de conduite.
-      </p>
-      {!rows.length ? (
-        <Link className="link" href="/app/entrainement">
-          Découvrir les exercices
-        </Link>
-      ) : (
-        <>
-          {!all && (
-            <small className="muted">
-              {rights.fullHistory
-                ? "Les 1 000 derniers résultats."
-                : "Ton dernier résultat."}
-            </small>
+    <section className={styles.next}>
+      <div className={styles.scene}>
+        <div className={styles.art} aria-hidden="true">
+          <Image
+            unoptimized
+            src="/monmono/paco-complice.webp"
+            width={1122}
+            height={1402}
+            loading="eager"
+            alt=""
+          />
+          <svg
+            viewBox="0 0 56 48"
+            fill="none"
+            stroke="white"
+            strokeWidth="5"
+            strokeLinecap="round"
+          >
+            <path d="M37 20 32 4M24 28 5 17M21 42 8 43" />
+          </svg>
+        </div>
+        <div className={styles.focus}>
+          <span className={styles.tag}>
+            <Flag size={16} aria-hidden />{" "}
+            {goal ? "Prochain objectif" : "Prochaine étape"}
+          </span>
+          <h2 className={longGoal && !expanded ? styles.clamp : undefined}>
+            {title}
+          </h2>
+          {longGoal && (
+            <button
+              className={styles.inline}
+              onClick={() => setExpanded(!expanded)}
+              aria-expanded={expanded}
+            >
+              {expanded ? "Réduire" : "Lire tout l’objectif"}
+            </button>
           )}
-          {all && (
-            <div className="fields">
-              <p>
-                Premières tentatives
-                <br />
-                <strong>
-                  {first.correct} sur {first.total}
-                </strong>
-              </p>
-              <p>
-                Nouveaux essais
-                <br />
-                <strong>
-                  {retries.total
-                    ? `${retries.correct} sur ${retries.total}`
-                    : "Aucun"}
-                </strong>
-              </p>
-            </div>
-          )}
-          {rows.map((attempt) => {
-            const exercise = exercises.find(
-              (ex) =>
-                ex.id === attempt.exercise_id &&
-                ex.version === attempt.version &&
-                (ex.gearbox === "all" || ex.gearbox === data.profile.gearbox),
-            );
-            return (
-              <details key={attempt.id}>
-                <summary>
-                  {exercise?.title || "Exercice archivé"} ·{" "}
-                  {attempt.correct ? "Réussi" : "À revoir"}
-                </summary>
-                <p className="muted">
-                  {frenchDate(attempt.created_at)} · Version {attempt.version}
-                  {all &&
-                    (attempt.initial
-                      ? " · Première tentative"
-                      : " · Nouvel essai")}
-                </p>
-                {exercise && (
-                  <>
-                    <p>Ton choix · {exercise.choices[attempt.choice]}</p>
-                    <p>
-                      <strong>{exercise.correction}</strong>{" "}
-                      {exercise.explanation}
-                    </p>
-                  </>
-                )}
-              </details>
-            );
-          })}
-        </>
+          <p>
+            {goal
+              ? `${skills[goal.skill]} · Validé par toi le ${frenchDate(goal.date)}`
+              : hint}
+          </p>
+        </div>
+        <div className={styles.actions}>
+          {prepareFirst ? preparation : debrief}
+          {prepareFirst ? debrief : preparation}
+        </div>
+      </div>
+      {goal?.question && (
+        <div id="question" hidden={!preparing} className={styles.question}>
+          <strong>
+            <MessagesSquare size={19} aria-hidden /> À demander à ton moniteur
+            {nextLesson &&
+              nextLesson >= today() &&
+              ` le ${frenchDate(nextLesson)}`}
+          </strong>
+          <p>{goal.question}</p>
+          <Link href="/app/paco#preparation" className="link">
+            Préparer avec Paco <ArrowRight size={16} aria-hidden />
+          </Link>
+        </div>
       )}
     </section>
   );
 }
 
-export default function Progression() {
+function Driving() {
   const { data, rights } = useStudent();
   const goal = activeGoal(data);
-  const initial = data.profile.initialMinutes;
-  const sessions = data.lessons.filter((l) => l.minutes !== null);
-  const total = sessions.reduce((sum, l) => sum + (l.minutes || 0), 0);
   return (
     <>
-      <h1>Ma progression</h1>
-      <section className="panel stack">
-        <h2>
-          <Flag /> Prochain objectif
-        </h2>
-        {goal ? (
-          <>
+      <NextStep key={goal?.id} goal={goal} />
+      {rights.fullHistory ? (
+        <div className={styles.overview}>
+          <DrivingSummary />
+          <DrivingTime />
+        </div>
+      ) : (
+        <section className={`panel ${styles.access}`}>
+          <LockKeyhole aria-hidden />
+          <div>
+            <h2>Historique des leçons</h2>
             <p>
-              <strong>{goal.goal}</strong>
+              Ton offre inclut le dernier objectif et le débrief. Les offres
+              Pilote et Premium donnent accès au bilan détaillé et à
+              l’historique complet.
             </p>
-            <small className="muted">
-              {skills[goal.skill]} · Validé par toi le {frenchDate(goal.date)}
-            </small>
-            {goal.question && <p className="quote">{goal.question}</p>}
-          </>
-        ) : (
-          <p>
-            Aucun objectif ouvert. Tu peux en choisir un à la fin de ton
-            débrief.
-          </p>
-        )}
-        <Link href="/app/debrief" className="primary">
-          {data.draft ? "Reprendre mon débrief" : "Faire mon débrief"}
+          </div>
+        </section>
+      )}
+      <div className={styles.tools}>
+        <Link href="/app/parametres#souvenirs" className="link">
+          Corriger ou oublier un souvenir
         </Link>
-        {rights.exam && data.profile.stage === "retry" && (
+        {rights.exam && data.profile.stage === "retry" && goal && (
           <Link href="/app/entrainement#examen" className="link">
             Revenir sur mon examen
           </Link>
         )}
-      </section>
-      {rights.fullHistory ? (
-        <>
-          <SkillHistory />
-          <section className="panel stack">
-            <h2>Temps de conduite</h2>
-            <p>
-              Déclaré à l’arrivée ·{" "}
-              {initial === null
-                ? "Non renseigné"
-                : `${(initial / 60).toLocaleString("fr-FR")} h`}
-            </p>
-            <p>
-              Durées ajoutées ·{" "}
-              {sessions.length ? `${total} min` : "Aucune durée renseignée"}
-            </p>
-            {sessions.length < data.lessons.length && (
-              <small className="muted">
-                Les séances sans durée sont exclues du calcul.
-              </small>
-            )}
-          </section>
-          <Lessons />
-        </>
-      ) : (
-        <p className="panel">
-          L’historique complet est accessible avec les offres Pilote et Premium.
-        </p>
-      )}
-      <Link href="/app/parametres" className="link">
-        Corriger ou oublier un souvenir
-      </Link>
-      <ChallengeHistory />
+      </div>
     </>
+  );
+}
+
+export default function Progression() {
+  const challenges = useSearchParams().get("vue") === "defis";
+  return (
+    <div className={styles.page}>
+      <div className={styles.heading}>
+        <h1>
+          Ma <span>progression</span>
+        </h1>
+        <div
+          role="group"
+          aria-label="Vue de la progression"
+          className={styles.views}
+        >
+          <Link
+            aria-current={!challenges ? "page" : undefined}
+            href="/app/progression"
+            scroll={false}
+          >
+            <CarFront aria-hidden size={19} /> Conduite
+          </Link>
+          <Link
+            aria-current={challenges ? "page" : undefined}
+            href="/app/progression?vue=defis"
+            scroll={false}
+          >
+            <Trophy aria-hidden size={18} /> Défis
+          </Link>
+        </div>
+      </div>
+      {challenges ? <ChallengeHistory /> : <Driving />}
+    </div>
   );
 }
