@@ -698,50 +698,34 @@ body {
   min-height: 0;
 }
 @media (max-width: 1050px) {
-  .student.paco-shell .top .bar {
-    display: flex;
-    flex-wrap: nowrap;
-    min-height: 60px;
-    width: min(96%, 880px);
-    gap: clamp(4px, 1.5vw, 14px);
+  /* La barre commune occupe sa propre ligne sous la saisie, quelle que
+     soit sa hauteur (libellés, taille du texte, zone sûre de l’écran). */
+  .student.paco-shell {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    padding-top: env(safe-area-inset-top);
+    container: paco / size;
   }
-  .student.paco-shell .top .bar nav {
+  .student.paco-shell .top,
+  .student.paco-shell .top .bar {
+    display: contents;
+  }
+  .student.paco-shell .bar > a {
+    place-self: center start;
+    margin: 13px 4vw;
+  }
+  .student.paco-shell > main {
+    grid-area: 2 / 1 / 3 / -1;
+    border-top: 1px solid #09143622;
+  }
+  .student.paco-shell .top nav {
     position: static;
-    display: grid;
-    flex: 1;
-    border: 0;
-    box-shadow: none;
-    padding: 4px 0;
+    grid-area: 3 / 1 / 4 / -1;
   }
-  .student.paco-shell .top nav a {
-    padding: 5px 0;
-    gap: 2px;
-    font-size: clamp(0.625rem, 2.8vw, 0.79rem);
-    line-height: 1.2;
-    border-radius: 12px;
-  }
-  .student.paco-shell .top .profile {
-    padding: 0;
-    width: 36px;
-    height: 36px;
-    min-height: 36px;
-    flex: none;
-    justify-content: center;
-  }
-}
-@media (max-width: 790px) {
-  .student.paco-shell .top .bar > a:first-child {
-    display: none;
-  }
-}
-@media (max-width: 380px), (max-height: 540px) and (max-width: 1050px) {
-  .student.paco-shell .top .bar {
-    min-height: 48px;
-  }
-  .student.paco-shell .top nav a {
-    min-height: 40px;
-  }
-  .student.paco-shell .top nav a span {
-    display: none;
+  /* Quand le clavier réduit la fenêtre, privilégier le fil et la saisie. */
+  @container paco (max-height: 460px) {
+    .student.paco-shell .bar > a {
+      display: none;
+    }
   }
 }

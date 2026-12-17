@@ -35,6 +35,7 @@ const turns = [
 for (const [width, height] of [
   [320, 568],
   [390, 844],
+  [768, 1024],
   [1440, 900],
 ]) {
   test(`Paco à ${width} px, lecture du fil et envoi au clavier`, async ({
@@ -45,7 +46,7 @@ for (const [width, height] of [
     if (!origin.startsWith("http://127.0.0.1:"))
       throw Error("Serveur local requis");
     await page.setViewportSize({ width, height });
-    const capture = async (state: "chat" | "typing") => {
+    const capture = async (state: "chat" | "typing" | "keyboard") => {
       const directory = process.env.PACO_CHAT_SHOTS;
       if (directory)
         await page.screenshot({
@@ -145,23 +146,30 @@ for (const [width, height] of [
       await expect(last).toBeInViewport();
       await expect(first).not.toBeInViewport();
       await expect(typing).toHaveCount(0);
-      const top = (await nav.boundingBox())!;
-      expect(top.y + top.height).toBeLessThanOrEqual(
-        (await log.boundingBox())!.y,
-      );
+      const bar = (await nav.boundingBox())!;
+      const start = (await draft.boundingBox())!;
+      if (width <= 1050) {
+        expect(bar.y + bar.height).toBeCloseTo(height, 0);
+        expect(start.y + start.height).toBeLessThanOrEqual(bar.y);
+        await expect(nav.getByRole("link")).toHaveCount(5);
+        await expect(nav.getByText("Ma progression")).toBeVisible();
+      } else {
+        expect(bar.y + bar.height).toBeLessThanOrEqual(
+          (await log.boundingBox())!.y,
+        );
+      }
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
       await capture("chat");
 
       // Remonter le fil sans déplacer la navigation ni la zone de saisie.
-      const start = (await draft.boundingBox())!;
       await log.hover();
       await page.mouse.wheel(0, -3000);
       await expect(first).toBeInViewport();
       await expect(last).not.toBeInViewport();
       expect((await draft.boundingBox())!.y).toBeCloseTo(start.y, 0);
-      expect((await nav.boundingBox())!.y).toBeCloseTo(top.y, 0);
+      expect((await nav.boundingBox())!.y).toBeCloseTo(bar.y, 0);
 
       const line = "Je vais lui proposer.";
       const question = line + "\nComment retenir mes repères ?";
@@ -170,6 +178,30 @@ for (const [width, height] of [
       await expect(draft).toHaveValue(line + "\n");
       expect(posts).toHaveLength(0);
       await page.keyboard.insertText("Comment retenir mes repères ?");
+      if (width <= 1050) {
+        // Certains claviers ne réduisent que la zone visible du navigateur.
+        const keyboard = async (height: number | null) => {
+          await page.evaluate((visible) => {
+            const viewport = window.visualViewport!;
+            if (visible === null) Reflect.deleteProperty(viewport, "height");
+            else
+              Object.defineProperty(viewport, "height", {
+                value: visible,
+                configurable: true,
+              });
+            viewport.dispatchEvent(new Event("resize"));
+          }, height);
+        };
+        await keyboard(360);
+        const reduced = (await nav.boundingBox())!;
+        const field = (await draft.boundingBox())!;
+        expect(reduced.y + reduced.height).toBeCloseTo(360, 0);
+        expect(field.y + field.height).toBeLessThanOrEqual(reduced.y);
+        expect((await log.boundingBox())!.height).toBeGreaterThan(80);
+        await capture("keyboard");
+        await keyboard(null);
+        expect((await nav.boundingBox())!.y).toBeCloseTo(bar.y, 0);
+      }
       await draft.press("Enter");
       const sent = log.getByText(question, { exact: true });
       const received = log.getByText(answer, { exact: true });
@@ -193,6 +225,11 @@ for (const [width, height] of [
       await expect(draft).toBeInViewport({ ratio: 0.99 });
       await expect(nav).toBeInViewport({ ratio: 0.99 });
       expect(posts).toHaveLength(1);
+      await nav.getByRole("link", { name: "Ma progression" }).click();
+      await expect(page).toHaveURL(/\/app\/progression$/);
+      await expect(
+        nav.getByRole("link", { name: "Ma progression" }),
+      ).toHaveAttribute("aria-current", "page");
     } finally {
       reply.resolve();
       await db.auth.admin.deleteUser(user_id);

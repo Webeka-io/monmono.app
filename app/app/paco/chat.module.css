@@ -294,7 +294,7 @@
   }
 }
 .footer {
-  padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+  padding: 12px 0;
   border-top: 1px solid #09143613;
 }
 .controls > p {
@@ -395,6 +395,11 @@
 .sheet p {
   font-size: 0.95rem;
 }
+@media (width > 1050px) {
+  .footer {
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 620px) {
   .toolbar {
     gap: 10px;
@@ -419,7 +424,7 @@
     line-height: 1.37;
   }
   .footer {
-    padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+    padding: 10px 0;
   }
   .composer {
     gap: 7px;
