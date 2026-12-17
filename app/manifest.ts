@@ -1,3 +1,4 @@
+import { description } from "./metadata";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -6,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Mon Mono",
     short_name: "Mon Mono",
     lang: "fr",
-    description: "Prépare ton permis B avec Paco entre deux leçons.",
+    description,
     start_url: "/app",
     shortcuts: [
       { name: "Accueil", url: "/app" },

@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Flag, MessageCircle, Pencil } from "lucide-react";
+import { ChevronRight, Flag, MessageCircle, Pencil } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import type { useJournal } from "@/components/useJournal";
 import type { GoalRecord } from "@/lib/journal/goals";
+import { skills } from "@/lib/catalog";
+import { activeGoal } from "@/lib/coach";
+import { suiviPath } from "@/lib/journal/paths";
 import { frenchDate } from "@/lib/model";
 import ui from "./journal.module.css";
 
@@ -27,13 +30,19 @@ function Goal({
   journal: Journal;
   announce: (message: string) => void;
 }) {
-  const { data } = useStudent();
+  const { data, rights } = useStudent();
   const [editing, edit] = useState(false);
   const [saving, busy] = useState(false);
   const [goal, setGoal] = useState(record.goal);
   const [criterion, setCriterion] = useState(record.criterion);
   const lesson = data.lessons.find((item) => item.id === record.id);
   const note = data.notes.find((item) => item.id === record.id);
+  const validated =
+    record.active && record.origin === "student" ? activeGoal(data) : null;
+  const detail =
+    validated?.id === record.id && validated.goal === record.goal
+      ? validated
+      : undefined;
   const canEdit = journal.preferences.journal;
   async function submit(action: "edit" | "missed") {
     if (saving) return;
@@ -62,6 +71,10 @@ function Goal({
           {record.origin === "student" ? "Choisi par toi" : "Proposé par Paco"}
           {" · "}
           <time dateTime={record.date}>{frenchDate(record.date)}</time>
+          {detail?.skill && " · " + skills[detail.skill]}
+          {detail?.objectiveId &&
+            rights.personalized &&
+            " · " + detail.objectiveId}
         </span>
       </div>
       {editing ? (
@@ -127,7 +140,7 @@ function Goal({
             <p>
               <strong>Comment le vérifier</strong>
               <br />
-              {record.criterion}
+              <span>{record.criterion}</span>
             </p>
           )}
           {record.missed && (
@@ -252,6 +265,10 @@ export default function Goals({ journal }: { journal: Journal }) {
           </Link>
         )}
       </section>
+      <Link href={suiviPath} className={ui.trainingLink}>
+        Mes repères et mes exercices
+        <ChevronRight size={20} aria-hidden />
+      </Link>
       {previous.length > 0 && (
         <section aria-labelledby="historique">
           <h2 id="historique">Mes objectifs précédents</h2>

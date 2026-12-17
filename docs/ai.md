@@ -34,7 +34,7 @@ Les en-têtes `x-paco-task` et `x-paco-model` donnent la tâche et le modèle de
 
 ## Garanties et limites du parcours
 
-`/app` propose un objectif ou invite à raconter une première leçon. Les liens `/app/paco?intent=raconter`, `preparer`, `commencer` et `revoir` ouvrent le même fil. Le dernier peut préciser le jour par `&date=AAAA-MM-JJ`. L’amorce affichée reste locale. Ouvrir une page ne lance ni message au nom de l’élève ni appel payant. Voir les captures sur compte fictif de [l’accueil](captures/accueil.png), du [fil](captures/paco.png) et de [Progression](captures/progression.png).
+`/app` donne accès au fil via **Parler à Paco** ou **Préparer ma leçon avec Paco**. L’objectif disponible apparaît sous le bouton. Les liens `/app/paco?intent=raconter`, `preparer`, `commencer` et `revoir` ouvrent le même fil. Le dernier peut préciser le jour par `&date=AAAA-MM-JJ`. L’amorce affichée reste locale. Ouvrir une page ne lance ni message au nom de l’élève ni appel payant. Voir [les entrées du fil et du journal](routes-paco.md).
 
 ## Accords et mode limité
 
@@ -58,7 +58,7 @@ Une réponse locale et sa proposition proviennent du même exercice. Pour une g�
 
 1. Sur un compte pilote avec dictée disponible, autoriser le micro, enregistrer puis écouter ou annuler sur l’appareil. Choisir la transcription, corriger le texte et appuyer sur **Envoyer à Paco**. L’autorisation du micro ne déclenche aucun appel continu. Sans dictée disponible, saisir directement le message.
 2. Envoyer « Hier j’ai réussi un créneau ». Seul le texte envoyé et accepté sert de source. Le bilan d’hier mentionne une réussite, avec un degré d’aide **À préciser**. L’élève peut déjà lire le conseil dans le fil.
-3. Ajouter « En fait, il m’a guidé. » Dans **Progression**, le même bilan indique maintenant **Avec aide**. L’ancienne interprétation est écartée. La date, le contenu et l’origine sont accessibles depuis les détails. Déplacer le bilan vers une date déjà renseignée regroupe les observations.
+3. Ajouter « En fait, il m’a guidé. » Dans le deuxième onglet de **Progression**, le même bilan indique maintenant **Avec aide**. L’ancienne interprétation est écartée. La date, le contenu et l’origine sont accessibles depuis les détails. Déplacer le bilan vers une date déjà renseignée regroupe les observations.
 4. Revenir à l’accueil, puis préparer la leçon ou choisir **En reparler avec Paco** depuis le bilan. L’écran propose le sujet avant tout envoi. Un objectif choisi par l’élève reste prioritaire jusqu’au changement explicite ou au retour sur son essai. Ouvrir **Progression → Objectifs** pour consulter son critère ou le corriger.
 5. Si le serveur propose **Écouter**, le texte est disponible dans **Voir la transcription**. Seul un clic demande la synthèse de cette même réponse. Le réglage **Réponses écrites uniquement** laisse la dictée disponible selon les droits. Voir [propositions, lecture et appel secondaire](paco-vocal.md).
 

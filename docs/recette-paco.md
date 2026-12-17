@@ -1,5 +1,7 @@
 # Mon Mono · Recette du parcours élève
 
+Sur `/`, vérifier que **Voir un exemple** donne accès à l’échange fictif sans connexion. **Commencer avec Paco** doit conduire à l’inscription, puis au fil après confirmation et accueil initial. Pour une session ouverte, vérifier **Retrouver Paco** et **Mon espace**. Voir le [tableau des routes et des anciens favoris](routes-paco.md).
+
 Les captures et résultats de ce document décrivent la version historique du journal avant les onglets Objectifs et Progression. La recette utilisait des comptes fictifs sans appel payant. Pour les contrôles actuels, consulter [la recette avec captures](recette-suivi-v4.md), [les vocaux et les réécoutes](paco-vocal.md) et [la synthèse v4](eleven-vocal.md).
 
 | [Accueil](captures/accueil.png) | [Paco](captures/paco.png) | [Progression](captures/progression.png) |
@@ -11,11 +13,12 @@ Les captures Chromium utilisent des récits fictifs. Voir aussi la [première ou
 
 ## Parcours historique vérifié
 
-1. L’élève active l’aide de Paco puis les bilans. Il réécoute sa dictée locale et demande la transcription. Il remplace « insertion » par « créneau » puis envoie « Aujourd’hui, j’ai réussi un créneau sans aide. » Seule cette dernière version est enregistrée.
+1. Depuis un accueil sans historique, l’élève choisit **Parler à Paco**. Il active l’aide de Paco puis les bilans. Il réécoute sa dictée locale et demande la transcription. Il remplace « insertion » par « créneau » puis envoie « Aujourd’hui, j’ai réussi un créneau sans aide. » Seule cette dernière version est enregistrée.
 2. Le serveur rattache l’extrait au message accepté et à la date de Paris. Paco lui propose de vérifier ses repères dans un autre contexte accompagné. Le journal indique « Réussi seul une fois ».
 3. « En fait il m’a guidé » remplace ce repère par « Avec aide ». Un second écrit complète la même journée. À la réouverture, l’accueil propose les repères pendant le créneau. Le test vérifie aussi le déplacement et la correction manuelle, la reprise du sujet sans envoi et l’effacement.
 4. Le parcours écrit utilise les mêmes données. [L’extraction locale](ai.md) peut manquer une formulation ou demander une date. L’élève peut toujours corriger le bilan. Les leçons et heures confirmées restent séparées.
-5. **Progression** ouvre uniquement le journal « Mes bilans ». Les anciens favoris `?vue=conduite`, `?vue=defis` et `/app/progression/route` ramènent au journal, y compris après reconnexion. Depuis l’avatar, « Historique des leçons » donne accès aux séances enregistrées et « Mon suivi » aux heures et résultats selon les droits du compte.
+5. Dans **Progression**, vérifier que **Objectifs** s’ouvre par défaut et que le deuxième onglet, **Progression**, affiche le journal. Depuis l’accueil, **Voir mon bilan** ouvre la bonne date. Les anciens favoris `?vue=conduite`, `?vue=defis` et `/app/progression/route` ramènent au journal, y compris après reconnexion.
+6. Depuis l’avatar, ouvrir **Mon suivi**. Vérifier les heures, les séances validées, les observations, les exercices et les repères de formation selon les droits du compte. Comparer avec le favori `/app/suivi`. Les ajustements d’une séance confirmée restent distincts des corrections du journal.
 
 ## Dépenses et voix
 
@@ -46,7 +49,7 @@ pnpm e2e --workers=3
 pnpm e2e e2e/voice-message.spec.ts e2e/voice.spec.ts e2e/journal.spec.ts e2e/reglages.spec.ts --workers=2
 ```
 
-## Vérification de l’accès unique à Mes bilans
+## Résultats antérieurs à l’ajout de l’onglet Objectifs
 
 Les 349 tests unitaires, 81 tests d’intégration et 21 parcours Chromium ciblés ont réussi. Les anciens liens ont été vérifiés à 320, 390, 430, 768 et 1 440 px. La consultation du journal ne modifie ni les leçons confirmées ni leurs résultats. Le test de reconnexion utilise un compte Découverte fictif.
 

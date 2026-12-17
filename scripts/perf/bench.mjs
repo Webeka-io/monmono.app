@@ -60,8 +60,9 @@ function observe() {
         return;
       // The callback can be delivered after the paint. Do not copy any DOM
       // content. A still-visible loading status is positive evidence only.
-      metrics.fcpView = document.querySelector(".watch")?.getClientRects()
-        .length
+      metrics.fcpView = document
+        .querySelector(".hero a.primary, .watch")
+        ?.getClientRects().length
         ? "landing"
         : document
               .querySelector('p.standalone[role="status"]')
@@ -120,7 +121,18 @@ function ready({ scenario, account, answer }) {
   }
   if (scenario === "public")
     return (
-      interactive(".watch") &&
+      // Compare both the historical presentation and the coaching entry.
+      (interactive(".watch") ||
+        (visible(q('.hero a[href="#exemple"]')) &&
+          visible(
+            q(
+              account === "guest"
+                ? '.hero a[href="/inscription?next=%2Fapp%2Fpaco"]'
+                : '.hero a[href="/app/paco"]',
+            ),
+          ) &&
+          q(".login")?.getAttribute("href") ===
+            (account === "guest" ? "/connexion" : "/app"))) &&
       q(".login")?.textContent.trim() ===
         (account === "guest" ? "Se connecter" : "Mon espace")
     );
@@ -131,9 +143,12 @@ function ready({ scenario, account, answer }) {
       location.pathname === "/app" &&
       !!q('main section img[alt="Paco"]') &&
       interactive(
-        'main a.primary:is([href="/app/paco"],[href^="/app/paco?intent="])',
+        'main a.primary[href="/app/paco"], main a.primary[href^="/app/paco?intent="]',
       ) &&
-      (account === "fresh" || !!q('main a[href^="/app/progression?date="]')) &&
+      (account === "fresh" ||
+        !!q(
+          'main a[href^="/app/progression?date="], main a[href^="/app/progression?tab=progression&date="]',
+        )) &&
       !q('main [role="alert"]')
     );
   if (scenario === "paco")
@@ -169,7 +184,9 @@ function ready({ scenario, account, answer }) {
       );
     });
   const media = q(
-    scenario === "media" ? "dialog[open] video" : "audio[data-vocal]",
+    scenario === "media"
+      ? "dialog[open] video, main .scene-wrap video"
+      : "audio[data-vocal]",
   );
   return (
     !!media && !media.paused && media.readyState >= 3 && media.currentTime > 0
@@ -233,6 +250,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       request.headers.Purpose === "prefetch";
     const route = [
       "/",
+      "/defis",
       "/app",
       "/app/paco",
       "/app/progression",
@@ -461,7 +479,9 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
         );
         if (landing) {
           if (flow === "guest")
-            await measure("media", () => page.locator(".watch").click());
+            await measure("media", () =>
+              page.locator('.watch, footer a[href="/defis"]').click(),
+            );
           continue;
         }
         await measure("paco", () => nav("/paco"));

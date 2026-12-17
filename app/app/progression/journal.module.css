@@ -4,7 +4,7 @@
   margin-inline: auto;
   gap: 1.75rem;
 }
-.journal h2 {
+.journal > section > h2 {
   margin-bottom: 1rem;
 }
 .status {
@@ -247,4 +247,36 @@
     font-size: 0.9rem;
     padding-inline: 0.5rem;
   }
+}
+.trainingLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: bold;
+  min-height: 44px;
+}
+.history {
+  scroll-margin-block: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.history.history > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  list-style: none;
+  padding-block: 1.15rem;
+}
+.history > summary::-webkit-details-marker {
+  display: none;
+}
+.history > summary span {
+  grid-column: 1 / -1;
+  font-weight: 400;
+  font-size: 0.95rem;
+  color: #47566c;
+}
+.history[open] > summary svg {
+  transform: rotate(180deg);
 }

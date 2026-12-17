@@ -1,15 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, use, useEffect, useState } from "react";
 import { ReservedOption, FirstDebrief } from "@/components/PremiumInvite";
-import { Objectives, type ProgressSummary } from "./Objectives";
-import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
+import { Training, type ProgressSummary } from "./Training";
+import ui from "./journal.module.css";
+import {
+  Award,
+  ChevronDown,
+  Heart,
+  MessageSquareQuote,
+  Route,
+} from "lucide-react";
 import { useStudent } from "@/components/Student";
-import { useJournal } from "@/components/useJournal";
 import { Lessons, noteOrigins } from "@/components/Memory";
-import { exercises, skills } from "@/lib/catalog";
-import { activeGoal, theoryHistory } from "@/lib/coach";
+import { exercises } from "@/lib/catalog";
+import { theoryHistory } from "@/lib/coach";
 import { available } from "@/lib/practice";
 import {
   drivingObservations,
@@ -266,60 +272,16 @@ function ChallengeHistory() {
   );
 }
 
-export default function Progression({
-  initial: summary,
-}: {
-  initial: ProgressSummary;
-}) {
-  const { data, rights, userId, attempts } = useStudent();
-  const { activeGoal: goal, initialized, error } = useJournal(userId);
-  const validated = activeGoal(data);
-  const detail =
-    validated && goal?.id === validated.id && goal.goal === validated.goal
-      ? validated
-      : undefined;
+function Records({ summary }: { summary: Promise<ProgressSummary> }) {
+  const training = use(summary);
+  const { data, rights, attempts } = useStudent();
   const initial = data.profile.initialMinutes;
   const { minutes, timed } = lessonActivity(data.lessons, today());
   return (
     <>
-      <h1>Mon suivi</h1>
-      <Link href="/app/progression?tab=progression" className="link">
-        Retour à mes bilans
-      </Link>
       <FirstDebrief />
-      <section className="panel stack">
-        <h2>
-          <Flag /> Prochain objectif
-        </h2>
-        {goal ? (
-          <>
-            <p>
-              <strong>{goal.goal}</strong>
-              {detail?.objectiveId &&
-                rights.personalized &&
-                " · " + detail.objectiveId}
-            </p>
-            <small className="muted">
-              {detail && skills[detail.skill] + " · "}
-              {goal.origin === "student"
-                ? "Choisi par toi"
-                : "Proposé par Paco"}{" "}
-              le {frenchDate(goal.date)}
-            </small>
-            {detail?.question && <p className="quote">{detail.question}</p>}
-            {!rights.fullHistory && <ReservedOption context="progress" />}
-          </>
-        ) : !initialized ? (
-          <p role="status">Ouverture de ton objectif…</p>
-        ) : error ? (
-          <p role="alert">{error}</p>
-        ) : (
-          <p>
-            Aucun objectif ouvert. Tu peux en choisir un à la fin de ton
-            débrief.
-          </p>
-        )}
-        <Link href="/app/debrief" className="primary">
+      <div className="row">
+        <Link href="/app/debrief" className="secondary">
           {data.draft ? "Reprendre mon débrief" : "Faire mon débrief"}
         </Link>
         {rights.exam && data.profile.stage === "retry" && (
@@ -327,8 +289,8 @@ export default function Progression({
             Revenir sur mon examen
           </Link>
         )}
-      </section>
-      <Objectives initial={summary} />
+      </div>
+      <Training initial={training} />
       {rights.fullHistory ? (
         <>
           <SkillHistory />
@@ -354,14 +316,53 @@ export default function Progression({
           <Lessons />
         </>
       ) : (
-        <p className="panel">
-          L’historique complet est accessible avec les offres Pilote et Premium.
-        </p>
+        <div className="panel stack">
+          <p>
+            L’historique complet est accessible avec les offres Pilote et
+            Premium.
+          </p>
+          <ReservedOption context="progress" />
+        </div>
       )}
-      <Link href="/app/parametres" className="link">
+      <Link href="/app/parametres#souvenirs" className="link">
         Corriger ou oublier un souvenir
       </Link>
       <ChallengeHistory key={String(rights.fullHistory) + attempts[0]?.id} />
     </>
+  );
+}
+
+export default function History({
+  initial,
+  expanded,
+}: {
+  initial: Promise<ProgressSummary>;
+  expanded: boolean;
+}) {
+  // Avoid mounting all lessons and attempts on a normal journal visit.
+  // Keep the editors mounted once opened, so folding does not discard a draft.
+  const [loaded, setLoaded] = useState(expanded);
+  return (
+    <details
+      id="suivi"
+      className={ui.history}
+      open={expanded}
+      onToggle={(event) => {
+        if (event.currentTarget.open) setLoaded(true);
+      }}
+    >
+      <summary>
+        <h2>Mon suivi</h2>
+        <ChevronDown size={20} aria-hidden />
+        <span>Repères de formation, heures, leçons validées et exercices</span>
+      </summary>
+      {(expanded || loaded) && (
+        <div className="stack">
+          <Suspense fallback={<p role="status">Ouverture de ton suivi…</p>}>
+            <Records summary={initial} />
+          </Suspense>
+        </div>
+      )}
+    </details>
   );
 }

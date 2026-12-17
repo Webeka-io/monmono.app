@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { admin } from "./helpers";
-import { emptyData, dataSchema, today } from "../lib/model";
+import { emptyData, dataSchema, frenchDate, today } from "../lib/model";
 import { decisionPrompt } from "../lib/coach";
 
 test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async ({
@@ -84,6 +84,10 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
       "C2.7",
       "C2.6",
     ]);
+    await expect(page.locator("time").first()).toHaveText(
+      "Leçon du " + frenchDate(today()),
+    );
+    await expect(page.getByText(lesson.goal, { exact: true })).toHaveCount(1);
     await expect(page.getByText(/prise de décision/)).toBeVisible();
     await page
       .getByRole("link", { name: "Préparer ma leçon avec Paco" })
@@ -91,6 +95,7 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
     await expect(page).toHaveURL(
       new RegExp("intent=preparer&goalId=" + lesson.id + "$"),
     );
+    await expect(page.getByRole("log")).toContainText(lesson.goal);
     await expect(
       page.getByRole("textbox", { name: "Message", exact: true }),
     ).toBeEditable();

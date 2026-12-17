@@ -51,8 +51,8 @@ export default function AuthScreen({
           {!configured() ? (
             <>
               <p role="status">
-                L’espace élève n’est pas encore disponible ici. Tu peux déjà
-                essayer le défi sans compte.
+                L’espace élève n’est pas encore disponible ici. Tu peux voir un
+                exemple de conversation avec Paco sur l’accueil.
               </p>
               <Link href="/">Retour à l’accueil</Link>
             </>

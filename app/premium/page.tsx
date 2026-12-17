@@ -16,9 +16,9 @@ type Props = { searchParams: Promise<{ billing?: string | string[] }> };
 export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
-  const title = "Mon Mono Premium – Progresse avec Paco entre tes leçons";
+  const title = "Mon Mono Premium | Prépare ta prochaine leçon avec Paco";
   const description =
-    "Compare le compte gratuit et Mon Mono Premium. Retrouve tes bilans, suis tes progrès et entraîne-toi selon tes priorités pour le permis B.";
+    "Compare les offres de Mon Mono pour retrouver tes objectifs, suivre tes leçons de conduite et échanger avec Paco.";
   const index =
     process.env.VERCEL_ENV === "production" && !(await searchParams).billing;
   return {
@@ -103,7 +103,7 @@ function Hero({ details }: { details: Details }) {
       <div className={s.title}>
         <span className={s.label}>Mon Mono Premium</span>
         <h1>
-          Entre deux leçons, continue de progresser <em>avec Paco.</em>
+          Prépare ta prochaine leçon <em>avec Paco.</em>
         </h1>
       </div>
       <Paco />
@@ -124,7 +124,7 @@ function Compare({ details }: { details: Details }) {
   const {
     chat,
     analysis,
-    dictation,
+    dictationSeconds,
     voice,
     video,
     limits: { free, paid },
@@ -147,18 +147,32 @@ function Compare({ details }: { details: Details }) {
     ].join(" ");
   }
   const rows = [
-    ["Débrief manuel et défi du jour", "Inclus", "Inclus"],
+    ["Bilan manuel et objectif de séance", "Inclus", "Inclus"],
     [
-      "Suivi",
-      "Premier bilan, dernier objectif et progression de base",
-      "Historique complet, mémoire avec ton accord et exercices ciblés",
+      "Suivi de tes leçons",
+      "Dernier objectif et journal selon tes réglages",
+      "Historique complet des séances validées, heures déclarées et suivi par compétence",
     ],
-    ["Messages à Paco", amounts(free.chat), amounts(paid.chat), !chat],
+    ["Réponses IA dans le fil", amounts(free.chat), amounts(paid.chat), !chat],
+    [
+      dictationSeconds
+        ? `Messages vocaux (dictée de ${dictationSeconds} s maximum)`
+        : "Messages vocaux (dictée)",
+      free.transcribe.lifetime ? "Une dictée à vie par compte" : "Désactivée",
+      amounts(paid.transcribe),
+      !dictationSeconds,
+    ],
     [
       "Vocaux de Paco dans le fil",
       vocaux(false),
       vocaux(true),
       !details.replies,
+    ],
+    [
+      "Appels en direct avec Paco",
+      freeMinutes + " minutes à vie",
+      paidMinutes + " minutes par mois",
+      !voice,
     ],
     [
       legacySchema()
@@ -169,16 +183,9 @@ function Compare({ details }: { details: Details }) {
       !analysis,
     ],
     [
-      "Dictée de 90 s maximum",
-      free.transcribe.lifetime ? "Une dictée à vie par compte" : "Désactivée",
-      amounts(paid.transcribe),
-      !dictation,
-    ],
-    [
-      "Appels avec Paco",
-      freeMinutes + " minutes à vie",
-      paidMinutes + " minutes par mois",
-      !voice,
+      "Exercices",
+      "Défi du jour et dernier résultat",
+      "Exercices ciblés et historique des résultats",
     ],
     [
       "Défis vidéo",
@@ -203,11 +210,11 @@ function Compare({ details }: { details: Details }) {
           alt=""
         />
         <div>
-          <h2>Un giratoire t’a posé problème&nbsp;?</h2>
+          <h2>Tu travailles ton créneau&nbsp;?</h2>
           <p>
-            Note ce qui t’a gêné dans ton bilan. Avec Premium, retrouve les
-            remarques de ton moniteur d’une leçon à l’autre et révise les
-            priorités avant de reprendre le volant.
+            Note quand ton moniteur a dû te guider. À la prochaine leçon, essaie
+            de lui annoncer ton repère. Avec Premium, compare les remarques que
+            tu as notées à chaque séance.
           </p>
         </div>
       </div>
@@ -240,6 +247,18 @@ function Compare({ details }: { details: Details }) {
         </tbody>
       </table>
       <p className={s.fineprint}>
+        Dans le fil, chaque transcription d’un message vocal utilise une dictée.
+        Une réponse de l’IA compte comme une question. Seuls les appels en
+        direct consomment des minutes. Si Paco propose une réponse audio, tu
+        peux aussi la lire.
+      </p>
+      {chat && paid.chat.day > 0 && paid.chat.month > 0 && (
+        <p>
+          Avec Premium, si tu actives l’aide IA et les bilans, Paco peut
+          s’appuyer sur tes dernières leçons pour préparer la suivante.
+        </p>
+      )}
+      <p className={s.fineprint}>
         Pour chaque fonction, la première limite atteinte s’applique. Les jours
         et les mois gratuits suivent l’heure de Paris. En Premium, un nouveau
         solde s’ouvre chaque mois à la date anniversaire, même si tu paies
@@ -270,8 +289,7 @@ function Faq({ details }: { details: Details }) {
             <>
               {" "}
               Tu as {freeMinutes} minutes offertes à vie pour parler à Paco en
-              direct, même si tu changes d’appareil. La dictée transforme ta
-              voix en texte. Elle ne consomme pas tes minutes d’appel.
+              direct, même si tu changes d’appareil.
             </>
           )}
         </p>
@@ -304,9 +322,9 @@ function Faq({ details }: { details: Details }) {
             Tu as {paidMinutes} minutes par mois en Premium, même si ton
             abonnement dure trois ou six mois. Pas de report ni de cumul avec
             les minutes offertes. Une fois les minutes épuisées, tu peux
-            continuer par écrit. Aucun dépassement ne sera facturé. Au retour au
-            gratuit, tu retrouves seulement les minutes offertes que tu n’avais
-            pas utilisées.
+            continuer par écrit selon ton solde de questions. Aucun dépassement
+            ne sera facturé. Au retour au gratuit, tu retrouves seulement les
+            minutes offertes que tu n’avais pas utilisées.
           </p>
         </details>
       )}

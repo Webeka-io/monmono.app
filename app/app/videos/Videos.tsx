@@ -63,16 +63,6 @@ const time = (ms: number) =>
   ":" +
   String(Math.floor(ms / 1000) % 60).padStart(2, "0");
 
-export function LessonVideo() {
-  const { rights, data } = useStudent();
-  const catalogue = useCatalogue(
-    rights.personalized && data.lessons.length > 0,
-  );
-  return catalogue?.videos.length ? (
-    <Suggestion videos={catalogue.videos} />
-  ) : null;
-}
-
 function Suggestion({ videos }: { videos: VideoCard[] }) {
   const { data } = useStudent();
   const lesson = data.lessons

@@ -5,7 +5,7 @@ import { availability } from "@/lib/ai/costs";
 import { admin, configured, identity, readData } from "@/lib/server";
 import { billingOptions, publicMembership } from "@/lib/access";
 import { gatewaySettings } from "@/lib/ai/config";
-import { audioConfig } from "@/lib/ai/audio";
+import { audioConfig } from "@/lib/ai/audio-config";
 import { authorizedVoice } from "@/lib/vocal/policy";
 import { voiceBudget } from "@/lib/vocal/ledger";
 import { commerceLinks, billingConfig, enabledOffers } from "./policy";
@@ -101,7 +101,10 @@ export async function getPremiumPage() {
     replyLimits,
     voice: budget.voice && authorizedVoice(userId ?? "") && !!voiceBudget(),
     video,
-    dictation: budget.audio && !!audioConfig() && !!full.perMinute,
+    dictationSeconds:
+      budget.audio && full.perMinute
+        ? audioConfig()?.limits.seconds
+        : undefined,
     chat,
     analysis: budget.text && !!gatewaySettings("analysis") && !!full.perMinute,
     limits: { free, paid: full },

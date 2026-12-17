@@ -2,6 +2,7 @@
 
 import { Dictate } from "@/components/Dictate";
 import Link from "next/link";
+import { z } from "zod";
 import { useSearchParams } from "next/navigation";
 import { useNavigationReads } from "@/components/NavigationReads";
 import { useJournal } from "@/components/useJournal";
@@ -21,6 +22,8 @@ import { ActivatePaco } from "@/components/PacoConsent";
 import { Voice } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
 import type { ReplyVoices } from "@/lib/reply-types";
+import { pastLessonToConfirm } from "@/lib/journal/priority";
+import { suiviPath } from "@/lib/journal/paths";
 import { detectSkill } from "@/lib/coach";
 import { localReply } from "./local-reply";
 import {
@@ -46,6 +49,7 @@ type Turn = {
   localOnly?: true;
 };
 const maxQuestion = 1200;
+const reviewDay = z.iso.date();
 
 export default function PacoPage() {
   const { userId } = useStudent();
@@ -66,7 +70,9 @@ function Conversation() {
       : undefined;
   const day = search.get("date") || "";
   const date =
-    intent === "revoir" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+    intent === "revoir" && day >= "0001-01-01" && day <= today()
+      ? reviewDay.safeParse(day).data
+      : undefined;
   const reads = useNavigationReads();
   const journal = useJournal(userId, date);
   const [changing, setChanging] = useState(false);
@@ -82,7 +88,6 @@ function Conversation() {
     !changing &&
     journal.initialized &&
     !journal.error;
-  const target = journal.days.find((item) => item.date === date);
   // Never reuse a previous account's URL or inject a target from the query string.
   const goal = journal.activeGoal?.goal;
   const goalId =
@@ -90,22 +95,30 @@ function Conversation() {
     journal.activeGoal?.id === search.get("goalId")
       ? journal.activeGoal?.id
       : undefined;
-  const introduction =
-    intent === "commencer"
-      ? "Pour ta première leçon, tu peux demander au moniteur de te montrer comment t’installer et régler tes rétroviseurs. Qu’aimerais-tu savoir avant de commencer ?"
-      : intent === "bilan"
-        ? goal
-          ? `Ton objectif · ${goal}\nJe t’écoute.`
-          : "Sur quel moment de ta leçon veux-tu faire le point ?"
-        : intent === "preparer"
-          ? goal
-            ? `Ton objectif · ${goal}\nQu’aimerais-tu revoir avant la leçon ?`
-            : "Que voudrais-tu travailler avec ton moniteur à ta prochaine leçon ?"
-          : intent === "revoir" && target
-            ? `${summary(target).title} · ${frenchDate(target.date)}\nSur quel moment veux-tu revenir ?`
-            : intent === "revoir"
-              ? "Quelle situation veux-tu qu’on reprenne ensemble ?"
-              : "Comment s’est passée ta dernière leçon ?";
+  function introduction() {
+    if (intent === "commencer")
+      return "Pour ta première leçon, tu peux demander au moniteur de te montrer comment t’installer et régler tes rétroviseurs. Qu’aimerais-tu savoir avant de commencer ?";
+    if (intent === "revoir") {
+      const target = journal.days.find((item) => item.date === date);
+      return target
+        ? `${summary(target).title} · ${frenchDate(target.date)}\nSur quel moment veux-tu revenir ?`
+        : "Quelle situation veux-tu qu’on reprenne ensemble ?";
+    }
+    if (intent === "bilan")
+      return goal
+        ? `Ton objectif · ${goal}\nJe t’écoute.`
+        : "Sur quel moment de ta leçon veux-tu faire le point ?";
+    const past = pastLessonToConfirm(data, journal.days[0], today());
+    if (past) {
+      const question = `La leçon prévue le ${frenchDate(past)} a-t-elle eu lieu ?`;
+      return goal ? `Ton objectif · ${goal}\n${question}` : question;
+    }
+    if (intent === "preparer")
+      return goal
+        ? `Ton objectif · ${goal}\nQu’aimerais-tu revoir avant la leçon ?`
+        : "Que voudrais-tu travailler avec ton moniteur à ta prochaine leçon ?";
+    return "Comment s’est passée ta dernière leçon ?";
+  }
   async function changePreferences(patch: Partial<typeof journal.preferences>) {
     if (changing) return;
     setChanging(true);
@@ -566,10 +579,14 @@ function Conversation() {
   const sendingNow = draft.trim().length > 0;
   const microphone = data.profile.ai && !waiting && !pending && !stop;
   const introductionVisible =
-    !waiting && !started && !error && !stop && (!!intent || !messages.length);
+    !waiting &&
+    journal.initialized &&
+    !started &&
+    !error &&
+    !stop &&
+    (!!intent || !messages.length);
   const showConsent =
-    introductionVisible &&
-    (needsConsent || (!journal.loading && !journal.preferences.journal));
+    introductionVisible && (needsConsent || !journal.preferences.journal);
   const optIn = (
     <div className={styles.optIn}>
       <p>
@@ -669,7 +686,7 @@ function Conversation() {
                 id: "welcome",
                 role: "assistant",
                 status: "complete",
-                content: introduction,
+                content: introduction(),
               }}
             />
           )}
@@ -708,7 +725,12 @@ function Conversation() {
           {saved && (
             <p className={styles.feedback} role="status">
               Élément ajouté à{" "}
-              <Link href="/app/suivi" className="link">
+              <Link
+                prefetch={false}
+                onNavigate={() => reads?.navigate("/app/progression")}
+                href={suiviPath}
+                className="link"
+              >
                 mon suivi
               </Link>
               .

@@ -11,7 +11,8 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await page.goto("/", { waitUntil: "networkidle" });
-  await click("Relever un défi");
+  await page.getByRole("link", { name: "Défis gratuits" }).click();
+  await expect(page).toHaveURL(/\/defis$/);
   await page.getByText("Je laisse passer le cycliste").click();
   await click("Garder mon résultat avec Paco");
   await expect(page).toHaveURL(/inscription/);
@@ -120,7 +121,9 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
     expect(state.exercise_attempts).toHaveLength(2);
     expect(state.profiles[0].data.lessons).toEqual(payload.data.lessons);
     await page.getByText("Retour à mon suivi").click();
-    await expect(page).toHaveURL(/\/app\/suivi$/);
+    await expect(page).toHaveURL(
+      /\/app\/progression\?tab=progression&section=suivi#suivi$/,
+    );
     await expect(page.getByText(/Déclaré à l’arrivée · 12 h/)).toBeVisible();
     await expect(page.getByText(/Durées ajoutées · 120 min/)).toBeVisible();
     for (const outcome of ["On ne l’a pas travaillé", "J’ai réussi seul"]) {
@@ -135,7 +138,9 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
       else await expect(page.getByText(/prise de décision/)).toHaveCount(0);
       await page.getByRole("link", { name: "Paramètres" }).click();
       await page.getByRole("link", { name: "Mon suivi" }).click();
-      await expect(page).toHaveURL(/\/app\/suivi$/);
+      await expect(page).toHaveURL(
+        /\/app\/progression\?tab=progression&section=suivi#suivi$/,
+      );
     }
     expect((await report()).profiles[0].data.lessons).toHaveLength(3);
     await page

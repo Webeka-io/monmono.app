@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { admin, expectStudentPlan } from "./helpers";
 import { emptyData, today } from "../lib/model";
 import { emptyLesson } from "../lib/coach";
+import { suiviPath } from "../lib/journal/paths";
 import { simulateStripe } from "./stripe-provider";
 
 test("Premium · droits ouverts uniquement après paiement simulé, puis résiliation et échéance", async ({
@@ -169,6 +170,9 @@ test("Premium · droits ouverts uniquement après paiement simulé, puis résili
       });
     expect((await pay("premium_1m")).status()).toBe(401);
     await page.goto(origin + "/premium");
+    await expect(
+      page.getByRole("link", { name: "Créer mon compte gratuit" }),
+    ).toHaveAttribute("href", "/inscription");
     for (const width of [320, 390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: 880 });
       await expect(
@@ -219,12 +223,15 @@ test("Premium · droits ouverts uniquement après paiement simulé, puis résili
       offer: true,
     });
     await page.goto(origin + "/app/suivi");
+    await expect(page).toHaveURL(origin + suiviPath);
     await page
       .getByRole("button", { name: /Voir mon historique complet/ })
       .click();
     await shot("premium-invitation");
     await click("Découvrir le suivi Premium");
     await expect(page).toHaveURL(origin + "/premium");
+    // After the full-page form redirect, wait for the interactive offer picker.
+    await page.waitForLoadState("networkidle");
     await page
       .getByRole("button", { name: "Choisir 6 mois à 39,99 €" })
       .click();
@@ -265,7 +272,7 @@ test("Premium · droits ouverts uniquement après paiement simulé, puis résili
     await page.goto(origin + "/premium?billing=cancelled");
     await expect(
       page.getByRole("link", { name: "Reprendre mon activité" }),
-    ).toHaveAttribute("href", "/app/suivi");
+    ).toHaveAttribute("href", suiviPath);
     await page.goto(origin + "/premium?billing=returned");
     expect(await balance()).toMatchObject({ plan: "free", remaining: 0 });
     await expectStudentPlan(page, origin, user, "free");
@@ -310,7 +317,10 @@ test("Premium · droits ouverts uniquement après paiement simulé, puis résili
       page.getByRole("heading", { name: "Bienvenue dans Premium !" }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Reprendre mon activité" }).click();
-    await expect(page).toHaveURL(origin + "/app/suivi");
+    await expect(page).toHaveURL(origin + suiviPath);
+    await expect(
+      page.getByRole("heading", { name: "Temps de conduite" }),
+    ).toBeVisible();
     await page.goto(origin + "/app/parametres#mon-abonnement");
     const sub = page.locator("#mon-abonnement");
     await expect(

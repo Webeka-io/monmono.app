@@ -114,9 +114,10 @@ for (const [width, height] of [
         await journal.scrollIntoViewIfNeeded();
         await expect(journal).toBeInViewport();
         await expect(page.locator('a[href*="vue="]')).toHaveCount(0);
+        await expect(page.locator("#suivi")).toHaveJSProperty("open", false);
         await expect(
-          page.getByText("Leçons, heures et éléments validés"),
-        ).toHaveCount(0);
+          page.getByRole("tab", { name: "Progression", selected: true }),
+        ).toBeVisible();
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(width);

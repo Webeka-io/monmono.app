@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { suiviPath } from "@/lib/journal/paths";
 import { notFound } from "next/navigation";
 import { frenchDate } from "@/lib/model";
 import { edition, examen } from "@/lib/v2/catalogue";
@@ -163,7 +164,7 @@ export default async function Objective({
         <Link href={"/app/debrief?objectif=" + id} className="secondary">
           Noter ma conduite et mon ressenti
         </Link>
-        <Link href="/app/suivi" className="link">
+        <Link href={suiviPath} className="link">
           Revoir mes leçons
         </Link>
       </section>

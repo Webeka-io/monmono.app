@@ -170,6 +170,10 @@ test("Objectif sans écoute, deux appareils, relecture privée et suivi réel en
     });
     await page.goto(origin + "/app");
     await expect(page.getByText(goal, { exact: true })).toBeVisible();
+    await expect(page.getByText(goal, { exact: true })).toHaveCount(1);
+    await expect(page.getByText(/Raconter ma (dernière )?leçon/)).toHaveCount(
+      0,
+    );
     await shot("accueil");
     await page.getByRole("link", { name: "Voir mes objectifs" }).click();
     await expect(page.getByText(goal, { exact: true })).toBeVisible();

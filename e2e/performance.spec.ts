@@ -90,6 +90,8 @@ for (const saveData of [true, false]) {
         const back = calls.slice(previous);
         expect(back.filter((s) => s === "GET /api/journal")).toHaveLength(1);
         expect(back.filter((s) => s.startsWith("POST "))).toEqual([]);
+        await page.getByRole("tab", { name: "Progression" }).click();
+        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
       });
     },
   );

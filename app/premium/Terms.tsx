@@ -59,7 +59,7 @@ export function Free({
   activity,
   canSignUp,
 }: Pick<Details, "userId" | "activity" | "canSignUp">) {
-  const href = userId ? activity : canSignUp ? "/inscription" : "/#rubriques";
+  const href = userId ? activity : canSignUp ? "/inscription" : "/#exemple";
   return (
     <Link href={href} prefetch={false}>
       {canSignUp ? "Créer mon compte gratuit" : "Continuer gratuitement"}

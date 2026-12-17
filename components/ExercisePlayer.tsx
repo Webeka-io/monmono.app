@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { type Exercise, skills } from "@/lib/catalog";
 import { guestKey, guestLifetime } from "@/lib/guest";
 import { type Answer } from "@/lib/model";
-// Keep both video launchers in the first bundle for mobile gesture policies.
 // Only a successful guest may need the install instructions.
 const Install = dynamic(() => import("./Install").then((m) => m.Install));
 
@@ -15,9 +15,7 @@ function useMedia(revision: number, film = false) {
   const clip = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = clip.current;
-    const dialog = title.current?.closest("dialog");
-    if (dialog) dialog.scrollTop = 0;
-    title.current?.focus({ preventScroll: !!dialog });
+    title.current?.focus({ preventScroll: true });
     if (el && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.muted = !film;
       el.play().catch(() => {
@@ -28,79 +26,11 @@ function useMedia(revision: number, film = false) {
   }, [revision, film]);
   return { title, clip };
 }
-const wideScreen = "(min-aspect-ratio: 1/1)";
-
-// Mounted only when the visitor opens the presentation.
-export function Presentation() {
-  const { title, clip } = useMedia(0, true);
-  const [wide, setWide] = useState(() => matchMedia(wideScreen).matches);
-  const media = wide
-    ? "/monmono/presentation/paysage"
-    : "/monmono/presentation/site";
-  const resume = useRef<{
-    time: number;
-    playing: boolean;
-    rate: number;
-  } | null>(null);
-
-  useEffect(() => {
-    const screen = matchMedia(wideScreen);
-    function switchFormat(event: MediaQueryListEvent) {
-      const video = clip.current;
-      if (!video) return;
-      // Keep the original position even if the screen rotates again while loading.
-      resume.current ??= {
-        time: video.currentTime,
-        playing: !video.paused && !video.ended,
-        rate: video.playbackRate,
-      };
-      setWide(event.matches);
-    }
-    screen.addEventListener("change", switchFormat);
-    return () => screen.removeEventListener("change", switchFormat);
-  }, [clip]);
-
-  return (
-    <>
-      <h2 tabIndex={-1} ref={title} id="dialog-title">
-        Découvre Mon Mono
-      </h2>
-      <video
-        ref={clip}
-        playsInline
-        controls
-        preload="metadata"
-        poster={media + ".webp"}
-        src={media + ".mp4"}
-        aria-labelledby="dialog-title"
-        onLoadedMetadata={({ currentTarget: video }) => {
-          const saved = resume.current;
-          if (!saved) return;
-          resume.current = null;
-          video.currentTime = saved.time;
-          video.playbackRate = saved.rate;
-          if (saved.playing)
-            video.play().catch(() => {
-              /* Native controls remain available. */
-            });
-        }}
-      >
-        <track
-          src="/monmono/presentation/paco.fr.vtt"
-          kind="captions"
-          label="Français"
-          srcLang="fr"
-        />
-      </video>
-    </>
-  );
-}
-
 export function Film() {
   const { title, clip } = useMedia(0, true);
   return (
     <>
-      <h2 tabIndex={-1} ref={title} className="hidden-title" id="dialog-title">
+      <h2 tabIndex={-1} ref={title} id="exercise-title">
         Tu passes ? Le défi de Paco
       </h2>
       <video
@@ -119,7 +49,7 @@ export function Film() {
           srcLang="fr"
         />
       </video>
-      <p className="caution">
+      <p>
         Les{" "}
         <a
           href="https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000041765693"
@@ -145,13 +75,13 @@ export function Film() {
 type Props = {
   exercise: Exercise;
   afterCorrection?: (answer: Answer) => React.ReactNode;
-  open?: (page: "film" | "examen" | "chiffre") => void;
+  guest?: boolean;
   connected?: boolean;
   onAnswer?: (answer: Answer) => Promise<boolean>;
 };
 export function ExercisePlayer({
   exercise: x,
-  open,
+  guest,
   connected,
   onAnswer,
   afterCorrection,
@@ -221,7 +151,7 @@ export function ExercisePlayer({
               ? "Le chiffre"
               : skills[x.skill]}
       </div>
-      <h2 ref={title} id="dialog-title" tabIndex={-1}>
+      <h2 ref={title} id="exercise-title" tabIndex={-1}>
         {result ? (correct ? "Bien joué !" : "Minute, je balise !") : x.title}
       </h2>
       {result ? (
@@ -241,14 +171,15 @@ export function ExercisePlayer({
           <p>{x.explanation}</p>
           {source}
           {onAnswer && !saving && !error && afterCorrection?.(result)}
-          <div className="modal-actions">
-            {open && (
-              <button
-                className="primary outline"
-                onClick={() => open(bike ? "film" : "examen")}
+          <div className="exercise-actions">
+            {guest && (
+              <Link
+                className="primary"
+                prefetch={false}
+                href={bike ? "/defis?exercice=film" : "/defis?exercice=examen"}
               >
                 {bike ? "Voir la correction vidéo" : "Découvrir l’épreuve"}
-              </button>
+              </Link>
             )}
             <button
               className="textbtn"
@@ -260,7 +191,7 @@ export function ExercisePlayer({
             >
               Rejouer
             </button>
-            {open && (
+            {guest && (
               <button className="textbtn" onClick={keep}>
                 Garder mon résultat avec Paco
               </button>
@@ -284,21 +215,18 @@ export function ExercisePlayer({
       ) : card ? (
         <>
           <p>{x.question}</p>
-          <ul className="exam-tips">
+          <ul>
             <li>{x.correction}</li>
             {x.explanation.split(/ (?=Deux questions\.)/).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
           {source}
-          {open && (
-            <div className="modal-actions">
-              <button
-                onClick={() => open("chiffre")}
-                className="primary outline"
-              >
+          {guest && (
+            <div className="exercise-actions">
+              <Link className="primary" href="/defis?exercice=chiffre">
                 Tester mes connaissances
-              </button>
+              </Link>
             </div>
           )}
         </>

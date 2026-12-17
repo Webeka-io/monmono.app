@@ -98,11 +98,17 @@ export async function mailLink(email: string, type: "signup" | "recovery") {
   return link.href;
 }
 
-export async function signup(page: Page, pilot = true) {
+export async function signup(
+  page: Page,
+  pilot = true,
+  entry: "direct" | "paco" = "direct",
+) {
   const db = admin();
   const email = "test-" + randomUUID() + "@example.test";
   const password = "Local-" + randomUUID();
-  await page.goto("/inscription", { waitUntil: "networkidle" });
+  if (entry === "direct")
+    await page.goto("/inscription", { waitUntil: "networkidle" });
+  else await expect(page).toHaveURL(/\/inscription\?next=%2Fapp%2Fpaco$/);
   await page.getByLabel("Adresse e-mail").fill(email);
   await page.getByLabel("Mot de passe", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Créer mon compte" }).click();
@@ -127,7 +133,9 @@ export async function signup(page: Page, pilot = true) {
       if (error) throw new Error("Échec du mode pilote local.");
     }
     await page.goto(await mailLink(email, "signup"));
-    await expect(page).toHaveURL(/\/bienvenue$/);
+    await expect(page).toHaveURL(
+      entry === "paco" ? /\/bienvenue\?next=%2Fapp%2Fpaco$/ : /\/bienvenue$/,
+    );
     await expect(
       page.getByRole("button", { name: "Accéder à mon espace" }),
     ).toBeEnabled();

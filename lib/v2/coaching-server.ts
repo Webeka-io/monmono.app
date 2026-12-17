@@ -5,7 +5,6 @@ import { activeGoal, priority } from "../coach";
 import type { Data } from "../model";
 import { objectives } from "./objectives";
 import { nextCase, revisionProgress } from "./coaching";
-import { examReview } from "./programme-dates";
 import { activities } from "./programme";
 import { oral } from "./catalogue";
 import { getReviewDays, readPractice, type PracticeAttempt } from "./store";
@@ -49,41 +48,16 @@ async function studentPractice() {
           : r.kind === "oral" && oralIds.has(r.itemId),
       )
     : [];
-  return { me, data, available, practice: { ...practice, reminders } };
+  return { userId: me.userId, attempts: practice.attempts, reminders };
 }
 
-// The home and progress pages receive only per-objective aggregates and links.
 // Never serialize raw sessions (in particular, unfinished oral exams).
-export async function homeSummary() {
-  const result = await studentPractice().catch(() => null);
-  if (!result) return null;
-  const { me, practice, data, available } = result;
-  const preferred = data.theme ? null : activeGoal(data)?.exerciseId;
-  return {
-    userId: me.userId,
-    oralResume: practice.sessions
-      .filter((x) => x.kind === "oral" && !x.complete)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.id,
-    activities: Object.fromEntries(
-      objectives.map((o) => [
-        o.id,
-        nextCase(o.id, available, practice.attempts, preferred),
-      ]),
-    ),
-    exam: data.profile.exam,
-    outcome: examReview(practice.sessions, data.profile.exam)?.outcome ?? null,
-    nextReminder: practice.reminders.map((r) => r.due).sort()[0] ?? null,
-  };
-}
 export async function progressSummary() {
   const result = await studentPractice().catch(() => null);
   if (!result) return null;
-  const {
-    me,
-    practice: { attempts, reminders },
-  } = result;
+  const { userId, attempts, reminders } = result;
   return {
-    userId: me.userId,
+    userId,
     revisions: Object.fromEntries(
       objectives.map((o) => [
         o.id,

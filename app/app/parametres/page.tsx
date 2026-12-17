@@ -3,6 +3,7 @@ import { CookieControls } from "@/components/marketing/CookieControls";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { suiviPath } from "@/lib/journal/paths";
 import { ArrowRight, Download, LogOut, ShieldCheck } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { announceSignout } from "@/lib/student-session";
@@ -302,7 +303,7 @@ export default function Settings() {
       >
         <div className="row spread">
           <h2>Mon profil</h2>
-          <Link className="link" href="/app/suivi">
+          <Link className="link" href={suiviPath}>
             Mon suivi <ArrowRight aria-hidden size={18} />
           </Link>
         </div>
@@ -357,8 +358,9 @@ export default function Settings() {
           <p>
             Dans{" "}
             <Link href="/app/progression?tab=progression">Progression</Link>,
-            ouvre le jour concerné puis « Origine et corrections ». Tes heures
-            et tes leçons validées se gèrent séparément.
+            ouvre le jour concerné puis « Origine et corrections ». Tu retrouves
+            tes heures et tes leçons validées dans{" "}
+            <Link href={suiviPath}>ton suivi</Link>.
           </p>
         </details>
         <details>

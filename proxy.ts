@@ -104,6 +104,7 @@ export const config = {
   matcher: [
     "/auth/:path*",
     "/premium",
+    "/defis",
     "/connexion",
     "/inscription",
     "/app/:path*",

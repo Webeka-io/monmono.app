@@ -17,7 +17,7 @@ async function success(page: Page) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
   });
-  await page.getByRole("button", { name: "Relever un défi" }).click();
+  await page.getByRole("link", { name: "Défis gratuits" }).click();
   await page.getByText("Je tourne en premier").click();
   await expect(page.getByText("Installer Mon Mono")).toHaveCount(0);
   await page.getByRole("button", { name: "Rejouer", exact: true }).click();
@@ -65,7 +65,7 @@ test("Manifest, installation volontaire, report du visiteur et secours hors lign
   );
   await expect(page.getByText("Installer Mon Mono")).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Voir la correction vidéo", exact: true }),
+    page.getByRole("link", { name: "Voir la correction vidéo", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Rejouer", exact: true }).click();
   await page.getByText("Je laisse passer le cycliste").click();

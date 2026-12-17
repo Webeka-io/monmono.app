@@ -1,4 +1,5 @@
 import { catalogue, type OfferCode } from "./catalogue";
+import { suiviPath } from "../journal/paths";
 // Display and policy share a catalogue. No entry here grants access.
 export const offer = {
   free: 120,
@@ -14,7 +15,7 @@ export const contexts: Record<
   { title: string; cta: string; alternative: string; href: string }
 > = {
   home: {
-    title: "Entre deux leçons, continue de progresser avec Paco.",
+    title: "Prépare ta prochaine leçon avec Paco.",
     cta: "Découvrir Premium",
     alternative: "Continuer gratuitement",
     href: "/app",
@@ -27,8 +28,7 @@ export const contexts: Record<
     href: "/app",
   },
   voice: {
-    title:
-      "Tu as utilisé tes 2 minutes offertes. Avec Premium, tu as 20 minutes chaque mois pour parler à Paco.",
+    title: `Tu as utilisé tes ${offer.free / 60} minutes offertes. Avec Premium, tu as ${offer.premium / 60} minutes chaque mois pour appeler Paco.`,
     cta: "Voir Premium",
     alternative: "Continuer par écrit",
     href: "/app/paco",
@@ -40,10 +40,11 @@ export const contexts: Record<
     href: "/app/videos",
   },
   progress: {
-    title: "Retrouve tes bilans et suis tes progrès depuis ta première leçon.",
+    title:
+      "Retrouve tes séances validées, tes heures de conduite et tes exercices.",
     cta: "Découvrir le suivi Premium",
     alternative: "Garder mon aperçu",
-    href: "/app/suivi",
+    href: suiviPath,
   },
   exam: {
     title: "Entraîne-toi à répondre à l’oral avec Paco.",

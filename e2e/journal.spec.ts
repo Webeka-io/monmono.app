@@ -41,16 +41,23 @@ async function checkLayout(page: Page, name: string, action: string) {
     await page.setViewportSize({ width, height });
     await expect(nav).toBeInViewport({ ratio: 0.99 });
     await expect(
-      page.getByRole("link", { name: action, exact: true }),
+      (action === "Progression" ? nav : page).getByRole("link", {
+        name: action,
+        exact: true,
+      }),
     ).toBeInViewport();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
     if (name === "premiere-visite" || name === "accueil") {
-      await expect(page.getByText("Raconter ma dernière leçon")).toHaveCount(0);
+      await expect(page.getByText(/Raconter ma (dernière )?leçon/)).toHaveCount(
+        0,
+      );
       await expect(page.locator("main a.primary")).toHaveCount(1);
       await expect(
-        page.locator("main a.primary + section[aria-labelledby=objectif]"),
+        page.locator(
+          "main section:has(> a.primary) + section[aria-labelledby=objectif]",
+        ),
       ).toHaveCount(name === "accueil" ? 1 : 0);
     }
     if (process.env.PACO_JOURNAL_SHOTS) {
@@ -99,6 +106,10 @@ test("Nouvel élève, navigation clavier et aucun envoi à l’ouverture", async
         "Progression",
       ]);
       await expect(goals).toHaveAttribute("aria-selected", "true");
+      await expect(
+        page.getByText(/Tu n’as pas d’objectif en cours/),
+      ).toBeVisible();
+      await checkLayout(page, "premier-objectif", "Parler à Paco");
       await goals.focus();
       await page.keyboard.press("ArrowRight");
       await expect(reports).toBeFocused();
@@ -119,6 +130,7 @@ test("Nouvel élève, navigation clavier et aucun envoi à l’ouverture", async
       await nav.getByRole("link", { name: "Accueil" }).click();
       await expect(page).toHaveURL(/\/app$/);
       await expect(page.getByText(/Salut, moi c’est Paco/)).toBeVisible();
+      await expect(start).toHaveAttribute("href", "/app/paco");
       await start.press("Enter");
       await expect(page).toHaveURL(/\/app\/paco$/);
       await expect(
@@ -324,7 +336,9 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     const goal = latest.goals.find((item: { active: boolean }) => item.active);
     expect(goal).toBeDefined();
     await expect(
-      page.getByRole("heading", { name: "Ta prochaine leçon" }),
+      page.getByRole("heading", {
+        name: "Mon objectif pour la prochaine leçon",
+      }),
     ).toBeVisible();
     await expect(page.getByText(goal.goal, { exact: true })).toHaveCount(1);
     await expect(
@@ -345,10 +359,15 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     expect(posts).toHaveLength(3);
     await page.goto("/app");
     await page.getByRole("link", { name: "Voir mon bilan" }).click();
+    await expect(page).toHaveURL(
+      origin + "/app/progression?tab=progression&date=" + today(),
+    );
     await expect(
       page.getByRole("tab", { name: "Progression", selected: true }),
     ).toBeVisible();
-    await expect(page).toHaveURL(new RegExp("date=" + today() + "$"));
+    await expect(
+      page.getByRole("link", { name: "Voir tous mes bilans" }),
+    ).toHaveAttribute("href", "/app/progression?tab=progression");
     await expect(page.locator("#bilan-" + today())).toContainText(goal.goal);
     await expect(
       page.getByRole("heading", { name: "Où tu en es" }),
@@ -401,11 +420,31 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     ).toHaveCount(0);
     expect((await journal()).goals).toHaveLength(0);
     expect(posts).toHaveLength(3);
-    await page.goto("/app/progression?tab=progression");
+    await page.goto("/app/progression");
+    await expect(
+      page.getByText(/Tu n’as pas d’objectif en cours/),
+    ).toBeVisible();
+    await expect(page.getByText(goal.goal)).toHaveCount(0);
+    await page.goto("/app/progression?date=" + yesterday);
+    await expect(page.locator("#bilan-" + yesterday)).toHaveJSProperty(
+      "open",
+      true,
+    );
+    await page.getByRole("link", { name: "Voir tous mes bilans" }).click();
+    await expect(page).toHaveURL(origin + "/app/progression?tab=progression");
+    await expect(page.locator("#bilan-" + yesterday)).toHaveJSProperty(
+      "open",
+      true,
+    );
     await details.click();
     page.once("dialog", (dialog) => dialog.accept());
     await button("Supprimer le bilan").click();
     await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+    await page.goto("/app/progression");
+    await expect(
+      page.getByText(/Tu n’as pas d’objectif en cours/),
+    ).toBeVisible();
+    await expect(page.getByText(goal.goal)).toHaveCount(0);
     await page.goto("/app");
     await expect(
       page.getByRole("link", { name: "Parler à Paco" }),

@@ -2,6 +2,7 @@
 import { Dictate } from "@/components/Dictate";
 import { useState } from "react";
 import Link from "next/link";
+import { suiviPath } from "@/lib/journal/paths";
 import { objectiveLabel, objectives } from "@/lib/v2/objectives";
 import type { ExamReview } from "@/lib/v2/programme-forms";
 import { useAction } from "../programme/useAction";
@@ -101,7 +102,7 @@ export function Result({
         ) : review.outcome === "passed" ? (
           <p>
             Bravo pour cette étape ! Tu peux retrouver tes bilans dans{" "}
-            <Link href="/app/suivi">Mon suivi</Link>.
+            <Link href={suiviPath}>Mon suivi</Link>.
           </p>
         ) : (
           <p>Tu peux revenir ici quand tu auras reçu le résultat.</p>

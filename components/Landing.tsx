@@ -1,455 +1,315 @@
-"use client";
+import Image from "next/image";
+import Link from "next/link";
+import {
+  ArrowDown,
+  ArrowRight,
+  MessageCircle,
+  MessagesSquare,
+  PenLine,
+  Target,
+} from "lucide-react";
 import { MetaPixel } from "@/components/marketing/MetaPixel";
 import { CookieControls } from "@/components/marketing/CookieControls";
-import Image from "next/image";
-import { useState, useRef, useEffect } from "react";
-import Link from "next/link";
-import { ExercisePlayer, Film, Presentation } from "./ExercisePlayer";
-import { publicExercises } from "@/lib/catalog";
-import { useLandingSession } from "./useLandingSession";
-type Page = "defi" | "presentation" | "film" | "examen" | "chiffre";
-export default function Landing() {
-  const connected = useLandingSession();
-  const [menu, setMenu] = useState(false);
-  const nav = useRef<HTMLElement>(null),
-    toggle = useRef<HTMLButtonElement>(null);
-  const modal = useRef<HTMLDialogElement>(null);
-  const [page, setPage] = useState<Page | null>(null);
-  const trigger = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    function resize() {
-      if (innerWidth > 1070) setMenu(false);
-    }
-    function escape(e: KeyboardEvent) {
-      if (e.key === "Escape" && menu) {
-        setMenu(false);
-        toggle.current?.focus();
-      }
-    }
-    window.addEventListener("keydown", escape);
-    window.addEventListener("resize", resize);
-    return () => {
-      window.removeEventListener("resize", resize);
-      window.removeEventListener("keydown", escape);
-    };
-  }, [menu]);
-  function open(next: Page) {
-    setMenu(false);
-    if (!modal.current?.open) {
-      trigger.current = document.activeElement as HTMLElement;
-      modal.current?.showModal();
-    }
-    setPage(next);
-  }
+import { MessageFrame } from "@/app/app/paco/MessageFrame";
+import { commerceLinks, permissions } from "@/lib/billing/policy";
+import {
+  LandingSession,
+  LandingHeader,
+  Start,
+  ProgressPreview,
+} from "./LandingControls";
+
+function Example() {
   return (
-    <div className="landing">
-      <svg
-        className="defs"
-        aria-hidden="true"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <symbol id="flag" viewBox="0 0 32 32">
-            <g
-              transform="rotate(-10 16 16)"
-              stroke="currentColor"
-              strokeWidth="2.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path
-                fill="none"
-                d="M5 29V4m0 1C14-1 18 10 28 4v15c-10 6-14-5-23 1Z"
-              />
-              <path
-                stroke="none"
-                fill="currentColor"
-                d="M5 5q3-2 6-1.6v5Q8 8 5 10zm6 3.4 5.6 1.6v5L11 13.4zm5.6-3.4 5.8 1.1v5L16.6 10zm5.8 6.1Q25 11 28 9v5q-3 2-5.6 2.1zM5 15q3-2 6-1.6v5Q8 18 5 20zm11.6 0 5.8 1.1v5L16.6 20z"
-              />
-            </g>
-          </symbol>
-          <symbol id="play" viewBox="0 0 24 24">
+    <section
+      id="exemple"
+      className="example"
+      aria-labelledby="rubriques"
+      tabIndex={-1}
+    >
+      <div className="character">
+        <div className="annotation" aria-hidden="true">
+          Moi, c’est Paco !
+          <svg viewBox="0 0 130 72">
             <path
-              d="M6 4.7C6 3.3 7.5 2.55 8.7 3.3l11 7.25a1.7 1.7 0 0 1 0 2.9l-11 7.25C7.5 21.45 6 20.7 6 19.3Z"
-              fill="currentColor"
-            />
-          </symbol>
-          <symbol id="shine" viewBox="0 0 44 50">
-            <path
-              fill="currentColor"
-              d="M22 0C25 20 26 21 44 25 26 28 25 30 22 50 19 30 18 28 0 25 18 21 19 20 22 0Z"
-            />
-          </symbol>
-          <symbol id="account" viewBox="0 0 24 24">
-            <g
+              d="M6 4q-3 61 114 42m-23-14q15 8 27 12-10 9-21 21"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.2"
+              strokeWidth="5.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-            >
-              <circle cx="12" cy="7" r="4.3" />
-              <path d="M3.9 21c0-4 3.6-6.8 8.1-6.8s8.1 2.8 8.1 6.8Z" />
-            </g>
-          </symbol>
-          <symbol id="cross" viewBox="0 0 24 24">
-            <path
-              d="m5 5 14 14m0-14L5 19"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.6"
-              strokeLinecap="round"
             />
-          </symbol>
-          <symbol id="pencil" viewBox="0 0 240 23">
-            <path
-              d="M2 14Q67-6 233 4q9 2 4 5Q126 6 16 20Q0 21 2 14ZM79 22Q128 12 205 13Q241 16 211 19Q154 18 79 22Z"
-              fill="currentColor"
-            />
-          </symbol>
-        </defs>
-      </svg>
+          </svg>
+        </div>
+        <Image
+          unoptimized
+          loading="eager"
+          className="paco"
+          src="/monmono/paco-conseil.webp"
+          width={1536}
+          height={1024}
+          fetchPriority="high"
+          alt="Paco, le cône orange en chemise de moniteur, te fait un clin d’œil."
+        />
+        <svg className="fingers" viewBox="0 0 80 72" aria-hidden="true">
+          <path
+            d="M13 44 21 8M32 50 60 17M45 62 73 52"
+            stroke="currentColor"
+            strokeWidth="9"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+      <div className="conversation">
+        <h2 id="rubriques" tabIndex={-1}>
+          <MessagesSquare aria-hidden strokeWidth={2.5} />
+          Exemple de conversation
+        </h2>
+        <div className="exchange">
+          <MessageFrame role="user" label="Inès">
+            <p>
+              J’ai réussi mon créneau, mais mon moniteur me disait toujours
+              quand tourner.
+            </p>
+          </MessageFrame>
+          <MessageFrame role="assistant" label="Paco">
+            <p>
+              Tu as réussi avec un peu d’aide. La prochaine fois, demande à ton
+              moniteur de te laisser annoncer ton repère avant qu’il te donne le
+              sien.
+            </p>
+          </MessageFrame>
+        </div>
+        <div className="goal">
+          <Target aria-hidden size={24} strokeWidth={2.5} />
+          <div>
+            <h3>Mon objectif pour la prochaine leçon</h3>
+            <p>
+              Expliquer mon repère pendant un créneau avant l’indication du
+              moniteur.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Underline() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 240 23" className="pencil">
+      <path d="M2 14Q67-6 233 4q9 2 4 5Q126 6 16 20Q0 21 2 14ZM79 22Q128 12 205 13Q241 16 211 19Q154 18 79 22Z" />
+    </svg>
+  );
+}
+
+export default function Landing() {
+  const links = commerceLinks();
+  const premium = permissions("premium");
+  return (
+    <div className="landing" id="haut">
       <a className="skip" href="#accueil">
         Aller au contenu
       </a>
       <MetaPixel path="/" />
       <CookieControls banner />
-      <div className="cover" id="haut">
-        <header
-          className="wrap"
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
-          }}
-        >
-          <a className="brand" href="#haut" aria-label="Mon Mono, accueil">
-            <Image
-              unoptimized
-              loading="eager"
-              src="/monmono/logo.png"
-              width="1790"
-              height="350"
-              alt="Mon mono"
-            />
-          </a>
-          <nav
-            id="navigation"
-            className={menu ? "open" : ""}
-            onClick={() => setMenu(false)}
-            ref={nav}
-            aria-label="Navigation principale"
-          >
-            <a href="#rubriques">Les rubriques</a>
-            <a href="#fonctionnement">Comment ça marche ?</a>
-            <Link href="/videos-paco" prefetch={false}>
-              Vidéos de Paco
-            </Link>
-            <Link href="/premium" prefetch={false}>
-              Premium
-            </Link>
-            <a href="#faq">FAQ</a>
-          </nav>
-          <a
-            href={connected === false ? "/connexion" : "/app"}
-            className="login outline"
-          >
-            <svg aria-hidden="true">
-              <use href="#account" />
-            </svg>
-            <span>{connected ? "Mon espace" : "Se connecter"}</span>
-          </a>
-          <button
-            className="hamburger"
-            ref={toggle}
-            onClick={(e) => {
-              setMenu(!menu);
-              if (!menu && !e.detail)
-                requestAnimationFrame(() =>
-                  nav.current?.querySelector("a")?.focus(),
-                );
-            }}
-            aria-expanded={menu}
-            aria-label={menu ? "Fermer le menu" : "Ouvrir le menu"}
-            aria-controls="navigation"
-          >
-            <i></i>
-            <i></i>
-            <i></i>
-          </button>
-        </header>
-        <div className="sky" aria-hidden="true"></div>
-        <div className="sun" aria-hidden="true"></div>
-        <div className="land" aria-hidden="true"></div>
-        <section className="hero wrap" id="accueil" aria-labelledby="titre">
-          <div className="copy">
-            <h1 id="titre">
-              <span className="topline">Décroche</span>{" "}
-              <span className="banner">ton permis&nbsp;!</span>
-              <svg className="rays" viewBox="0 0 70 70" aria-hidden="true">
-                <path d="M57 32 53 5Q59 0 64 5L61 32ZM40 43 7 20Q6 13 14 10L45 40ZM33 58 4 61Q0 55 4 51L33 54Z" />
-              </svg>
-            </h1>
-            <p>
-              Entre deux leçons de conduite, progresse avec les défis et les
-              conseils de <strong>Paco, ton moniteur de poche.</strong>
-            </p>
-            <div className="actions">
-              <button className="primary outline" onClick={() => open("defi")}>
-                <svg aria-hidden="true">
-                  <use href="#flag" />
-                </svg>
-                Relever un défi
-              </button>
-              <button className="watch" onClick={() => open("presentation")}>
-                <span className="play">
-                  <svg aria-hidden="true">
-                    <use href="#play" />
+      <LandingSession>
+        <LandingHeader />
+        <main id="accueil" tabIndex={-1}>
+          <div className="cover">
+            <div className="sky" aria-hidden="true" />
+            <div className="land" aria-hidden="true" />
+            <div className="hero wrap">
+              <div className="copy">
+                <p className="kicker">Paco, ton coach IA pour le permis B</p>
+                <h1>
+                  <svg className="rays" viewBox="0 0 70 70" aria-hidden="true">
+                    <path d="M57 32 53 5Q59 0 64 5L61 32ZM40 43 7 20Q6 13 14 10L45 40ZM33 58 4 61Q0 55 4 51L33 54Z" />
                   </svg>
-                </span>
-                Voir la vidéo
-              </button>
+                  <span>Entre deux leçons,</span> <span>garde le fil</span>{" "}
+                  <span className="banner">avec Paco.</span>
+                </h1>
+                <p className="benefit">
+                  Raconte-lui ta dernière conduite, à l’écrit ou en vocal. Paco
+                  t’aide à comprendre ce qui a coincé et te donne{" "}
+                  <strong>un objectif précis pour ta prochaine leçon.</strong>
+                </p>
+                <div className="actions">
+                  <Start />
+                  <a className="show" href="#exemple">
+                    Voir un exemple <ArrowDown aria-hidden size={18} />
+                  </a>
+                </div>
+              </div>
+              <Example />
             </div>
-          </div>
-          <div className="character">
-            <Image
-              unoptimized
-              loading="eager"
-              className="paco"
-              src="/monmono/paco-conseil.webp"
-              width="1536"
-              height="1024"
-              fetchPriority="high"
-              alt="Paco, le cône orange en chemise de moniteur, te fait un clin d’œil."
-            />
-            <div className="annotation" aria-hidden="true">
-              Moi, c’est Paco !
-              <svg viewBox="0 0 130 72">
-                <path
-                  d="M6 4q-3 61 114 42m-23-14q15 8 27 12-10 9-21 21"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="5.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <svg className="fingers" viewBox="0 0 80 72" aria-hidden="true">
-              <path
-                d="M13 44 21 8M32 50 60 17M45 62 73 52"
-                stroke="currentColor"
-                strokeWidth="9"
-                strokeLinecap="round"
-              />
-            </svg>
-            <svg className="star s1" aria-hidden="true">
-              <use href="#shine" />
-            </svg>
-            <svg className="star s2" aria-hidden="true">
-              <use href="#shine" />
-            </svg>
-            <svg className="star s3" aria-hidden="true">
-              <use href="#shine" />
-            </svg>
-            <svg className="star s4" aria-hidden="true">
-              <use href="#shine" />
+            <svg
+              className="slope"
+              viewBox="0 0 1440 55"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <path d="M0 5Q340 55 759 31T1440 9V55H0Z" />
             </svg>
           </div>
-        </section>
-        <svg
-          className="slope"
-          viewBox="0 0 1440 55"
-          preserveAspectRatio="none"
-          aria-hidden="true"
-        >
-          <path d="M0 5Q340 55 759 31T1440 9V55H0Z" />
-        </svg>
-      </div>
-      <main>
-        <section
-          id="rubriques"
-          className="wrap sections"
-          aria-labelledby="rub-title"
-        >
-          <h2 id="rub-title">
-            {"Les rubriques de "}
-            <span className="marked">
-              Paco
-              <svg aria-hidden="true">
-                <use href="#pencil" />
-              </svg>
-            </span>
-          </h2>
-          <div className="cards">
-            <button className="topic quiz" onClick={() => open("defi")}>
-              <span className="topic-name">Le défi</span>
-              <span className="desc">
-                Teste tes réflexes en situation de conduite.
+          <section
+            className="wrap method"
+            id="fonctionnement"
+            aria-labelledby="how-title"
+          >
+            <h2 id="how-title">
+              Comment ça{" "}
+              <span>
+                marche&nbsp;?
+                <Underline />
               </span>
-              <span className="link">Jouer</span>
-              <Image
-                unoptimized
-                loading="lazy"
-                fetchPriority="low"
-                width="200"
-                height="200"
-                className="obj"
-                src="/monmono/chrono.svg"
-                alt=""
-              />
-              <svg className="twinkle" aria-hidden="true">
-                <use href="#shine" />
-              </svg>
-            </button>
-            <button className="topic exam" onClick={() => open("examen")}>
-              <span className="topic-name">À l’examen</span>
-              <span className="desc">Découvre ce qui t’attend le jour J.</span>
-              <span className="link">Me préparer</span>
-              <span className="obj permit" aria-hidden="true">
-                <span className="permit-flag">F</span>
-                <span className="permit-title">PERMIS DE CONDUIRE</span>
-                <span className="avatar">
+            </h2>
+            <ol>
+              <li>
+                <PenLine aria-hidden />
+                <h3>Tu racontes ta leçon</h3>
+                <p>
+                  Comme Inès, écris ce que tu as réussi et ce qui t’a demandé de
+                  l’aide. Tu peux aussi dicter ton récit si l’option est active.
+                </p>
+              </li>
+              <li>
+                <MessageCircle aria-hidden />
+                <h3>Paco t’aide à comprendre</h3>
+                <p>
+                  Pour Inès, le déclic, c’est de choisir elle-même quand
+                  tourner. Les petits échanges peuvent rester écrits. Si Paco
+                  répond en vocal, tu peux aussi lire sa réponse.
+                </p>
+              </li>
+              <li>
+                <Target aria-hidden />
+                <h3>Tu sais quoi travailler</h3>
+                <p>
+                  Avant de remonter en voiture, retrouve ton objectif. Après la
+                  séance, raconte comment ça s’est passé et compare tes bilans.
+                </p>
+              </li>
+            </ol>
+          </section>
+          <section className="follow" aria-labelledby="progress-title">
+            <div className="wrap">
+              <div>
+                <h2 id="progress-title">
+                  Retrouve tes progrès, leçon après leçon.
+                </h2>
+                <p>
+                  Ton suivi s’appuie sur ce que tu racontes et sur tes réglages.
+                  Voici un exemple fictif avec Inès.
+                </p>
+                <div className="next">
                   <Image
                     loading="lazy"
                     fetchPriority="low"
                     sizes="160px"
-                    width="1122"
-                    height="1402"
+                    width={1122}
+                    height={1402}
                     src="/monmono/paco-complice.webp"
-                    alt=""
+                    alt="Paco"
                   />
+                  <p>
+                    Alors Inès, tu as pu annoncer ton repère cette fois&nbsp;?
+                  </p>
+                </div>
+              </div>
+              <ProgressPreview />
+            </div>
+          </section>
+          <section
+            id="premium"
+            className="wrap plans"
+            aria-labelledby="plans-title"
+          >
+            <div>
+              <h2 id="plans-title">
+                Découverte et{" "}
+                <span>
+                  Premium
+                  <Underline />
                 </span>
-                <i></i>
-                <b></b>
-                <em>B</em>
-              </span>
-              <svg className="twinkle" aria-hidden="true">
-                <use href="#shine" />
-              </svg>
-            </button>
-            <button className="topic stats" onClick={() => open("chiffre")}>
-              <span className="topic-name">Le chiffre</span>
-              <span className="desc">
-                Combien de points pour avoir ton permis&nbsp;?
-              </span>
-              <span className="link">Répondre</span>
-              <Image
-                unoptimized
-                loading="lazy"
-                fetchPriority="low"
-                width="200"
-                height="200"
-                className="obj"
-                src="/monmono/compteur.svg"
-                alt=""
-              />
-              <svg className="twinkle" aria-hidden="true">
-                <use href="#shine" />
-              </svg>
-            </button>
-          </div>
-        </section>
-        <section
-          className="method"
-          id="fonctionnement"
-          aria-labelledby="how-title"
-        >
-          <div className="wrap method-in">
-            <div className="method-art">
-              <div className="orbit"></div>
-              <Image
-                loading="lazy"
-                fetchPriority="low"
-                sizes="(max-width: 720px) 220px, 430px"
-                src="/monmono/paco-volant.webp"
-                width="1086"
-                height="1448"
-                alt="Paco sourit au volant."
-              />
-              <svg className="star a1" aria-hidden="true">
-                <use href="#shine" />
-              </svg>
-              <svg className="star a2" aria-hidden="true">
-                <use href="#shine" />
-              </svg>
+              </h2>
+              <p>
+                Dès ton inscription, tu peux noter tes leçons, retrouver ton
+                objectif et consulter un aperçu de ton suivi gratuitement.
+              </p>
+              {premium.fullHistory && (
+                <p>
+                  Premium te donne accès à tout ton historique d’exercices
+                  {premium.personalized && " et à des entraînements ciblés"}.
+                  Les messages vocaux, quand ils sont disponibles, ne décomptent
+                  pas de minutes d’appel.
+                </p>
+              )}
             </div>
-            <div className="how">
-              <h2 id="how-title">Comment ça marche&nbsp;?</h2>
-              <ol>
-                <li>
-                  <strong>On fait le point sur ta situation.</strong>
-                  Tu dis à Paco où tu en es, ce que tu maîtrises déjà et ce que
-                  tu aimerais travailler.
-                </li>
-                <li>
-                  <strong>Paco t’accompagne pendant ta formation.</strong>
-                  Après chaque leçon, tu fais le bilan avec Paco. Il suit tes
-                  progrès et te propose un exercice adapté.
-                </li>
-                <li>
-                  <strong>Tu passes le permis en confiance.</strong>
-                  Tu révises les priorités, les contrôles et les manœuvres pour
-                  mettre toutes les chances de ton côté le jour J.
-                </li>
-              </ol>
-              <button className="primary outline" onClick={() => open("defi")}>
-                <svg aria-hidden="true">
-                  <use href="#flag" />
-                </svg>
-                Essayer le défi
-              </button>
-            </div>
-          </div>
-        </section>
-        <section
-          className="wrap questions"
-          id="faq"
-          aria-labelledby="faq-title"
-        >
-          <h2 id="faq-title">
-            {"Tu as des "}
-            <span className="marked">
-              questions&nbsp;?
-              <svg aria-hidden="true">
-                <use href="#pencil" />
-              </svg>
-            </span>
-          </h2>
-          <details>
-            <summary>À qui s’adresse Mon Mono&nbsp;?</summary>
-            <p>
-              À toi si tu prépares le permis B en France. Tu peux t’entraîner
-              dès tes premières leçons ou revoir un point précis avant l’examen,
-              en boîte manuelle comme en automatique.
-            </p>
-          </details>
-          <details>
-            <summary>Faut-il un compte pour essayer le défi&nbsp;?</summary>
-            <p>
-              Tu peux jouer gratuitement et sans inscription. Lance le défi,
-              choisis une réponse et découvre tout de suite la correction de
-              Paco.
-            </p>
-          </details>
-          <details>
-            <summary>
-              Est-ce que ça remplace mes leçons de conduite&nbsp;?
-            </summary>
-            <p>
-              Non. Mon Mono t’aide à revoir des situations entre tes leçons.
-              Avec ton moniteur, tu peux ensuite travailler les mêmes réflexes
-              en voiture.
-            </p>
-          </details>
-          <details>
-            <summary>Je me suis trompé, je peux recommencer&nbsp;?</summary>
-            <p>
-              Oui. Après la correction, choisis « Rejouer » pour observer la
-              scène une nouvelle fois. Tu peux aussi revoir l’explication en
-              vidéo.
-            </p>
-          </details>
-        </section>
-      </main>
+            <Link href="/premium" prefetch={false} className="outline">
+              Voir les offres <ArrowRight aria-hidden size={20} />
+            </Link>
+          </section>
+          <section
+            className="wrap questions"
+            id="faq"
+            aria-labelledby="faq-title"
+          >
+            <h2 id="faq-title">
+              Tu as des{" "}
+              <span>
+                questions&nbsp;?
+                <Underline />
+              </span>
+            </h2>
+            <details>
+              <summary>Peut-on écrire plutôt que parler&nbsp;?</summary>
+              <p>
+                Oui. Écris ton message dans le fil de Paco. Tu peux aussi
+                choisir de recevoir uniquement des réponses écrites.
+              </p>
+            </details>
+            <details>
+              <summary>Comment lire une réponse sans le son&nbsp;?</summary>
+              <p>
+                Quand Paco propose un vocal, ouvre « Voir la transcription »
+                dans le fil. Tu peux tout lire sans lancer la lecture.
+              </p>
+            </details>
+            <details>
+              <summary>Comment Paco reprend-il mon objectif&nbsp;?</summary>
+              <p>
+                Depuis l’accueil, choisis « Préparer ma leçon avec Paco ». Tu
+                retrouves ton objectif dans le fil. Si tu as activé les bilans,
+                Paco peut te demander comment s’est passé ton prochain essai.
+              </p>
+            </details>
+            <details>
+              <summary>Que comprend la découverte&nbsp;?</summary>
+              <p>
+                Tu peux commencer sans carte bancaire, échanger avec Paco et
+                garder tes bilans. Retrouve les limites de chaque formule dans{" "}
+                <Link prefetch={false} href="/premium#comparatif">
+                  le comparatif
+                </Link>
+                .
+              </p>
+            </details>
+            <details>
+              <summary>Paco remplace-t-il mon moniteur&nbsp;?</summary>
+              <p>
+                Non. Utilise Paco entre les séances, à l’arrêt. Seul ton
+                moniteur peut observer ta conduite réelle et te guider en
+                voiture.
+              </p>
+            </details>
+          </section>
+          <section className="closing">
+            <h2>Qu’est-ce qui t’a posé problème à ta dernière leçon&nbsp;?</h2>
+            <Start />
+          </section>
+        </main>
+      </LandingSession>
       <footer>
         <div className="wrap foot">
           <a
@@ -459,75 +319,43 @@ export default function Landing() {
           >
             <Image
               unoptimized
-              loading="lazy"
               fetchPriority="low"
               src="/monmono/logo-creme.png"
-              width="1790"
-              height="350"
-              alt="Mon mono"
+              width={1790}
+              height={350}
+              alt="Mon Mono"
             />
           </a>
-          <span>© 2026 Mon Mono</span>
-          <Link href="/premium" prefetch={false}>
-            Premium
-          </Link>
-          <Link href="/app/parametres#mon-abonnement" prefetch={false}>
-            Résilier votre contrat
-          </Link>
-          <CookieControls />
-          <a href="#haut">Retour en haut</a>
+          <div>
+            <Link href="/videos-paco" prefetch={false}>
+              Vidéos de Paco
+            </Link>
+            <Link href="/defis" prefetch={false}>
+              Défis gratuits
+            </Link>
+            <a href={links.support ?? "/assistance"}>Assistance</a>
+          </div>
+          <div>
+            <Link href="/premium" prefetch={false}>
+              Premium
+            </Link>
+            <Link href="/app/parametres#mon-abonnement" prefetch={false}>
+              Mon abonnement
+            </Link>
+            <Link href="/app/parametres#mon-abonnement" prefetch={false}>
+              Résilier votre contrat
+            </Link>
+          </div>
+          <div>
+            <a href={links.cgv ?? "/cgv"}>CGV</a>
+            <a href={links.withdrawal ?? "/retractation"}>Se rétracter</a>
+            <Link href="/confidentialite" prefetch={false}>
+              Confidentialité
+            </Link>
+            <CookieControls />
+          </div>
         </div>
       </footer>
-
-      <dialog
-        ref={modal}
-        id="modal"
-        aria-labelledby="dialog-title"
-        data-page={page}
-        onClose={() => {
-          setPage(null);
-          trigger.current?.focus({ preventScroll: true });
-        }}
-        onClick={(e) => {
-          if (e.target !== e.currentTarget) return;
-          const b = e.currentTarget.getBoundingClientRect();
-          if (
-            e.clientX < b.left ||
-            e.clientX > b.right ||
-            e.clientY < b.top ||
-            e.clientY > b.bottom
-          )
-            e.currentTarget.close();
-        }}
-      >
-        <button
-          className="close outline"
-          aria-label="Fermer"
-          onClick={() => modal.current?.close()}
-        >
-          <svg aria-hidden="true">
-            <use href="#cross" />
-          </svg>
-        </button>
-        <div id="panel">
-          {page === "presentation" ? (
-            <Presentation />
-          ) : page === "film" ? (
-            <Film />
-          ) : (
-            page && (
-              <ExercisePlayer
-                key={page}
-                exercise={publicExercises.find(
-                  (x) => x.id === (page === "defi" ? "cycliste" : page),
-                )!}
-                open={open}
-                connected={connected}
-              />
-            )
-          )}
-        </div>
-      </dialog>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import dynamic from "next/dynamic";
+import type { ProgressSummary } from "./Training";
 import { useSearchParams } from "next/navigation";
 import Goals from "./Goals";
 import Link from "next/link";
@@ -13,6 +15,7 @@ import { practiceLabels } from "@/lib/v2/coaching";
 import { frenchDate, today } from "@/lib/model";
 import ui from "./journal.module.css";
 
+const History = dynamic(() => import("./History"));
 type Journal = ReturnType<typeof useJournal>;
 
 const dayFormat = (year: boolean) =>
@@ -260,7 +263,15 @@ function Entry({
   );
 }
 
-function Reports({ date, journal }: { date?: string; journal: Journal }) {
+function Reports({
+  date,
+  journal,
+  children,
+}: {
+  date?: string;
+  journal: Journal;
+  children: ReactNode;
+}) {
   const { data, rights } = useStudent();
   const {
     days,
@@ -405,10 +416,8 @@ function Reports({ date, journal }: { date?: string; journal: Journal }) {
             {loading ? "Chargement…" : "Voir les bilans précédents"}
           </button>
         )}
-        <Link className="link" href="/app/suivi">
-          Voir mes compétences et mes exercices
-        </Link>
       </section>
+      {children}
     </div>
   );
 }
@@ -418,7 +427,13 @@ const tabs = [
   ["progression", "Progression"],
 ] as const;
 
-export default function Journal({ requested }: { requested?: string }) {
+export default function Journal({
+  requested,
+  history,
+}: {
+  requested?: string;
+  history: Promise<ProgressSummary>;
+}) {
   const { userId } = useStudent();
   const search = useSearchParams();
   const date = search.get("date") === requested ? requested : undefined;
@@ -427,7 +442,14 @@ export default function Journal({ requested }: { requested?: string }) {
   const journal = useJournal(userId, date);
 
   function choose(tab: (typeof tabs)[number][0]) {
-    if (tab !== active)
+    // A second key press can arrive before useSearchParams has re-rendered.
+    // pushState updates location synchronously, including on rapid tab changes.
+    const current = new URLSearchParams(window.location.search);
+    if (
+      tab !== (current.get("tab") ?? "objectifs") ||
+      current.has("date") ||
+      current.has("section")
+    )
       window.history.pushState(null, "", "/app/progression?tab=" + tab);
   }
   return (
@@ -473,7 +495,12 @@ export default function Journal({ requested }: { requested?: string }) {
             (tab === "objectifs" ? (
               <Goals journal={journal} />
             ) : (
-              <Reports journal={journal} date={date} />
+              <Reports journal={journal} date={date}>
+                <History
+                  initial={history}
+                  expanded={search.get("section") === "suivi"}
+                />
+              </Reports>
             ))}
         </div>
       ))}

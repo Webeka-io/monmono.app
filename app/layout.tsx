@@ -1,12 +1,12 @@
+import { title, description } from "./metadata";
 import { GuestExpiry } from "@/components/GuestExpiry";
 import { PublicAnalytics } from "@/components/WebAnalytics";
 import { authConfig } from "./auth/config";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 export const metadata: Metadata = {
-  title: "Mon Mono – Prépare ton permis B avec Paco",
-  description:
-    "Entre deux leçons de conduite, entraîne-toi avec Paco. Relève un défi vidéo, comprends tes erreurs et prépare l’examen du permis B.",
+  title,
+  description,
   robots: { index: false, follow: false },
   icons: { icon: "/monmono/cone.svg", apple: "/monmono/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Mon Mono", statusBarStyle: "default" },
