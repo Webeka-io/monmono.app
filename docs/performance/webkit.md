@@ -47,7 +47,7 @@ pnpm e2e --config=playwright.webkit.config.ts --list
 MM_LOCAL_PORT=3011 pnpm e2e --config=playwright.webkit.config.ts --list e2e/public.spec.ts
 ```
 
-Un premier lancement a échoué avant l’extraction de libgles2. Après extraction, l’ouverture d’une page synthétique a réussi. Un appui tactile a modifié le contenu attendu et `canPlayType` a renvoyé « probably » pour MP4 H.264 / AAC. Les scénarios réels de lecture restent à valider par Playwright.
+Un premier lancement a échoué avant l’extraction de libgles2. Après extraction, l’ouverture d’une page synthétique a réussi. Un appui tactile a modifié le contenu attendu et `canPlayType` a renvoyé « probably » pour MP4 H.264 / AAC. La suite des contrôles porte sur la lecture réelle dans Playwright.
 
 ## Vérification des scénarios réels
 
@@ -69,4 +69,20 @@ MM_LOCAL_PORT=3011 pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec
 pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/after-wk
 ```
 
-Les 18 cas du candidat passent avec ce profil, dont les six contrôles ajoutés pour le cache, la session et la navigation. Les deux modes d’économie de données, l’écoute, la pause, la réécoute et la persistance du choix écrit ont été exercés. La validation sur appareil iOS physique reste à faire.
+Les 18 cas du candidat passent avec ce profil, dont les six contrôles ajoutés pour le cache, la session et la navigation. Les modes avec et sans économie de données, l’écoute, la pause, la réécoute et la persistance du choix écrit ont été exercés. La validation sur appareil iOS physique reste à faire.
+
+### Retour dans un onglet après déconnexion
+
+Sur le build corrigé, 17/18 au premier passage. Le retour simulé sur l’accueil est resté sur `/app` après 12 s. Le test envoyait l’événement dès qu’un lien présent dans le HTML serveur devenait visible. Cela ne garantit pas que le gestionnaire de retour soit installé. La trace de ce premier essai ne permet pas de trancher la cause. Pour contrôler le parcours déjà ouvert, on a ensuite saisi un brouillon dans Paco et attendu le POST de vérification. Il a renvoyé 403 et l’écran a affiché la connexion. Les trois essais WebKit et un essai Chromium ont conservé à juste titre la destination `?next=%2Fapp%2Fpaco`, alors que l’assertion de l’accueil attendait encore `/connexion`.
+
+La version `717426d` conserve le contrôle exact de la redirection de l’accueil et ajoute celui de Paco. Elle vérifie la saisie effective, le 303 de déconnexion, le 403 de la requête privée, la disparition du champ et de la navigation privée. Les deux étapes sont passées sur les deux moteurs. L’événement de focus est simulé. Le cas particulier d’un changement dans un autre onglet pendant l’hydratation initiale reste à vérifier sur appareil. Aucun changement de code applicatif entre ces essais.
+
+```sh
+PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/performance.spec.ts -g 'Un changement' --repeat-each=3 --output=test-results/focus
+pnpm e2e e2e/performance.spec.ts --output=test-results/focus-cr
+# Contrôle renforcé
+pnpm exec eslint e2e/performance.spec.ts
+pnpm typecheck
+pnpm e2e e2e/performance.spec.ts --output=test-results/focus-cr-final
+PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/correct-wk
+```

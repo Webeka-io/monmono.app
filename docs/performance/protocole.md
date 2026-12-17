@@ -135,9 +135,9 @@ pnpm bench --url http://127.0.0.1:3014 --runs 1 --out ../work/desktopQuick --pro
 
 Le contrôle de l’historique mobile a été pérennisé dans `scripts/perf/history.mjs`. Deux comptes sont utilisés dans un seul contexte Chromium tactile. Pour 1 002 tentatives à la même date, on attend 1 000 résultats sans totaux, puis les deux dernières lignes, les totaux complets et 501 réponses correctes au filtrage. Après retrait des droits, on vérifie la dernière tentative seule et le refus HTTP 403. Sur l’autre compte, une correction de bilan doit être visible après retour puis rechargement. Aucune erreur de page ou console admise.
 
-## Série finale
+## Série principale avant corrections
 
-Produit candidat `3b7c324`, banc final `dcdd2cd`. Une première série avec le banc `1527d52` a été interrompue au deuxième passage. Progression sur un compte vide proposait déjà le même lien principal vers Paco. Ce seul contrôle risquait de valider le retour à l’accueil avant que la page n’ait changé. Le chronomètre attend désormais aussi le chemin et le portrait de l’introduction de l’accueil. Les [44 lignes de référence](essais/marqueur-avant.jsonl) et les [60 du candidat](essais/marqueur-apres.jsonl) ont été conservées à part, dont deux interactions interrompues par la fermeture du navigateur et treize étapes non atteintes. Le critère renforcé est appliqué aux deux versions à partir du premier passage de la nouvelle série. Le serveur de référence occupe 3013. Le candidat remplace le processus de référence sur 3000 après les tests initiaux. Lancer les commandes du serveur et des contrôles dans des terminaux distincts depuis `/workspace/perf`. Garder les variables XDG précédentes. Rétablir `.env.local` sans surcharge des ports. L’adresse de boucle locale est obligatoire, y compris pour les comptes synthétiques.
+Produit candidat `3b7c324`, banc `dcdd2cd`. Une première série avec le banc `1527d52` a été interrompue au deuxième passage. Progression sur un compte vide proposait déjà le même lien principal vers Paco. Ce seul contrôle risquait de valider le retour à l’accueil avant que la page n’ait changé. Le chronomètre attend désormais aussi le chemin et le portrait de l’introduction de l’accueil. Les [44 lignes de référence](essais/marqueur-avant.jsonl) et les [60 du candidat](essais/marqueur-apres.jsonl) ont été conservées à part, dont deux interactions interrompues par la fermeture du navigateur et treize étapes non atteintes. Le critère renforcé est appliqué aux deux versions à partir du premier passage de la nouvelle série. Le serveur de référence occupe 3013. Le candidat remplace le processus de référence sur 3000 après les tests initiaux. Lancer les commandes du serveur et des contrôles dans des terminaux distincts depuis `/workspace/perf`. Garder les variables XDG précédentes. Rétablir `.env.local` sans surcharge des ports. L’adresse de boucle locale est obligatoire, y compris pour les comptes synthétiques.
 
 ```sh
 unset MM_LOCAL_PORT APP_URL
@@ -192,4 +192,38 @@ node scripts/perf/series.mjs ../work/repeat-b.jsonl ../work/repeat/after.jsonl
 node scripts/perf/server.mjs ../work/repeat-a.jsonl ../work/ab-ref docs/performance/controle-avant.jsonl
 node scripts/perf/server.mjs ../work/repeat-b.jsonl ../work/after-start docs/performance/controle-apres.jsonl
 pnpm bench:compare docs/performance/controle-avant.jsonl docs/performance/controle-apres.jsonl docs/performance/controle.md > ../work/repeat.json
+```
+
+### Diagnostic du premier affichage
+
+Le banc `2398e65` ajoute un observateur de la première peinture sur la page publique. `fcpView` indique si le bouton du premier média (`landing`) ou le message d’attente (`loading`) était visible à la notification. Les autres cas restent indéterminés. `lastResponse` conserve le dernier temps de fin de réponse pour quelques catégories fixes de ressources depuis la navigation, sans URL ni arguments. Le banc relève aussi l’étape en cas de délai dépassé. La sonde a d’abord été employée sur les deux versions de la première campagne, sans concurrence entre les contextes et sans les captures.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/solo --scenario connected
+node scripts/perf/series.mjs ../work/solo-a.jsonl ../work/solo/before.jsonl
+node scripts/perf/series.mjs ../work/solo-b.jsonl ../work/solo/after.jsonl
+node scripts/perf/server.mjs ../work/solo-a.jsonl ../work/ab-ref docs/performance/isole-avant.jsonl
+node scripts/perf/server.mjs ../work/solo-b.jsonl ../work/after-start docs/performance/isole-apres.jsonl
+pnpm bench:compare docs/performance/isole-avant.jsonl docs/performance/isole-apres.jsonl docs/performance/isole.md > ../work/solo.json
+```
+
+## Validation des corrections
+
+Les changements de produit s’arrêtent au commit `35d3a71`. Le serveur de référence est inchangé. Le serveur du candidat a été arrêté avant reconstruction dans son worktree. Les tests sont relancés avec le dernier banc `2398e65`. Les profils et critères d’arrêt restent ceux de la première campagne. Les diagnostics de peinture complètent les métriques et n’entrent pas dans le calcul du délai utile.
+
+```sh
+pnpm lint
+pnpm test
+pnpm build
+pnpm typecheck
+MM_PERF=1 pnpm start --hostname 127.0.0.1 > ../work/correct-start 2>&1
+pnpm integration
+pnpm e2e --workers=3
+PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/correct-wk
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/last --paired --shots
+node scripts/perf/series.mjs ../work/last-a.jsonl ../work/last/before.jsonl
+node scripts/perf/series.mjs ../work/last-b.jsonl ../work/last/after.jsonl
+node scripts/perf/server.mjs ../work/last-a.jsonl ../work/ab-ref docs/performance/final-avant.jsonl
+node scripts/perf/server.mjs ../work/last-b.jsonl ../work/correct-start docs/performance/final-apres.jsonl
+pnpm bench:compare docs/performance/final-avant.jsonl docs/performance/final-apres.jsonl docs/performance/final.md > ../work/last.json
 ```
