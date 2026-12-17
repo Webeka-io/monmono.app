@@ -70,6 +70,18 @@ for (const saveData of [true, false]) {
         await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
         await page.goBack();
         await expect(field).toBeEditable();
+        await page.locator('nav a[href="/app/progression"]').click();
+        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+        await page.locator('nav a[href="/app"]').click();
+        await expect(
+          page.getByRole("link", { name: "Raconter ma leçon" }),
+        ).toBeVisible();
+        const previous = calls.length;
+        await page.goBack();
+        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+        const back = calls.slice(previous);
+        expect(back.filter((s) => s === "GET /api/journal")).toHaveLength(1);
+        expect(back.filter((s) => s.startsWith("POST "))).toEqual([]);
       });
     },
   );

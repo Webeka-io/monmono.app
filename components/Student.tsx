@@ -206,6 +206,17 @@ export function StudentProvider({
   const path = usePathname();
   const [reads] = useState(() => navigationReads(initial.userId));
   useEffect(() => reads.clear, [reads]);
+  useEffect(() => {
+    if (welcome || path === "/app/progression") return;
+    // popstate is an actual history traversal, unlike a link preview.
+    // Dated journal entries have their own query and must fetch it directly.
+    const traverse = () => {
+      if (location.pathname === "/app/progression" && !location.search)
+        reads.navigate("/app/progression");
+    };
+    window.addEventListener("popstate", traverse);
+    return () => window.removeEventListener("popstate", traverse);
+  }, [path, reads, welcome]);
   const onRoad = path === "/app/progression/route";
   const inChat = path === "/app/paco";
   const standalone = onRoad || inChat;
