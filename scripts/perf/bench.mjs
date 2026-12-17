@@ -15,6 +15,7 @@ const { values } = parseArgs({
     profile: { type: "string", default: "all" },
     out: { type: "string", default: "test-results/perf" },
     shots: { type: "boolean" },
+    paired: { type: "boolean" },
   },
 });
 const targets = [[values.url, values.label]];
@@ -167,10 +168,19 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
   });
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: mobile ? 4 : 1 });
   const requests = new Map();
-  let errors = 0;
-  page.on("pageerror", () => errors++);
+  let errors = 0,
+    pageErrors = 0,
+    httpErrors = {},
+    consoleErrors = 0;
+  page.on("pageerror", () => {
+    errors++;
+    pageErrors++;
+  });
   page.on("console", (msg) => {
-    if (msg.type() === "error") errors++;
+    if (msg.type() === "error") {
+      errors++;
+      consoleErrors++;
+    }
   });
   cdp.on("Network.requestWillBeSent", ({ requestId, request, type }) => {
     if (!request.url.startsWith(url + "/")) return;
@@ -204,7 +214,11 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
   cdp.on("Network.responseReceived", ({ requestId, response }) => {
     const entry = requests.get(requestId);
     if (!entry) return;
-    if (response.status >= 400) errors++;
+    if (response.status >= 400) {
+      errors++;
+      const key = response.status + " " + entry.route;
+      httpErrors[key] = (httpErrors[key] || 0) + 1;
+    }
     const id = response.headers["x-mm-perf"];
     if (id && /^[a-f0-9-]{36}$/.test(id)) entry.id = id;
   });
@@ -221,6 +235,9 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
     current = scenario;
     requests.clear();
     errors = 0;
+    pageErrors = 0;
+    httpErrors = {};
+    consoleErrors = 0;
     await action();
     await page.waitForFunction(ready, {
       scenario,
@@ -239,7 +256,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
     }
     // Fixed observation window for pre-click transfers, distinct from user time.
-    await page.waitForTimeout(full ? 550 : 200);
+    await page.waitForTimeout(full ? 500 : 100);
     const perf = await page.evaluate(
       ({ full, start }) => {
         const tasks = window.mm.tasks.filter(([t]) => t >= start);
@@ -322,6 +339,9 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
         cache,
         account,
         run,
+        pageErrors,
+        httpErrors,
+        consoleErrors,
         ...data,
       }) + "\n",
     );
@@ -372,6 +392,22 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       } catch (e) {
         const failed = e.name === "TimeoutError" ? "timeout" : "interaction";
         save({ scenario: current, failed, errors });
+        const steps = landing
+          ? flow === "guest"
+            ? ["public", "media"]
+            : ["public"]
+          : [
+              "home",
+              "paco",
+              "text",
+              "audio",
+              "progression",
+              "return",
+              "back",
+              "reload",
+            ];
+        for (const step of steps.slice(steps.indexOf(current) + 1))
+          save({ scenario: step, failed: "not-reached" });
         console.warn(label, profile, flow, run, cache, current, failed);
         if (values.shots)
           await page
@@ -400,12 +436,20 @@ async function main() {
       accounts = await prepare(values.url);
     for (const profile of profiles)
       for (let run = 1; run <= runs; run++) {
-        for (const flow of scenarios) {
+        // Optional two independent contexts on the same version. Never
+        // overlap competing builds. Reverse A/B on every other repetition.
+        const width = values.paired ? 2 : 1;
+        for (let i = 0; i < scenarios.length; i += width) {
+          const flows = scenarios.slice(i, i + width);
           for (const [url, label] of run % 2
             ? targets
             : [...targets].reverse()) {
-            console.log(profile, run, flow, label);
-            await pair(browser, accounts, url, label, profile, flow, run);
+            console.log(profile, run, flows.join(","), label);
+            await Promise.all(
+              flows.map((flow) =>
+                pair(browser, accounts, url, label, profile, flow, run),
+              ),
+            );
           }
         }
       }
