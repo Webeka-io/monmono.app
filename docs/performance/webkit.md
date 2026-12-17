@@ -103,3 +103,68 @@ pnpm typecheck
 pnpm e2e e2e/performance.spec.ts -g 'Session de l’élève' --output=test-results/safety-cr
 pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/safe-wk-2
 ```
+
+### Redémarrage du défi vidéo
+
+Le contrôle actif est celui de `e2e/public.spec.ts`, « Défi public ». La première passe du build `f9fa326` avait réussi ce contrôle et échoué sur le dispositif de déconnexion. Une deuxième passe a été interrompue après un échec de lecture. La troisième a eu 19 succès sur 20, la position de la scène restant à zéro après l’appui sur « Revoir la scène ». La vidéo de présentation et sa rotation fonctionnaient. L’échec précédait la correction du défi et la lecture du film sous-titré.
+
+Pour isoler la cause, un navigateur WPE a lancé les deux builds de production locale, une page neuve par essai, en conservant la PWA. On relève la position 1 350 ms après la demande de replay. Deux essais par variante appuient immédiatement et deux attendent que la première lecture ait avancé. Cette sonde à faible effectif vérifie le fonctionnement du lecteur. Elle ne mesure pas un p75.
+
+| Version ou geste essayé | Position qui avance après replay | Constat |
+|---|---:|---|
+| Référence `63b68b4` | 0/4 | Le lecteur annonce `playing`, sans progression après la recherche de la position zéro. |
+| `f9fa326` avant correction vidéo | 1/4 | Même symptôme, sans erreur du décodeur et avec les données disponibles. |
+| Pause avant remise à zéro | 1/4 | Le blocage peut persister. |
+| Demande de la position 0,001 s | 2/4 | La position peut rester exactement à la valeur demandée. |
+| Réinitialisation par `load()`, puis `play()` | 4/4 | La lecture avance. Une seconde requête du MP4 est possible. |
+
+La correction `55ad0d6` conserve l’appui d’origine et la gestion des refus de lecture par les contrôles natifs. Elle ne recharge la source qu’après un replay accepté et resté à zéro pendant 1 200 ms avec des données disponibles. Une lecture en pause, une recherche en cours, un changement de scène, un document masqué ou un autre appui annulent cette reprise. La vérification de lecture effective du test d’origine reste inchangée. Pour la répéter indépendamment et rejouer la sélection mobile complète, voir les [commandes du dernier build](protocole.md#vérification-de-la-session-et-de-la-reprise-après-un-blocage-vidéo).
+
+Commandes du diagnostic avant correction, depuis la racine du candidat. Ces deux sondes n’envoient aucune donnée d’élève et utilisent uniquement les ports locaux 3013 et 3000. Le second essai remplace le comportement du clic dans le navigateur de test uniquement.
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit
+node <<'NODE'
+const { webkit,devices } = require('@playwright/test');
+(async () => {
+const b=await webkit.launch({executablePath:webkit.executablePath()});
+try {
+for (const wait of [false,true,false,true]){
+for(const port of [3013,3000]){
+const c=await b.newContext({...devices['iPhone 13'],locale:'fr-FR',timezoneId:'Europe/Paris',viewport:{width:390,height:844}});
+const page=await c.newPage();
+const responses=[];
+await page.addInitScript(()=>{window.vidEvents=[]; for(const name of ['loadedmetadata','canplay','pause','play','playing','seeking','seeked','waiting','stalled','error'])document.addEventListener(name,e=>{if (e.target instanceof HTMLVideoElement)window.vidEvents.push(name)},true);});
+page.on('response',r=>{if(r.url().endsWith('.mp4'))responses.push(r.status())});
+await page.goto('http://127.0.0.1:'+port+'/',{waitUntil:'networkidle'});
+await page.getByText('Relever un défi').click();
+const modal=page.locator('dialog');
+const v=modal.locator('video');
+if(wait)await page.waitForFunction(()=>document.querySelector('video')?.currentTime>0,null,{timeout:4400}).catch(()=>{});
+const stats=()=>v.evaluate(v=>({error:v.error?.code,events:window.vidEvents.join(' '),time:v.currentTime,paused:v.paused,ready:v.readyState,network:v.networkState,seeking:v.seeking}));
+const before=await stats();
+await modal.getByLabel('Revoir la scène').click();
+await page.waitForTimeout(1350);
+console.log(port,wait,JSON.stringify(before),JSON.stringify(await stats()),responses.join(','));
+await c.close();
+}
+}
+}finally{await b.close();}
+})();
+NODE
+```
+
+Pour la comparaison des méthodes, exécuter la même commande avec trois modifications dans la boucle. Remplacer la boucle des ports par `for (const mode of ["pause", "load", "zero"]) { const port = 3000;`, identifier le mode dans le journal et insérer le bloc ci-dessous juste avant `const before=await stats()`.
+
+```js
+await modal.getByLabel("Revoir la scène").evaluate((el, mode) => {
+  el.addEventListener("click", e => {
+    e.stopImmediatePropagation();
+    const v = document.querySelector("dialog video");
+    if (mode === "pause") { v.pause(); v.currentTime = 0; }
+    if (mode === "load") v.load();
+    if (mode === "zero") v.currentTime = 0.001;
+    v.play().catch(() => { v.controls = true; });
+  }, true);
+}, mode);
+```

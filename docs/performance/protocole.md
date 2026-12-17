@@ -230,7 +230,7 @@ pnpm bench:compare docs/performance/final-avant.jsonl docs/performance/final-apr
 
 Ces résultats intermédiaires sont publiés sous [correction.md](correction.md) avec les [mesures de référence](correction-avant.jsonl) et les [mesures du candidat](correction-apres.jsonl). Le candidat a dépassé 15 secondes sur trois visites connectées de la page publique sur ordinateur à cache vide, passages 2, 6 et 7. Le document est engagé mais la condition interactive échoue. La tentative de capture de diagnostic échoue aussi. Aucun message d’erreur console, de page ou HTTP ne l’explique. Les trois parcours chauds suivants téléchargent encore des ressources et sont exclus par prudence. Le profil concerné conserve donc 7/10 essais valides pour chacun des deux états de cache sur cette seule série. La série mobile a 10/10 partout. Les deux versions sont rejouées en entier après la correction de session.
 
-## Vérification de la session et nouvelle série complète
+## Vérification de la session et de la reprise après un blocage vidéo
 
 Le test ajouté au commit `19ed903` suspend les scripts du document avant l’hydratation et retire la session pendant ce temps. Il reproduit la défaillance sur `35d3a71`. La réponse des rappels vaut 403 et l’onglet ne revalide pas le compte. Le second scénario force un 403 suivi d’une panne Auth au moment de la vérification. Il attend la réponse 503 avant de continuer la saisie dans Paco. Les interceptions des deux scénarios utilisent un contexte sans service worker. WebKit affiche le statut de chargement tant que les modules sont suspendus. Son test `ec18f42` retarde donc la livraison du document après son rendu authentifié. Voir les [détails par moteur](webkit.md). La correction `f9fa326` ne change que le traitement d’un refus. Aucun délai, filtrage d’échec ou marqueur de succès n’a été modifié. Le banc `db47e56` enregistre aussi les compteurs réseau partiels en cas d’échec, dont le début et la fin des transferts et les statuts du document et de la session lorsqu’ils sont connus.
 
@@ -248,6 +248,27 @@ pnpm exec tsx --env-file=.env.local scripts/perf/history.mjs
 pnpm integration
 pnpm e2e --workers=3
 PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/safe-wk
+# Pour le dernier build, conserver le premier journal de processus après arrêt de son serveur
+mv ../work/safe-start ../work/safety-first-start
+# Refaire les contrôles avec la reprise de lecture du défi (55ad0d6)
+pnpm lint
+pnpm test
+pnpm build
+pnpm typecheck
+MM_PERF=1 pnpm start --hostname 127.0.0.1 > ../work/safe-start 2>&1
+pnpm exec tsx --env-file=.env.local scripts/perf/history.mjs
+pnpm integration
+pnpm e2e --workers=3
+export PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit
+pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts -g 'Défi public' --repeat-each=3 --output=test-results/media-replay
+pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/media-wk
+```
+
+## Série finale
+
+Le produit mesuré est `55ad0d6`. Les mesures sont lancées une fois les suites terminées. Les contrôles du lecteur et l’analyse de la reprise sont dans [la note WebKit](webkit.md).
+
+```sh
 # Conserver séparément les résultats des deux builds
 mv docs/performance/final-avant.jsonl docs/performance/correction-avant.jsonl
 mv docs/performance/final-apres.jsonl docs/performance/correction-apres.jsonl
