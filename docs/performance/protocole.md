@@ -21,7 +21,7 @@ Chaque visite commence au début de la navigation du document. Une transition co
 |---|---|
 | / invité ou Premium | Bouton vidéo visible, gestionnaire React attaché, libellé de connexion attendu. Le libellé invité peut déjà être correct avant le retour de la requête privée. |
 | Premier média public | Premier clic sur « Voir la vidéo », vidéo du dialogue en lecture, données disponibles et position strictement positive. |
-| /app et retour depuis Progression | Lien principal visible et interactif, absence d’alerte, lien vers le bilan daté pour le compte avec historique. |
+| /app et retour depuis Progression | Chemin /app, portrait de l’introduction, lien principal visible et interactif, absence d’alerte, lien vers le bilan daté pour le compte avec historique. |
 | Accueil → Paco | Journal de conversation présent et champ « Message » visible, éditable, sans alerte. La saisie et l’envoi suivants vérifient son fonctionnement. |
 | Premier écrit | Clic sur « Envoyer à Paco » jusqu’au paragraphe de réponse simulée visible dans le fil. |
 | Écoute | Clic sur « Écouter Paco » jusqu’à la lecture effective du WAV. Le bouton doit déjà être disponible. |
@@ -118,7 +118,7 @@ Les [relevés par lot](essais/) sont des vérifications de fonctionnement à un 
 
 - **C, `aa062d5`**. Les dix contrôles publics ont réussi sous Chromium et sous WebKit après correction du répertoire temporaire de lecture. Les 12 mesures sont dans `public.jsonl`. Premier chargement invité mobile de 1 071 146 à 666 256 octets. L’image du premier écran invité est identique pixel par pixel aux deux tailles.
 - **B, `87f4da6` avec `5d1f8f1`**. Les 32 étapes dans `eleve.jsonl` atteignent leur marqueur. Onze signaux HTTP ou console sur six lignes dans le contexte sans transcription. Aucun GET du journal sur les quatre ouvertures directes, contre un ou deux. Le document Premium avec historique passe de 33 849 à 8 049 octets et le neuf de 5 934 à 6 264. La médiane ne peut être estimée de manière fiable sur cet essai. La session seule a pris 126,6 ms au lieu de 13,4 ms pour le Premium à chaud sous charge. L’ouverture à froid a pris 8 946 ms au lieu de 4 502. La série alternée sert à trancher.
-- **D, `a6f216f`**. Sur les quatre séquences mobiles de `avant-mobile.jsonl` et `navigation-mobile.jsonl`, les lectures privées des deux onglets commencent à la navigation. Sur ordinateur, le préchargement systématique des deux onglets transfère 257 159 octets de JS sur l’accueil neuf dans `navigation-ordinateur.jsonl`. Ce coût a motivé `d7d0b6f`. L’accueil attend désormais un survol ou un focus. Depuis Paco, Progression peut aussi se préparer après 150 ms. Sur réseau réduit ou en économie de données, le code des onglets attend le clic. Le navigateur doit exposer ces informations pour que la détection fonctionne.
+- **D, `a6f216f`**. Sur les quatre séquences mobiles de `avant-mobile.jsonl` et `navigation-mobile.jsonl`, les lectures privées des deux onglets commencent à la navigation. Sur ordinateur, le préchargement systématique des deux onglets transfère 257 159 octets de JS sur l’accueil neuf dans `navigation-ordinateur.jsonl`. Ce coût a motivé `d7d0b6f`. L’accueil attend désormais un survol ou un focus. Depuis Paco, Progression peut aussi se préparer une fois la navigation commune initialisée depuis 150 ms. Ce délai peut déjà être écoulé à l’entrée dans Paco. Sur réseau réduit ou en économie de données, le code des onglets attend le clic. Le navigateur doit exposer ces informations pour que la détection fonctionne.
 - La première version des tests de navigation signalait le POST de fond de `ReminderProvider`, déjà présent sans préchargement. Le contrôle vérifie désormais la commande de rappel (`read` ou `reconcile`, une au plus), l’absence des autres POST, les API privées avant le clic, le nombre de lectures après le clic et la présence du texte saisi. Le test d’authentification distingue une indisponibilité du service (503) d’un départ du compte (403). La durée de conservation en mémoire des lectures au clic est bornée à huit secondes, sans réutilisation après consommation ni entre comptes.
 
 ```sh
@@ -137,7 +137,7 @@ Le contrôle de l’historique mobile a été pérennisé dans `scripts/perf/his
 
 ## Série finale
 
-Produit candidat `3b7c324`, banc `1527d52`. Le serveur de référence occupe 3013. Le candidat remplace le processus de référence sur 3000 après les tests initiaux. Lancer les commandes du serveur et des contrôles dans des terminaux distincts depuis `/workspace/perf`. Garder les variables XDG précédentes. Rétablir `.env.local` sans surcharge des ports. L’adresse de boucle locale est obligatoire, y compris pour les comptes synthétiques.
+Produit candidat `3b7c324`, banc final `dcdd2cd`. Une première série avec le banc `1527d52` a été interrompue au deuxième passage. Progression sur un compte vide proposait déjà le même lien principal vers Paco. Ce seul contrôle risquait de valider le retour à l’accueil avant que la page n’ait changé. Le chronomètre attend désormais aussi le chemin et le portrait de l’introduction de l’accueil. Les [44 lignes de référence](essais/marqueur-avant.jsonl) et les [60 du candidat](essais/marqueur-apres.jsonl) ont été conservées à part, dont deux interactions interrompues par la fermeture du navigateur et treize étapes non atteintes. Le critère renforcé est appliqué aux deux versions à partir du premier passage de la nouvelle série. Le serveur de référence occupe 3013. Le candidat remplace le processus de référence sur 3000 après les tests initiaux. Lancer les commandes du serveur et des contrôles dans des terminaux distincts depuis `/workspace/perf`. Garder les variables XDG précédentes. Rétablir `.env.local` sans surcharge des ports. L’adresse de boucle locale est obligatoire, y compris pour les comptes synthétiques.
 
 ```sh
 unset MM_LOCAL_PORT APP_URL
@@ -172,4 +172,24 @@ for url in http://127.0.0.1:3013/ http://127.0.0.1:3000/ http://127.0.0.1:3000/a
 do
   curl -sS -D - -o /dev/null "$url" | grep -Ei 'HTTP/|^cache-control:|^vary:|^x-nextjs-cache:|^X-Robots-Tag:'
 done
+```
+### Compléments et répétition
+
+Deux séquences de référence ont dépassé le délai de 15 secondes sur leur première page, mobile Premium direct au passage 1 et ordinateur connecté sur le site public au passage 7. Le banc a conservé les délais dépassés et les étapes non atteintes. Par prudence, `series.mjs` annote également les observations à chaud correspondantes `cache-unconfirmed` et garde leurs valeurs brutes. Elles sont exclues des quantiles. Deux passages complémentaires conservent le même appariement et les mêmes règles, chacun avec ses comptes jetables. Une nouvelle série complète est séparée de la première pour contrôler les alertes. Les numéros 11 et 12 des compléments identifient les lancements additionnels. Les chemins `joint-*` contiennent encore les clés de corrélation éphémères et restent hors Git.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 1 --out ../work/extra --scenario fresh,heavy --profile mobile --paired --shots
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 1 --out ../work/extraPc --scenario guest,connected --profile desktop --paired --shots
+node scripts/perf/series.mjs ../work/joint-a.jsonl ../work/final/before.jsonl ../work/extra/before.jsonl ../work/extraPc/before.jsonl
+node scripts/perf/series.mjs ../work/joint-b.jsonl ../work/final/after.jsonl ../work/extra/after.jsonl ../work/extraPc/after.jsonl
+node scripts/perf/server.mjs ../work/joint-a.jsonl ../work/ab-ref docs/performance/avant.jsonl
+node scripts/perf/server.mjs ../work/joint-b.jsonl ../work/after-start docs/performance/apres.jsonl
+pnpm bench:compare docs/performance/avant.jsonl docs/performance/apres.jsonl docs/performance/comparaison.md > ../work/joint.json
+
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/repeat --profile mobile,desktop --paired --shots
+node scripts/perf/series.mjs ../work/repeat-a.jsonl ../work/repeat/before.jsonl
+node scripts/perf/series.mjs ../work/repeat-b.jsonl ../work/repeat/after.jsonl
+node scripts/perf/server.mjs ../work/repeat-a.jsonl ../work/ab-ref docs/performance/controle-avant.jsonl
+node scripts/perf/server.mjs ../work/repeat-b.jsonl ../work/after-start docs/performance/controle-apres.jsonl
+pnpm bench:compare docs/performance/controle-avant.jsonl docs/performance/controle-apres.jsonl docs/performance/controle.md > ../work/repeat.json
 ```
