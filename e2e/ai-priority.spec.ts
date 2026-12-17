@@ -113,7 +113,7 @@ test("Paco · accord explicite, proposition IA en premier, aucun envoi automatiq
 
     await page.goto("/app/paco");
     await page
-      .getByRole("textbox", { name: "Ta question" })
+      .getByRole("textbox", { name: "Message" })
       .fill("Où regarder pour tourner ?");
     expect(calls).toEqual([]);
     await button("Envoyer à Paco").click();

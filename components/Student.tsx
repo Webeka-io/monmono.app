@@ -187,13 +187,15 @@ export function StudentProvider({
 }) {
   const path = usePathname();
   const onRoad = path === "/app/progression";
+  const inChat = path === "/app/paco";
+  const standalone = onRoad || inChat;
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
   const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
   // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
   useEffect(() => {
-    if (welcome || onRoad) return;
+    if (welcome || standalone) return;
     try {
       const pending = sessionStorage.getItem("monmono-import-offer");
       if (pending === initial.userId) {
@@ -206,7 +208,7 @@ export function StudentProvider({
     } catch {
       /* Le stockage navigateur est facultatif. */
     }
-  }, [welcome, onRoad, initial.userId]);
+  }, [welcome, standalone, initial.userId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -359,7 +361,7 @@ export function StudentProvider({
     <Context.Provider
       value={{ ...current, firstLessonId, save, busy, attempt }}
     >
-      <div className="student">
+      <div className={inChat ? "student paco-shell" : "student"}>
         {welcome ? (
           <div className="bar">
             <Brand />
@@ -370,14 +372,14 @@ export function StudentProvider({
         ) : (
           !onRoad && <Navigation path={path} />
         )}
-        <main className={onRoad ? undefined : layout}>
-          {!onRoad && error && (
+        <main className={standalone ? undefined : layout}>
+          {!standalone && error && (
             <p className="panel" role="alert">
               {error}
             </p>
           )}
-          {!onRoad && <Invitation />}
-          {welcome || onRoad ? (
+          {!standalone && <Invitation />}
+          {welcome || standalone ? (
             children
           ) : (
             <ReminderProvider userId={current.userId} offer={offer}>

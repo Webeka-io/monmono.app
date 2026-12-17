@@ -30,11 +30,12 @@ export async function GET(req: Request) {
     );
     return json({
       conversationId: account.userId,
-      messages: messages.map(({ id, role, status, content }) => ({
+      messages: messages.map(({ id, role, status, content, created_at }) => ({
         id,
         role,
         status,
         content,
+        created_at,
       })),
       configured: !!gatewaySettings("chat") && (await availability()).text,
     });

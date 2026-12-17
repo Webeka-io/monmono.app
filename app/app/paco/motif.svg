@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="338" height="304" viewBox="0 0 338 304" fill="none" stroke="#ad8054" stroke-opacity=".135" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+ <defs>
+  <g id="cone"><path d="M-11 11 -3-12Q0-16 3-12L11 11M-8 2H8M-5-5H5M-13 11H13Q16 11 15 15H-15Q-16 11-13 11Z"/></g>
+  <g id="car"><path d="M-15 9v-9l4-9q1-3 5-3H6q4 0 5 3l4 9v9h-30M-14-2h28m-28 1-4-3m32 3 4-3M-14 9v4h5V9M14 9v4H9V9M-10 3h4m12 0h4"/></g>
+  <g id="steer"><circle r="16"/><circle r="4"/><path d="M-16 0q16-10 32 0m-31 4q12-1 12 11M15 4Q3 3 3 15"/></g>
+  <g id="pin"><path d="M0 14Q-11 2-11-3A11 11 0 0 1 11-3Q11 2 0 14Z"/><circle cy="-3" r="4"/></g>
+  <g id="spark"><path d="M0-8Q1-1 7 0Q1 1 0 8Q-1 1-7 0Q-1-1 0-8Z"/></g>
+  <g id="light"><rect x="-7" y="-16" width="14" height="32" rx="6"/><circle cy="-9" r="2.7"/><circle r="2.7"/><circle cy="9" r="2.7"/></g>
+ </defs>
+ <use href="#cone" transform="translate(36 31) rotate(-17)"/>
+ <use href="#car" transform="translate(175 66) rotate(14)"/>
+ <use href="#pin" transform="translate(266 31) rotate(14)"/>
+ <use href="#steer" transform="translate(67 168) rotate(-20)"/>
+ <use href="#light" transform="translate(303 175) rotate(19)"/>
+ <use href="#cone" transform="translate(197 212) rotate(15) scale(.86)"/>
+ <use href="#car" transform="translate(91 262) rotate(-15) scale(.87)"/>
+ <use href="#steer" transform="translate(280 264) rotate(17) scale(.9)"/>
+ <use href="#spark" transform="translate(96 75)"/>
+ <use href="#spark" transform="translate(218 106) scale(.8)"/>
+ <use href="#spark" transform="translate(26 239) scale(.9)"/>
+ <use href="#spark" transform="translate(154 277)"/>
+ <use href="#spark" transform="translate(316 48) scale(.7)"/>
+ <use href="#spark" transform="translate(124 190) scale(.75)"/>
+ <path d="M112 20q26 20 57-1m97 33c-12 37 44 26 40 56s-61 8-59 46m-241-30c22-21 25-2 53-11m50 10c34-32 73 12 45 18s-17-31 24-19 54 46 20 53M83 226q25-24 64 6t86 20" stroke-dasharray="4 7"/>
+ <g transform="translate(125 129) rotate(12)"><path d="M-14 10 0-14 14 10Z M0-4v5m0 4v.5"/></g>
+ <path d="M243 198h17l-5-5m5 5-5 5M24 288l12-10m-6 15 10-9m-19-3 8-7M222 17l-9 10m3-12-9 9"/>
+</svg>

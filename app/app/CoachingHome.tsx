@@ -105,7 +105,7 @@ function NextLessonCard() {
           {reminder} Prépare ton point à observer.
         </p>
       )}
-      <Link className="link" href="/app/paco#preparation">
+      <Link className="link" href="/app/preparation">
         Préparer ma leçon <ChevronRight size={17} />
       </Link>
     </section>
@@ -244,8 +244,8 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
             </Link>
           ) : (
             !recommended && (
-              <Link className="secondary" href="/app/paco#preparation">
-                Préparer ma question · 2 min
+              <Link className="secondary" href="/app/preparation">
+                Préparer ma leçon · 2 min
               </Link>
             )
           )}

@@ -64,15 +64,27 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await page.getByLabel("Adresse e-mail").fill(email);
     await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Me connecter" }).click();
-    await expect(
-      page.getByText("La conversation IA est indisponible.", { exact: false }),
-    ).toBeVisible();
-    await page.getByText("Réponses sans IA").click();
-    await page
-      .getByRole("button", { name: "Combien d’heures ai-je déclaré ?" })
-      .click();
+    await expect(page.getByText("Mode limité")).toBeVisible();
+    await expect(page.getByText("Préparer ma question à l’écrit")).toHaveCount(
+      0,
+    );
+    const chatPosts: string[] = [];
+    page.on("request", (r) => {
+      if (r.url().endsWith("/api/chat") && r.method() === "POST")
+        chatPosts.push(r.url());
+    });
+    const composer = page.getByRole("textbox", {
+      name: "Message",
+      exact: true,
+    });
+    await composer.fill("Combien d’heures ai-je déclaré ?");
+    await composer.press("Enter");
     await expect(page.getByText(/aucune durée dans ton suivi/)).toBeVisible();
-    await page.getByText("Ajouter à mon suivi").click();
+    expect(chatPosts).toHaveLength(0);
+    await page
+      .getByRole("button", { name: "Ajouter à mon suivi" })
+      .first()
+      .click();
     await page
       .getByLabel("Ce que je veux retenir")
       .fill("J’appréhende le giratoire.");
@@ -81,6 +93,7 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await expect(
       page.getByText("Élément ajouté à", { exact: false }),
     ).toBeVisible();
+    await page.goto("/app/preparation");
     await page.getByRole("button", { name: /préparé ma leçon/ }).click();
     await expect(page.getByText(/Préparation notée/)).toBeVisible();
     await page.reload();
@@ -116,7 +129,10 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
       sent++;
       return route.fulfill({ json: { text: "J’ai réussi à me garé." } });
     });
-    await page.getByRole("link", { name: "Faire mon débrief" }).click();
+    await page.getByRole("link", { name: "Retour à l’accueil" }).click();
+    await page
+      .getByRole("link", { name: "Je viens de finir ma leçon" })
+      .click();
     const record = page.getByRole("button", { name: "Enregistrer un vocal" });
     await expect(record).toBeVisible();
     await page.evaluate(() => {
@@ -222,9 +238,13 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
       });
     });
     await page.goto("/app/paco");
+    await page
+      .getByRole("button", { name: "Infos de la conversation" })
+      .click();
     await expect(page.getByText(/au moins 80/)).toBeVisible();
+    await page.getByRole("button", { name: "Fermer", exact: true }).click();
     const draft = page.getByRole("textbox", {
-      name: "Ta question",
+      name: "Message",
       exact: true,
     });
     await page

@@ -130,12 +130,21 @@ for (const free of [true, false]) {
         const log = page.getByRole("log");
         async function record() {
           await start.click();
-          await expect(page.getByRole("timer")).toContainText(/[1-9]\d* s/);
+          await expect(page.getByRole("timer")).toContainText(/0:0[1-9]/);
           await button("Arrêter").click();
-          await expect(preview).toHaveAttribute("src", /^blob:/);
+          await expect(preview).toBeVisible();
+          await expect(
+            page.locator("footer audio[data-vocal]"),
+          ).toHaveAttribute("src", /^blob:/);
+          await expect(
+            page.getByRole("slider", { name: "Position du vocal" }).last(),
+          ).toBeVisible();
         }
 
-        const draft = page.getByLabel("Ta question");
+        const draft = page.getByRole("textbox", {
+          name: "Message",
+          exact: true,
+        });
         await draft.fill("Ma question en cours");
         await start.click();
         await button("Annuler").click();
@@ -156,8 +165,18 @@ for (const free of [true, false]) {
         await button("Réessayer").click();
         await expect(log).toContainText(answer);
         await expect(log).toContainText(transcript);
-        await expect(replay).toHaveAttribute("src", /^blob:/);
-        await replay.evaluate((audio: HTMLAudioElement) => audio.play());
+        await expect(log.locator("audio[data-vocal]")).toHaveAttribute(
+          "src",
+          /^blob:/,
+        );
+        if (process.env.PACO_CHAT_SHOTS && !free)
+          await page.screenshot({
+            path: process.env.PACO_CHAT_SHOTS + "/paco-vocal.png",
+          });
+        await replay.click();
+        await expect(button("Mettre en pause")).toBeVisible();
+        await button("Mettre en pause").click();
+        await expect(replay).toBeVisible();
         expect(questions).toEqual([
           { id: expect.any(String), conversationId: user_id, text: transcript },
         ]);
@@ -169,6 +188,7 @@ for (const free of [true, false]) {
         await expect(log).toContainText(transcript);
         await expect(log.locator("audio")).toHaveCount(0);
         if (free) {
+          await button("Vocal indisponible").click();
           await expect(
             page.getByText("Ton essai unique a déjà été utilisé."),
           ).toBeVisible();

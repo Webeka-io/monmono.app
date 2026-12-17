@@ -1,170 +1,46 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarCheck, Check, Send } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EllipsisVertical, Mic, Send, Smile, X } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { CallButton } from "@/components/vocal/CallButton";
 import {
   PacoBalance,
-  aiReady,
+  exhaustedMessage,
   quotaReached,
   refreshBalances,
   usePacoQuotas,
 } from "@/components/PacoBalance";
 import { ActivatePaco } from "@/components/PacoConsent";
-import { Voice, VoicePlayer } from "@/components/Voice";
-import { frenchDate, today, type Note } from "@/lib/model";
+import { Voice } from "@/components/Voice";
+import { today, type Note } from "@/lib/model";
+import { detectSkill } from "@/lib/coach";
+import { localReply } from "./local-reply";
 import {
-  observedPoint,
-  previousSuccess,
-  lessonReminder,
-} from "@/lib/v2/coaching";
-import { activeGoal, detectSkill, priority } from "@/lib/coach";
+  Avatar,
+  Bubble,
+  Sheet,
+  type ChatMessage,
+  type Notice,
+} from "./Messages";
+import styles from "./chat.module.css";
 import { skills, skillList, type Skill } from "@/lib/catalog";
 import { type ChatEvent, guard } from "@/lib/ai/safety";
 
-type ChatMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-  status: "pending" | "interrupted" | "complete";
-  uncertain?: boolean;
-  clip?: Blob;
-};
 type Turn = { id: string; text: string; clip?: Blob };
-type Notice = NonNullable<ReturnType<typeof guard>>;
 const maxQuestion = 1200;
 
 export default function PacoPage() {
   const { userId } = useStudent();
-  return (
-    <div className="stack narrow">
-      <div className="row">
-        <span className="tw:size-[72px] tw:overflow-hidden tw:rounded-full tw:border-3 tw:border-solid tw:border-(--orange) tw:bg-(--cyan)">
-          <Image
-            src="/monmono/paco-conseil.webp"
-            unoptimized
-            width={168}
-            height={112}
-            alt=""
-            className="tw:block tw:h-auto tw:origin-top tw:scale-[2.4]"
-          />
-        </span>
-        <div>
-          <span className="eyebrow">Mon coach IA</span>
-          <h1>Parle à Paco</h1>
-        </div>
-      </div>
-      <div className="row">
-        <Link href="/app/debrief" className="secondary">
-          Faire mon débrief <ArrowRight size={16} />
-        </Link>
-        <a href="#preparation" className="link">
-          Préparer ma leçon
-        </a>
-      </div>
-      <Conversation key={userId} />
-      <Preparation />
-    </div>
-  );
-}
-
-function Preparation() {
-  const { data, save, userId, attempts, plan } = useStudent();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
-  const goal = activeGoal(data);
-  const previous = previousSuccess(data);
-  const reminder = lessonReminder(data, today());
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
-  const date = data.profile.nextLesson;
-  const next = plan === "free" ? goal : priority(data, attempts, today());
-  return (
-    <section id="preparation" className="panel stack tw:scroll-mt-24">
-      <div className="row">
-        <CalendarCheck aria-hidden />
-        <h2>Préparer ma leçon</h2>
-      </div>
-      <p>{next?.goal || "Choisis une situation à revoir avec ton moniteur."}</p>
-      {plan !== "free" && next && (
-        <>
-          {date && date >= today() && (
-            <small className="muted">
-              {reminder || "Leçon du " + frenchDate(date)}
-            </small>
-          )}
-          <div className="quote">
-            <b>Le point à observer</b>
-            <p>{observedPoint(next.skill)}</p>
-          </div>
-          {previous && (
-            <div>
-              <b>Ta réussite du {frenchDate(previous.date)}</b>
-              <p>{previous.text}</p>
-            </div>
-          )}
-        </>
-      )}
-      <span className="eyebrow">À demander au moniteur</span>
-      <strong>
-        {next?.question ||
-          "Que puis-je observer à la prochaine leçon pour repérer mes progrès ?"}
-      </strong>
-      {plan !== "free" && date && date >= today() && (
-        <label>
-          <input
-            type="checkbox"
-            checked={optimistic ?? data.lessonReminder === date}
-            disabled={pending}
-            onChange={async (e) => {
-              setOptimistic(e.target.checked);
-              setPending(true);
-              setError(
-                !(await save({
-                  ...data,
-                  lessonReminder: e.target.checked ? date : undefined,
-                })),
-              );
-              setOptimistic(null);
-              setPending(false);
-            }}
-          />
-          Me le rappeler sur l’accueil la veille et le jour de la leçon
-        </label>
-      )}
-      {data.prepared && (
-        <p role="status">
-          <Check size={16} /> Préparation notée le {frenchDate(data.prepared)}.
-        </p>
-      )}
-      {plan !== "free" && data.prepared !== today() && (
-        <button
-          className="secondary"
-          disabled={pending}
-          onClick={async () => {
-            setPending(true);
-            setError(
-              !(await save(
-                { ...data, prepared: today() },
-                "preparation",
-                goal?.id || userId,
-              )),
-            );
-            setPending(false);
-          }}
-        >
-          J’ai préparé ma leçon
-        </button>
-      )}
-      {error && <p role="alert">Préparation non enregistrée. Réessaie.</p>}
-    </section>
-  );
+  return <Conversation key={userId} />;
 }
 
 function Conversation() {
   const { data, userId, voiceEnabled } = useStudent();
+  const [info, setInfo] = useState(false);
+  const [emojis, setEmojis] = useState(false);
+  const follow = useRef(true);
   const [dictating, setDictating] = useState(false);
   const writing = useRef<HTMLTextAreaElement>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -183,7 +59,11 @@ function Conversation() {
   const quotas = usePacoQuotas(userId);
   const enabled =
     configured && data.profile.ai && quotas?.chat.configured === true;
-  const empty = quotaReached(quotas?.chat);
+  const empty = enabled && quotaReached(quotas?.chat);
+  const waiting = (configured === null && !error) || quotas === undefined;
+  const needsConsent =
+    configured && !data.profile.ai && quotas?.chat.configured === true;
+  const ready = !!enabled && !empty;
   const stop = !!notice?.stop;
 
   useEffect(() => {
@@ -203,10 +83,10 @@ function Conversation() {
         }
       })
       .catch(() => {
-        if (!request.signal.aborted)
-          setError(
-            "Fil indisponible. Recharge la page ou continue avec un débrief manuel.",
-          );
+        if (!request.signal.aborted) {
+          setConfigured(false);
+          setError("Historique indisponible. Recharge la page pour réessayer.");
+        }
       });
     return () => {
       request.abort();
@@ -214,10 +94,48 @@ function Conversation() {
     };
   }, [userId]);
 
+  // Keep the thread in place when the student scrolls back during a reply.
+  useLayoutEffect(() => {
+    const field = writing.current;
+    if (field) {
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + "px";
+    }
+    const log = last.current;
+    if (log && follow.current) log.scrollTop = log.scrollHeight;
+  }, [messages, draft, pending, dictating, emojis, error, saved, notice]);
+
   useEffect(() => {
-    if (last.current && messages.length)
-      last.current.scrollTop = last.current.scrollHeight;
-  }, [messages]);
+    const log = last.current;
+    if (!log) return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) log.scrollTop = log.scrollHeight;
+    });
+    observer.observe(log);
+    // Mobile keyboards often shrink only the visual viewport, not 100dvh.
+    const viewport = window.visualViewport;
+    const shell = log.closest<HTMLElement>(".paco-shell");
+    function resize() {
+      if (!shell || !viewport) return;
+      if (viewport.scale === 1 && viewport.height < window.innerHeight - 80) {
+        shell.style.setProperty("--chat-height", viewport.height + "px");
+        shell.style.setProperty("--chat-top", viewport.offsetTop + "px");
+      } else {
+        shell.style.removeProperty("--chat-height");
+        shell.style.removeProperty("--chat-top");
+      }
+    }
+    resize();
+    viewport?.addEventListener("resize", resize);
+    viewport?.addEventListener("scroll", resize);
+    return () => {
+      observer.disconnect();
+      viewport?.removeEventListener("resize", resize);
+      viewport?.removeEventListener("scroll", resize);
+      shell?.style.removeProperty("--chat-height");
+      shell?.style.removeProperty("--chat-top");
+    };
+  }, []);
 
   function review(turn: Turn) {
     setNote(turn);
@@ -252,7 +170,9 @@ function Conversation() {
 
   async function ask(turn: Turn) {
     if (
+      waiting ||
       empty ||
+      stop ||
       sending.current ||
       !turn.text.trim() ||
       turn.text.length > maxQuestion
@@ -261,38 +181,70 @@ function Conversation() {
     const { id, text } = turn;
     // Suspend interaction even if the device has gone offline. The server
     // repeats this check for every client before contacting a provider.
+    setEmojis(false);
+    setSaved(false);
+    follow.current = true;
     const caution = guard(text);
     if (caution?.stop || caution?.rejected) {
       setNotice(caution);
       return;
     }
+    const stamp = new Date().toISOString();
     const controller = new AbortController();
     sending.current = controller;
     setPending(true);
     setRetry(turn);
     setNewRequest(false);
-    setDraft(text);
+    setDraft("");
     setError("");
     setNotice(null);
     let answer = "";
-    function render(status: ChatMessage["status"]) {
+    const previousTurn = messages.filter((m) => m.id === id);
+    function restore() {
+      setMessages((previous) => [
+        ...previous.filter((m) => m.id !== id),
+        ...previousTurn,
+      ]);
+      setDraft(text);
+    }
+    function render(status: ChatMessage["status"], source?: Notice["source"]) {
+      const content = answer;
       setMessages((previous) => [
         ...previous.filter((m) => m.id !== id),
         {
           id,
           role: "user",
-          status: "complete",
+          status: status === "pending" ? "pending" : "complete",
           content: text,
           clip: turn.clip,
+          local: !enabled,
+          created_at:
+            previousTurn.find((m) => m.role === "user")?.created_at ?? stamp,
         },
         {
           id,
           role: "assistant",
           status,
-          content: answer,
+          content,
+          source,
+          created_at: stamp,
           uncertain: status === "interrupted",
         },
       ]);
+    }
+    render("pending");
+    if (!enabled) {
+      // Keep local messages on this page. The short pause separates the two
+      // bubbles, and never queues a request for when connectivity returns.
+      const reply = localReply(text, data);
+      await new Promise((resolve) => setTimeout(resolve, 520));
+      if (controller.signal.aborted) return;
+      answer = reply.text;
+      render("complete", reply.source);
+      sending.current = null;
+      setRetry(null);
+      setPending(false);
+      return;
     }
     try {
       const response = await fetch("/api/chat", {
@@ -304,6 +256,7 @@ function Conversation() {
       if (response.headers.get("content-type")?.includes("application/json")) {
         const result = await response.json();
         if (!response.ok) {
+          restore();
           if (response.status === 409 && result.code === "duplicate") {
             const check = await fetch("/api/chat", {
               headers: { "x-student": userId },
@@ -330,7 +283,14 @@ function Conversation() {
           return;
         }
         if (result.notice) {
-          setNotice(result.notice);
+          if (result.notice.stop || result.notice.rejected) {
+            restore();
+            setNotice(result.notice);
+          } else {
+            answer = result.notice.text;
+            render("complete", result.notice.source);
+            setRetry(null);
+          }
           return;
         }
         if (!result.answer) throw new Error();
@@ -342,7 +302,6 @@ function Conversation() {
           .getReader();
         let buffer = "";
         let done = false;
-        render("pending");
         while (!done) {
           const chunk = await reader.read();
           if (chunk.done) throw new Error();
@@ -364,7 +323,9 @@ function Conversation() {
       setDraft("");
       setRetry(null);
     } catch {
+      if (controller.signal.aborted) return;
       render("interrupted");
+      setDraft(text);
       setError(
         "Échange interrompu. Si une réponse a commencé, elle reste décomptée. Ton texte est conservé ici.",
       );
@@ -375,67 +336,98 @@ function Conversation() {
     }
   }
 
+  function send() {
+    if (dictating || pending || draft.length > maxQuestion) return;
+    const text = draft.trim();
+    void ask(retry?.text === text ? retry : { id: crypto.randomUUID(), text });
+  }
+
+  const presence = waiting
+    ? "Connexion…"
+    : ready
+      ? "Coach IA · En ligne"
+      : empty
+        ? "Limite atteinte"
+        : "Mode limité";
+  const sendingNow = draft.trim().length > 0;
+  const microphone = ready && !pending && !stop;
+  const hint = quotas?.chat.warning || quotas?.transcribe.warning;
+  const lastMessage = messages.at(-1);
   return (
-    <section className="panel stack">
-      <h2>Notre discussion</h2>
-      {voiceEnabled && !stop && !pending && !dictating && (
-        <div className="row">
+    <section className={styles.chat} aria-label="Conversation avec Paco">
+      <header className={styles.header}>
+        <div className={styles.toolbar}>
+          <Avatar />
+          <div className={styles.identity}>
+            <h1>Paco</h1>
+            <span data-online={ready}>{presence}</span>
+          </div>
+          {voiceEnabled && !stop && !pending && !dictating && (
+            <CallButton
+              label="Appeler"
+              className={styles.call}
+              target={{ mode: "question" }}
+              onText={(summary) => {
+                if (summary)
+                  setDraft((previous) =>
+                    [previous, summary].filter(Boolean).join("\n"),
+                  );
+                requestAnimationFrame(() => writing.current?.focus());
+              }}
+            />
+          )}
           <button
             type="button"
-            className="link"
-            onClick={() => writing.current?.focus()}
+            className={styles.icon}
+            data-warning={!!hint}
+            aria-label="Infos de la conversation"
+            aria-haspopup="dialog"
+            onClick={() => setInfo(true)}
           >
-            Écrire
+            <EllipsisVertical size={23} aria-hidden />
           </button>
-          <CallButton
-            label="Appeler"
-            target={{ mode: "question" }}
-            onText={(summary) => {
-              if (summary)
-                setDraft((previous) =>
-                  [previous, summary].filter(Boolean).join("\n"),
-                );
-              requestAnimationFrame(() => writing.current?.focus());
-            }}
-          />
         </div>
-      )}
-      {configured && !data.profile.ai && aiReady(quotas?.chat) ? (
-        <ActivatePaco
-          onActivated={() =>
-            requestAnimationFrame(() => writing.current?.focus())
-          }
-        />
-      ) : configured === false ||
-        quotas?.chat.configured === false ||
-        quotas === null ? (
-        <p role="status">
-          La conversation IA est indisponible. Tu peux préparer ta leçon ou{" "}
-          <Link href="/app/debrief" className="link">
-            faire un bilan manuel
-          </Link>
-          .
-        </p>
-      ) : (configured === null || quotas === undefined) && !error ? (
-        <p role="status">Chargement du fil…</p>
-      ) : null}
-      {!!messages.length && (
-        <div
-          ref={last}
-          className="stack tw:max-h-[46dvh] tw:overflow-y-auto tw:p-1"
-          role="log"
-          tabIndex={0}
-          aria-label="Messages récents"
-        >
-          {messages.map((m) => (
-            <PacoMessage
+      </header>
+
+      <div
+        className={styles.log}
+        ref={last}
+        role="log"
+        tabIndex={0}
+        aria-label="Messages récents"
+        aria-relevant="additions text"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          follow.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 48;
+        }}
+      >
+        <div className={styles.thread}>
+          {!waiting && messages.length === 0 && !error && (
+            <Bubble
+              message={{
+                id: "welcome",
+                role: "assistant",
+                status: "complete",
+                content: ready
+                  ? "Salut ! 👋 Comment s’est passée ta dernière leçon ?"
+                  : "Salut ! 👋 Tu veux qu’on regarde tes heures de conduite ou les points à l’examen ?",
+              }}
+            />
+          )}
+          {messages.map((m, i) => (
+            <Bubble
               key={m.id + m.role}
               message={m}
+              previous={messages[i - 1]}
+              generating={pending && m === lastMessage}
               onReview={
-                stop ? undefined : () => review({ id: m.id, text: m.content })
+                stop || m.status === "pending"
+                  ? undefined
+                  : () => review({ id: m.id, text: m.content })
               }
               onRetry={
-                enabled && !empty && !pending && !stop && !draft && !dictating
+                ready && !pending && !stop && !draft && !dictating
                   ? () => {
                       const question = messages.find(
                         (q) => q.id === m.id && q.role === "user",
@@ -454,205 +446,231 @@ function Conversation() {
               }
             />
           ))}
+          {notice && (
+            <p className={styles.feedback} role="status">
+              {notice.text}
+              {notice.source && (
+                <>
+                  {" "}
+                  <a
+                    href={notice.source.url}
+                    className="link"
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Fiche officielle · {notice.source.id}
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+          {saved && (
+            <p className={styles.feedback} role="status">
+              Élément ajouté à{" "}
+              <Link href="/app/suivi" className="link">
+                mon suivi
+              </Link>
+              .
+            </p>
+          )}
         </div>
+      </div>
+      {!stop && (
+        <footer className={styles.footer}>
+          <div className={styles.controls}>
+            {error && <p role="alert">{error}</p>}
+            {empty && quotas && (
+              <p role="status">{exhaustedMessage(quotas.chat)}</p>
+            )}
+            {newRequest && (
+              <p role="status">
+                La réponse a été interrompue. Un nouvel envoi utilisera une
+                autre question.
+              </p>
+            )}
+            {draft.length > maxQuestion && (
+              <p role="alert">Raccourcis ton message à 1 200 caractères.</p>
+            )}
+            {emojis && !dictating && (
+              <div className={styles.emojis} role="group" aria-label="Émojis">
+                {[
+                  "🙂",
+                  "😅",
+                  "😂",
+                  "🥳",
+                  "😬",
+                  "😎",
+                  "👍",
+                  "👏",
+                  "💪",
+                  "🙏",
+                  "🚗",
+                  "🚦",
+                ].map((emoji) => (
+                  <button
+                    type="button"
+                    key={emoji}
+                    disabled={draft.length + emoji.length > maxQuestion}
+                    onClick={() => {
+                      const field = writing.current!;
+                      const pos = field.selectionStart;
+                      setDraft(
+                        draft.slice(0, pos) +
+                          emoji +
+                          draft.slice(field.selectionEnd),
+                      );
+                      setEmojis(false);
+                      requestAnimationFrame(() => {
+                        field.focus();
+                        field.setSelectionRange(
+                          pos + emoji.length,
+                          pos + emoji.length,
+                        );
+                      });
+                    }}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+            <form
+              className={styles.composer}
+              data-recording={dictating}
+              onSubmit={(e) => {
+                e.preventDefault();
+                send();
+              }}
+            >
+              <div className={styles.field}>
+                <button
+                  className={styles.icon}
+                  type="button"
+                  aria-label="Émojis"
+                  aria-expanded={emojis}
+                  disabled={pending || waiting}
+                  onClick={() => setEmojis(!emojis)}
+                >
+                  {emojis ? (
+                    <X size={21} aria-hidden />
+                  ) : (
+                    <Smile size={23} aria-hidden />
+                  )}
+                </button>
+                <textarea
+                  ref={writing}
+                  aria-label="Message"
+                  placeholder="Message"
+                  autoComplete="off"
+                  rows={1}
+                  maxLength={maxQuestion}
+                  value={draft}
+                  enterKeyHint="send"
+                  disabled={waiting}
+                  readOnly={pending || dictating}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      !event.shiftKey &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      send();
+                    }
+                  }}
+                  onFocus={() => setEmojis(false)}
+                  onChange={(event) => setDraft(event.target.value)}
+                />
+              </div>
+              {microphone ? (
+                <Voice
+                  quotas={quotas}
+                  onActive={setDictating}
+                  onText={handleTranscript}
+                  chat={{ hasDraft: !!draft.trim(), onSend: handleTranscript }}
+                />
+              ) : (
+                <button
+                  className={styles.mic}
+                  type="button"
+                  aria-label="Disponibilité des vocaux"
+                  disabled={waiting || pending}
+                  aria-haspopup="dialog"
+                  onClick={() => setInfo(true)}
+                >
+                  <Mic size={22} aria-hidden />
+                </button>
+              )}
+              {sendingNow && !dictating && (
+                <button
+                  className={styles.send}
+                  type="submit"
+                  aria-label={
+                    retry?.text === draft.trim()
+                      ? "Réessayer"
+                      : "Envoyer à Paco"
+                  }
+                  disabled={
+                    !!empty || waiting || pending || draft.length > maxQuestion
+                  }
+                >
+                  <Send size={21} aria-hidden />
+                </button>
+              )}
+            </form>
+          </div>
+        </footer>
       )}
-      {notice && (
-        <p role="status">
-          {notice.text}
-          {notice.source && (
+      {info && (
+        <Sheet title="Paco · Coach IA" close={() => setInfo(false)}>
+          {needsConsent ? (
+            <ActivatePaco onActivated={() => setInfo(false)} />
+          ) : !enabled ? (
+            <p>
+              Le chat IA et les vocaux sont indisponibles pour le moment. En
+              mode limité, Paco peut retrouver les dates et les heures que tu as
+              renseignées et répondre à certaines questions sur le permis. Ces
+              échanges restent sur cette page.
+            </p>
+          ) : null}
+          {enabled && (
             <>
-              {" "}
-              <a
-                href={notice.source.url}
-                className="link"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Fiche officielle · {notice.source.id}
-              </a>
+              <p>
+                Chaque réponse de Paco utilise une question. Un vocal utilise
+                aussi une dictée. Tu peux écouter le son sur cette page. Seul le
+                texte reste dans ton historique.
+              </p>
+              <PacoBalance quotas={quotas} resource="chat" />
+              <PacoBalance quotas={quotas} resource="transcribe" />
             </>
           )}
-        </p>
-      )}
-      {!enabled && !stop && (
-        <label>
-          Préparer ma question à l’écrit
-          <textarea
-            ref={writing}
-            rows={3}
-            value={draft}
-            maxLength={maxQuestion}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <small>Ce texte reste sur cette page, sans envoi.</small>
-          {draft.length > maxQuestion && (
-            <span role="alert">Raccourcis ta question à 1 200 caractères.</span>
-          )}
-        </label>
-      )}
-      {enabled && !stop && (
-        <form
-          className="stack"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (dictating) return;
-            const text = draft.trim();
-            void ask(
-              retry?.text === text ? retry : { id: crypto.randomUUID(), text },
-            );
-          }}
-        >
-          <PacoBalance quotas={quotas} resource="chat" />
-          {newRequest && (
-            <p role="status">
-              La réponse a été interrompue. Si elle avait commencé, elle reste
-              décomptée. Un nouvel envoi utilisera une autre question.
-            </p>
-          )}
-          {empty && (
-            <p>
-              Ton texte reste ici. Tu peux toujours préparer ta leçon ou
-              consulter les réponses sans IA.
-            </p>
-          )}
-          <label>
-            Ta question
-            <textarea
-              ref={writing}
-              disabled={pending}
-              readOnly={dictating}
-              rows={3}
-              value={draft}
-              maxLength={maxQuestion}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Comment aborder ma prochaine leçon ?"
-            />
-          </label>
-          <small className="muted">
-            Une réponse de Paco utilise une question. À l’arrêt uniquement.
-            Évite les noms et coordonnées. Paco peut se tromper. Vérifie avec
-            ton moniteur.
-          </small>
-          {!pending && !empty && (
-            <Voice
-              quotas={quotas}
-              onActive={setDictating}
-              onText={handleTranscript}
-              chat={{
-                hasDraft: !!draft.trim(),
-                onSend: handleTranscript,
-              }}
-            />
-          )}
-          {draft.length > maxQuestion && (
-            <p role="alert">Raccourcis ta question à 1 200 caractères.</p>
-          )}
-          {!dictating && (
-            <button
-              className="primary"
-              type="submit"
-              disabled={
-                empty || pending || !draft.trim() || draft.length > maxQuestion
-              }
-            >
-              <Send size={16} />
-              {pending
-                ? "Paco réfléchit…"
-                : retry?.text === draft.trim()
-                  ? "Réessayer"
-                  : "Envoyer à Paco"}
-            </button>
-          )}
-        </form>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {!stop && (
-        <details>
-          <summary>Réponses sans IA</summary>
-          <div className="stack">
-            {[
-              "Combien de points pour les questions ?",
-              "Combien pour réussir le permis ?",
-              "Combien d’heures ai-je déclaré ?",
-            ].map((q) => (
-              <button
-                type="button"
-                className="link"
-                key={q}
-                disabled={pending}
-                onClick={() => setNotice(guard(q, undefined, Date.now(), data))}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        </details>
+          <p>
+            Écris à l’arrêt, en sécurité. Évite les noms et coordonnées. Vérifie
+            les conseils de Paco avec ton moniteur.
+          </p>
+          <Link className="link" href="/app/parametres">
+            Paramètres de Paco
+          </Link>
+          <Link className="link" href="/confidentialite">
+            Confidentialité
+          </Link>
+        </Sheet>
       )}
       {note && !stop && (
-        <ReviewNote
-          key={note.id}
-          inputRef={reviewText}
-          note={note}
-          close={(ok) => {
-            setSaved(ok);
-            setNote(null);
-          }}
-        />
-      )}
-      {saved && (
-        <p role="status">
-          Élément ajouté à{" "}
-          <Link href="/app/suivi" className="link">
-            mon suivi
-          </Link>
-          .
-        </p>
+        <Sheet title="Ajouter à mon suivi" close={() => setNote(null)}>
+          <ReviewNote
+            key={note.id}
+            inputRef={reviewText}
+            note={note}
+            close={(ok) => {
+              setSaved(ok);
+              setNote(null);
+              follow.current = true;
+            }}
+          />
+        </Sheet>
       )}
     </section>
-  );
-}
-
-function PacoMessage({
-  message: m,
-  onReview,
-  onRetry,
-}: {
-  message: ChatMessage;
-  onReview?: () => void;
-  onRetry?: () => void;
-}) {
-  const mine = m.role === "user";
-  return (
-    <div className={mine ? "quote tw:ml-8" : "tw:mr-8 tw:p-2"}>
-      <span className="eyebrow">
-        {mine ? (m.clip ? "Moi · Vocal" : "Moi") : "Paco · IA"}
-      </span>
-      {mine && m.clip && (
-        <div className="tw:my-2">
-          <VoicePlayer clip={m.clip} label="Réécouter mon vocal" />
-        </div>
-      )}
-      <p className="tw:whitespace-pre-wrap tw:break-words">{m.content}</p>
-      {mine && onReview && (
-        <button className="link" onClick={onReview}>
-          Ajouter à mon suivi
-        </button>
-      )}
-      {!mine && m.status !== "complete" && (
-        <p className="muted">
-          {m.status === "interrupted"
-            ? "Réponse interrompue."
-            : "Réponse en attente."}
-          {onRetry && (
-            <button className="link" onClick={onRetry}>
-              {m.status === "interrupted" && !m.uncertain
-                ? "Préparer un nouvel envoi"
-                : "Reprendre"}
-            </button>
-          )}
-        </p>
-      )}
-    </div>
   );
 }
 

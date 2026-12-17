@@ -133,7 +133,7 @@ export function internalPath(next: unknown) {
   )
     return next;
   return typeof next === "string" &&
-    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|suivi|parametres|entrainement(?:\/(?:[a-zA-Z0-9_-]+|programme\/C[1-4]\.[1-9]))?))?)$/.test(
+    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|preparation|progression|suivi|parametres|entrainement(?:\/(?:[a-zA-Z0-9_-]+|programme\/C[1-4]\.[1-9]))?))?)$/.test(
       next,
     )
     ? next

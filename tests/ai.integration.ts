@@ -210,7 +210,18 @@ test("API IA, Supabase et Next locaux, contrôles et indisponibilité sans prest
       (await (await request("quotas")).json()).chat.remaining,
       quota.chat.remaining,
     );
-    assert.equal((await (await request("chat")).json()).messages.length, 2);
+    const completedHistory = (await (await request("chat")).json()).messages;
+    assert.equal(completedHistory.length, 2);
+    for (const message of completedHistory) {
+      assert.deepEqual(Object.keys(message).sort(), [
+        "content",
+        "created_at",
+        "id",
+        "role",
+        "status",
+      ]);
+      assert.ok(Number.isFinite(Date.parse(message.created_at)));
+    }
   } finally {
     await admin.auth.admin.deleteUser(userId);
   }

@@ -1,9 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Mic, Send, Square, Trash2 } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import {
+  FilePenLine,
+  Mic,
+  Pause,
+  Play,
+  Send,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
+import styles from "./Voice.module.css";
 import {
   PacoBalance,
+  exhaustedMessage,
   quotaReached,
   refreshBalances,
   type usePacoQuotas,
@@ -47,7 +58,7 @@ export function Voice(props: Dictation) {
   return <RecordVoice key={userId} {...props} userId={userId} />;
 }
 
-export function VoicePlayer({ clip, label }: { clip: Blob; label: string }) {
+function useClip(clip: Blob) {
   const playback = useRef<HTMLAudioElement>(null);
   useEffect(() => {
     const audio = playback.current;
@@ -61,6 +72,13 @@ export function VoicePlayer({ clip, label }: { clip: Blob; label: string }) {
       URL.revokeObjectURL(url);
     };
   }, [clip]);
+  return playback;
+}
+
+type PlayerProps = { clip: Blob; label: string };
+
+function NativeVoicePlayer({ clip, label }: PlayerProps) {
+  const playback = useClip(clip);
   return (
     <audio
       controls
@@ -70,6 +88,209 @@ export function VoicePlayer({ clip, label }: { clip: Blob; label: string }) {
       className="tw:block tw:w-full"
     />
   );
+}
+
+const silent = Array<number>(36).fill(0);
+const durations = new WeakMap<Blob, number>();
+const waveforms = new WeakMap<Blob, Promise<number[]>>();
+
+// MediaRecorder WebM files can omit their duration. Decode locally once for
+// the preview and the sent bubble, keeping only the levels and elapsed time.
+function waveform(clip: Blob) {
+  const cached = waveforms.get(clip);
+  if (cached) return cached;
+  const levels = clip
+    .arrayBuffer()
+    .then(async (bytes) => {
+      const decoder = new OfflineAudioContext(1, 1, 16000);
+      const audio = await decoder.decodeAudioData(bytes);
+      durations.set(clip, audio.duration);
+      const samples = audio.getChannelData(0);
+      const span = samples.length / silent.length;
+      const values = silent.map((_, i) => {
+        let sum = 0;
+        const end = Math.floor((i + 1) * span);
+        for (let j = Math.floor(i * span); j < end; j++) sum += samples[j] ** 2;
+        return Math.sqrt(sum / span);
+      });
+      const peak = Math.max(0.001, ...values);
+      return values.map((value) => Math.sqrt(value / peak));
+    })
+    .catch(() => silent);
+  waveforms.set(clip, levels);
+  return levels;
+}
+
+function clock(seconds: number) {
+  return (
+    Math.floor(seconds / 60) +
+    ":" +
+    String(Math.floor(seconds % 60)).padStart(2, "0")
+  );
+}
+
+function pauseOthers(except?: HTMLAudioElement) {
+  for (const player of document.querySelectorAll<HTMLAudioElement>(
+    "audio[data-vocal]",
+  ))
+    if (player !== except && !player.paused) player.pause();
+}
+
+function Bars({ levels, played = 0 }: { levels: number[]; played?: number }) {
+  return (
+    <span className={styles.bars} aria-hidden>
+      {levels.map((level, index) => (
+        <span
+          key={index}
+          style={{
+            height: 3 + Math.round(21 * level),
+            opacity: index < played * levels.length ? 1 : 0.46,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+export function VoicePlayer({ clip, label }: PlayerProps) {
+  const playback = useClip(clip);
+  const [levels, setLevels] = useState(silent);
+  const [duration, setDuration] = useState(() => durations.get(clip) || 0);
+  const [position, setPosition] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let current = true;
+    void waveform(clip).then((values) => {
+      if (!current) return;
+      setLevels(values);
+      const measured = durations.get(clip);
+      if (measured) setDuration(measured);
+    });
+    return () => {
+      current = false;
+    };
+  }, [clip]);
+
+  const action = playing ? "Mettre en pause" : label;
+  const played = duration ? Math.min(1, position / duration) : 0;
+  const total = clock(duration ? Math.max(1, Math.round(duration)) : 0);
+  return (
+    <div className={styles.player}>
+      <audio
+        hidden
+        data-vocal=""
+        ref={playback}
+        preload="metadata"
+        onDurationChange={({ currentTarget }) => {
+          if (
+            Number.isFinite(currentTarget.duration) &&
+            currentTarget.duration > 0
+          )
+            setDuration(currentTarget.duration);
+        }}
+        onPlay={({ currentTarget }) => {
+          pauseOthers(currentTarget);
+          setPlaying(true);
+        }}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setPosition(0);
+        }}
+        onTimeUpdate={({ currentTarget }) =>
+          setPosition(currentTarget.ended ? 0 : currentTarget.currentTime)
+        }
+      />
+      <button
+        type="button"
+        className={styles.play}
+        aria-label={action}
+        title={action}
+        onClick={() => {
+          const audio = playback.current;
+          if (!audio) return;
+          setFailed(false);
+          if (!audio.paused) audio.pause();
+          else void audio.play().catch(() => setFailed(true));
+        }}
+      >
+        {playing ? (
+          <Pause aria-hidden size={17} fill="currentColor" />
+        ) : (
+          <Play
+            className={styles.playIcon}
+            aria-hidden
+            size={17}
+            fill="currentColor"
+          />
+        )}
+      </button>
+      <div className={styles.track}>
+        <Bars levels={levels} played={played} />
+        <span
+          className={styles.cursor}
+          aria-hidden
+          style={{ left: played * 100 + "%" }}
+        />
+        <span className={styles.time} aria-hidden>
+          {position > 0 ? clock(position) + " / " : ""}
+          {total}
+        </span>
+        <input
+          className={styles.seek}
+          type="range"
+          min={0}
+          max={duration || 1}
+          step={0.1}
+          value={Math.min(duration, position)}
+          disabled={!duration}
+          aria-label="Position du vocal"
+          aria-valuetext={clock(position) + " sur " + total}
+          onChange={(e) => {
+            const audio = playback.current;
+            if (!audio) return;
+            audio.currentTime = e.currentTarget.valueAsNumber;
+            setPosition(audio.currentTime);
+          }}
+        />
+      </div>
+      {failed && (
+        <span className={styles.alert} role="alert">
+          Lecture impossible. Réessaie.
+        </span>
+      )}
+    </div>
+  );
+}
+
+function RecordingMeter({ stream }: { stream: MediaStream }) {
+  const [levels, setLevels] = useState(silent);
+  useEffect(() => {
+    let context: AudioContext | undefined;
+    let timer: number | undefined;
+    try {
+      context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 1024;
+      context.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      timer = window.setInterval(() => {
+        analyser.getByteTimeDomainData(samples);
+        let peak = 0;
+        for (const sample of samples)
+          peak = Math.max(peak, Math.abs(sample - 128));
+        setLevels((previous) => [...previous.slice(1), Math.sqrt(peak / 128)]);
+      }, 90);
+    } catch {
+      // The timer and recording controls still work without Web Audio.
+    }
+    return () => {
+      window.clearInterval(timer);
+      void context?.close();
+    };
+  }, [stream]);
+  return <Bars levels={levels} played={1} />;
 }
 
 function RecordVoice({
@@ -84,16 +305,27 @@ function RecordVoice({
   const [limits, setLimits] = useState<AudioLimits | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const [recording, setRecording] = useState(false);
+  const [recording, setRecording] = useState<MediaStream | null>(null);
+  const [reload, setReload] = useState(0);
+  const asking = useRef<AbortController | null>(null);
+  const compact = !!chat;
+  const descriptionId = useId();
   const [seconds, setSeconds] = useState(0);
   const [clip, setClip] = useState<{ blob: Blob; id: string } | null>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
   const transcription = useRef<AbortController | null>(null);
+  const active = pending || !!recording || !!clip;
   useEffect(() => {
-    onActive?.(pending || recording || !!clip);
+    onActive?.(active);
     return () => onActive?.(false);
-  }, [pending, recording, clip, onActive]);
+  }, [active, onActive]);
+
+  useEffect(() => {
+    if (!compact || !error || active) return;
+    const timer = window.setTimeout(() => setError(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [active, compact, error]);
 
   useEffect(() => {
     const api = new AbortController();
@@ -108,20 +340,22 @@ function RecordVoice({
         setLimits(await response.json());
       })
       .catch(() => {
-        if (!api.signal.aborted)
+        if (!api.signal.aborted && !compact)
           setError("Transcription indisponible. Tu peux écrire ton récit.");
       });
     return () => {
       api.abort();
       close(capture.current);
     };
-  }, [userId]);
+  }, [userId, compact, reload]);
 
   function finish() {
+    asking.current?.abort();
+    asking.current = null;
     close(capture.current);
     capture.current = null;
     setPending(false);
-    setRecording(false);
+    setRecording(null);
     setSeconds(0);
   }
 
@@ -129,6 +363,9 @@ function RecordVoice({
     if (exhausted || !limits || pending || recording) return;
     setError("");
     setPending(true);
+    if (chat) pauseOthers();
+    const request = new AbortController();
+    asking.current = request;
     const signal = controller.current?.signal;
     let stream: MediaStream | undefined;
     try {
@@ -136,6 +373,12 @@ function RecordVoice({
         navigator.mediaDevices,
         window.MediaRecorder,
       );
+      if (request.signal.aborted || signal?.aborted) {
+        if (permission.ok)
+          permission.stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      asking.current = null;
       if (!permission.ok) {
         finish();
         setError(permission.message);
@@ -143,10 +386,6 @@ function RecordVoice({
       }
       const { mimeType } = permission;
       stream = permission.stream;
-      if (signal?.aborted) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
-      }
       const recorder = new MediaRecorder(stream, {
         mimeType,
         audioBitsPerSecond: 64000,
@@ -192,16 +431,15 @@ function RecordVoice({
         )
           return interrupted();
         finish();
-        if (parts.length)
-          setClip({
-            blob: new Blob(parts, { type: recorder.mimeType }),
-            id: crypto.randomUUID(),
-          });
-        else setError("Aucun son enregistré. Réessaie ou écris ton récit.");
+        if (parts.length) {
+          const blob = new Blob(parts, { type: recorder.mimeType });
+          durations.set(blob, (Date.now() - start) / 1000);
+          setClip({ blob, id: crypto.randomUUID() });
+        } else setError("Aucun son enregistré. Réessaie ou écris ton récit.");
       };
       recorder.start(250);
       setPending(false);
-      setRecording(true);
+      setRecording(stream);
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
       finish();
@@ -222,6 +460,7 @@ function RecordVoice({
       return;
     setPending(true);
     setError("");
+    if (chat) pauseOthers();
     const form = new FormData();
     form.set("audio", clip.blob, "vocal");
     const request = new AbortController();
@@ -256,6 +495,157 @@ function RecordVoice({
     }
   }
 
+  function stop() {
+    const recorder = capture.current?.recorder;
+    if (recorder?.state === "recording") recorder.stop();
+  }
+
+  function discard() {
+    transcription.current?.abort();
+    transcription.current = null;
+    setPending(false);
+    setClip(null);
+    setError("");
+    if (pending) refreshBalances();
+  }
+
+  if (chat) {
+    const unavailable = exhausted || !limits;
+    const reason =
+      quotas?.transcribe.configured && quotaReached(quotas.transcribe)
+        ? exhaustedMessage(quotas.transcribe)
+        : "Transcription indisponible. Tu peux écrire à Paco.";
+    const sendLabel = chat.hasDraft
+      ? "Envoyer le texte et le vocal"
+      : "Envoyer le vocal à Paco";
+    const cancelLabel = pending
+      ? "Annuler et effacer"
+      : "Effacer et recommencer";
+    if (!active)
+      return (
+        <div className={styles.slot}>
+          <button
+            type="button"
+            className={styles.microphone}
+            title={unavailable ? reason : "Enregistrer un vocal"}
+            aria-label={
+              unavailable ? "Vocal indisponible" : "Enregistrer un vocal"
+            }
+            aria-describedby={unavailable ? undefined : descriptionId}
+            onClick={() => {
+              if (unavailable) {
+                setError(reason);
+                refreshBalances();
+                if (!limits) setReload((n) => n + 1);
+              } else void record();
+            }}
+          >
+            <Mic size={22} strokeWidth={2.25} aria-hidden />
+          </button>
+          {!unavailable && (
+            <span hidden id={descriptionId}>
+              À l’arrêt uniquement. OpenAI transcrit le vocal via Vercel AI
+              Gateway. La transcription utilise une dictée et la réponse de Paco
+              une question.
+            </span>
+          )}
+          {error && (
+            <span className={styles.alert} role="alert">
+              {error}
+            </span>
+          )}
+        </div>
+      );
+    return (
+      <div className={styles.composer}>
+        {clip ? (
+          <>
+            <button
+              type="button"
+              className={styles.tool}
+              title={cancelLabel}
+              aria-label={cancelLabel}
+              onClick={discard}
+            >
+              <Trash2 size={20} aria-hidden />
+            </button>
+            {pending ? (
+              <span className={styles.progress} role="status">
+                Transcription…
+              </span>
+            ) : (
+              <>
+                <VoicePlayer clip={clip.blob} label="Écouter mon vocal" />
+                <button
+                  type="button"
+                  className={styles.tool}
+                  title="Relire avant l’envoi"
+                  aria-label="Relire avant l’envoi"
+                  disabled={exhausted}
+                  onClick={() => transcribe(false)}
+                >
+                  <FilePenLine size={20} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className={styles.send}
+                  title={sendLabel}
+                  aria-label={sendLabel}
+                  disabled={exhausted}
+                  onClick={() => transcribe(true)}
+                >
+                  <Send size={20} aria-hidden />
+                </button>
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={styles.tool}
+              aria-label="Annuler"
+              title="Annuler"
+              onClick={finish}
+            >
+              <X size={22} aria-hidden />
+            </button>
+            {recording ? (
+              <>
+                <span
+                  className={styles.timer}
+                  role="timer"
+                  aria-label="Enregistrement"
+                >
+                  {clock(seconds)}
+                </span>
+                <RecordingMeter stream={recording} />
+                <button
+                  type="button"
+                  className={styles.stop}
+                  aria-label="Arrêter"
+                  title="Arrêter"
+                  onClick={stop}
+                >
+                  <Square size={17} fill="currentColor" aria-hidden />
+                </button>
+              </>
+            ) : (
+              <span className={styles.progress} role="status">
+                Accès au micro…
+              </span>
+            )}
+          </>
+        )}
+        {(error || exhausted) && (
+          <span className={styles.alert} role="alert">
+            {error || reason}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
       {quotas && (limits || exhausted) && (
@@ -270,10 +660,8 @@ function RecordVoice({
                 {(limits.bytes / 1e6).toLocaleString("fr-FR")} Mo). À ta
                 demande, OpenAI transcrit ton vocal en français via Vercel AI
                 Gateway. Les prestataires ont leurs propres règles de
-                conservation.{" "}
-                {chat
-                  ? "Paco reçoit le texte. Tu peux réécouter le son jusqu’à ce que tu quittes ou recharges la page."
-                  : "Mon Mono ne garde pas le son. Tu pourras corriger le texte."}
+                conservation. Mon Mono ne garde pas le son. Tu pourras corriger
+                le texte.
               </p>
               <button
                 type="button"
@@ -291,14 +679,7 @@ function RecordVoice({
               <span className="tw:font-bold tw:text-red-800" role="timer">
                 ● Enregistrement · {seconds} s
               </span>
-              <button
-                type="button"
-                className="primary"
-                onClick={() => {
-                  const recorder = capture.current?.recorder;
-                  if (recorder?.state === "recording") recorder.stop();
-                }}
-              >
+              <button type="button" className="primary" onClick={stop}>
                 <Square size={16} /> Arrêter
               </button>
               <button type="button" className="secondary" onClick={finish}>
@@ -308,47 +689,23 @@ function RecordVoice({
           )}
           {clip && (
             <>
-              <VoicePlayer clip={clip.blob} label="Écouter mon vocal" />
+              <NativeVoicePlayer clip={clip.blob} label="Écouter mon vocal" />
               <small>
-                {chat
-                  ? "La transcription utilise une dictée et la réponse de Paco une question. Tes minutes d’appel restent intactes."
-                  : "La transcription utilise une dictée. Une question ou une analyse demandée ensuite se décompte séparément. Tes minutes d’appel restent intactes."}
+                La transcription utilise une dictée. Une question ou une analyse
+                demandée ensuite se décompte séparément. Tes minutes d’appel
+                restent intactes.
               </small>
               {pending && <span role="status">Transcription…</span>}
-              <div className={chat ? "stack" : "row"}>
-                {chat && (
-                  <button
-                    type="button"
-                    className="primary"
-                    disabled={pending || exhausted}
-                    onClick={() => transcribe(true)}
-                  >
-                    <Send size={16} aria-hidden />
-                    {chat.hasDraft
-                      ? "Envoyer le texte et le vocal"
-                      : "Envoyer le vocal à Paco"}
-                  </button>
-                )}
+              <div className="row">
                 <button
                   type="button"
                   className="secondary"
                   disabled={pending || exhausted}
                   onClick={() => transcribe(false)}
                 >
-                  {chat ? "Relire avant l’envoi" : "Transcrire avec OpenAI"}
+                  Transcrire avec OpenAI
                 </button>
-                <button
-                  type="button"
-                  className={chat ? "link" : "secondary"}
-                  onClick={() => {
-                    transcription.current?.abort();
-                    transcription.current = null;
-                    setPending(false);
-                    setClip(null);
-                    setError("");
-                    if (pending) refreshBalances();
-                  }}
-                >
+                <button type="button" className="secondary" onClick={discard}>
                   <Trash2 size={16} />{" "}
                   {pending ? "Annuler et effacer" : "Effacer et recommencer"}
                 </button>

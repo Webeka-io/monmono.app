@@ -2,7 +2,7 @@
 
 ## Parcours élève
 
-Depuis l’accueil, l’élève peut préparer sa leçon avec Paco. Il retrouve une réussite déjà renseignée, un point à observer et une question à poser. Si la date est connue, le rappel facultatif apparaît dans l’application la veille et le jour de la leçon. Il est lié à cette date civile à Paris. Une préparation enregistrée le même jour le masque. Il n’y a ni envoi externe ni tâche planifiée.
+Depuis l’accueil, l’élève ouvre « Préparer ma leçon » (`/app/preparation`). Il retrouve une réussite déjà renseignée, un point à observer et une question à poser. Si la date est connue, le rappel facultatif apparaît dans l’application la veille et le jour de la leçon. Il est lié à cette date civile à Paris. Une préparation enregistrée le même jour le masque. Il n’y a ni envoi externe ni tâche planifiée.
 
 Un bilan peut partir du récit libre ou du formulaire guidé. Le tri local reste disponible sans IA. La réponse du modèle ne devient pas un fait avant confirmation. La relecture présente les citations et permet de corriger le texte, de le supprimer ou de le séparer en plusieurs lignes. Dans le suivi personnalisé, chaque ligne peut être reliée à un objectif du programme. Une séance peut ainsi concerner plusieurs objectifs, avec une seule priorité retenue pour préparer la suivante.
 
