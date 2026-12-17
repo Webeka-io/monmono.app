@@ -36,7 +36,7 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(292px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(292px, 0.9fr);
   align-items: start;
   gap: 32px;
 }
@@ -46,8 +46,10 @@
 }
 .page video {
   display: block;
-  width: 100%;
-  aspect-ratio: 16/9;
+  width: min(100%, max(240px, 35svh));
+  aspect-ratio: 9 / 16;
+  margin-inline: auto;
+  object-fit: contain;
   background: var(--navy);
   border-radius: 18px;
 }

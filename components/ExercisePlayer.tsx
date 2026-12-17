@@ -368,6 +368,7 @@ export function StepFilm({
   const clip = useRef<HTMLVideoElement>(null);
   const [failed, fail] = useState(false);
   const [spoken, setSpoken] = useState(false);
+  const [portrait, setPortrait] = useState(false);
   const [quiet, setQuiet] = useState(true);
   const [ended, end] = useState(false);
   // One short private clip at a time. WebKit can stall when reopening
@@ -417,14 +418,24 @@ export function StepFilm({
     return <small>Vidéo indisponible. Continue avec la question.</small>;
   return (
     <div>
-      <div style={{ position: "relative", aspectRatio: "16 / 9" }}>
+      <div
+        style={{
+          position: "relative",
+          aspectRatio: portrait ? "9 / 16" : "16 / 9",
+          width: portrait ? "min(100%, max(205px, 30svh))" : "100%",
+          marginInline: "auto",
+        }}
+      >
         <video
           playsInline
           muted
           controls={!ended}
           aria-label="Scène avec Paco"
           onLoadedMetadata={(event) => {
-            setSpoken(event.currentTarget.videoWidth === 768);
+            const { videoWidth, videoHeight } = event.currentTarget;
+            const vertical = videoWidth === 1080 && videoHeight === 1920;
+            setPortrait(vertical);
+            setSpoken(vertical || videoWidth === 768);
             setQuiet(event.currentTarget.muted);
           }}
           onVolumeChange={(event) => setQuiet(event.currentTarget.muted)}
@@ -454,19 +465,29 @@ export function StepFilm({
         </video>
         {point &&
           ended &&
-          [
-            [164, 121],
-            [342, 206],
-            [152, 232],
-          ].map(([x, y], i) => (
+          (portrait
+            ? [
+                [46.9, 44.6],
+                [79.4, 41.6],
+                [19.5, 43.9],
+              ]
+            : [
+                [164, 121],
+                [342, 206],
+                [152, 232],
+              ].map(([x, y]) => [
+                x / (spoken ? 7.68 : 5.76),
+                spoken ? (y + 22) / 4.32 : y / 3.24,
+              ])
+          ).map(([x, y], i) => (
             <button
               type="button"
               aria-label={"Bouchon " + (i + 1)}
               key={i}
               style={{
                 position: "absolute",
-                left: x / (spoken ? 7.68 : 5.76) + "%",
-                top: (spoken ? (y + 22) / 4.32 : y / 3.24) + "%",
+                left: x + "%",
+                top: y + "%",
                 transform: "translate(-50%,-50%)",
                 width: 44,
                 height: 44,

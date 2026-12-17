@@ -9,7 +9,7 @@ export function publicClip(id: string, phase: string) {
   return {
     ...clip,
     src:
-      "https://rnlcflixvukjyrkcpqof.supabase.co/storage/v1/object/public/paco-lecons-v4/" +
+      "https://rnlcflixvukjyrkcpqof.supabase.co/storage/v1/object/public/paco-lecons-v5/" +
       clip.hash +
       ".mp4",
   };
