@@ -30,6 +30,7 @@ export default function Page() {
         href="/api/session"
         as="fetch"
         crossOrigin="anonymous"
+        fetchPriority="low"
       />
       <Landing />
     </>
