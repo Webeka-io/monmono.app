@@ -44,7 +44,7 @@ export default function Action({ details }: { details: Details }) {
       </div>
     );
   }
-  if (billing.pilot) {
+  if (billing.pilot || billing.trialUntil) {
     return (
       <div className={s.actions}>
         <Link prefetch={false} className={s.primary} href={activity}>

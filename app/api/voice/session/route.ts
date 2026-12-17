@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { post, reply } from "@/lib/student-server";
 import { readData } from "@/lib/server";
-import { permissions } from "@/lib/access";
+import { getPlan, permissions } from "@/lib/access";
+import { voiceBudgetAvailable } from "@/lib/ai/coach-budget";
+import { checkSynthesis } from "@/lib/vocal/synthesis";
 import { targetSchema, type VoiceStart } from "@/lib/vocal/types";
 import { voiceContext } from "@/lib/vocal/context";
 import { voiceGuard } from "@/lib/vocal/guard";
@@ -63,7 +65,13 @@ export async function POST(req: Request) {
     }
     const { data } = await readData(userId, db);
     if (!data.profile.ready) return unauth();
-    const allowed = authorizedVoice(userId) && !!budget && mode === "mock";
+    const allowed =
+      mode !== "off" &&
+      authorizedVoice(userId) &&
+      !!budget &&
+      (mode === "mock" ||
+        (body.action !== "start" && body.action !== "read") ||
+        (await voiceBudgetAvailable()));
     if (body.action !== "read" && (!allowed || !data.profile.ai))
       return unavailableReply();
     const credit = await voiceCredit(userId);
@@ -80,13 +88,16 @@ export async function POST(req: Request) {
         describeVoice(credit, state, data.profile.ai, allowed, checkout, mode),
       );
     }
+    if (mode === "off") return unavailableReply();
     if (body.action === "start") {
-      if (body.target.mode === "exam" && !permissions(credit.plan).exam)
+      // Trial access to a learning activity does not grant paid voice minutes.
+      const contentPlan = await getPlan(userId);
+      if (body.target.mode === "exam" && !permissions(contentPlan).exam)
         return unauth();
       const context = await voiceContext(
         userId,
         data,
-        credit.plan,
+        contentPlan,
         body.target,
       ).catch(() => null);
       if (!context)
@@ -117,8 +128,20 @@ export async function POST(req: Request) {
           conflict ? 409 : 429,
         );
       }
+      // A refused provider check before connection must never use student time.
+      if (mode !== "mock") {
+        try {
+          await checkSynthesis(req.signal);
+        } catch {
+          await voiceLedger(userId, credit, budget, {
+            action: "finish",
+            id: state.session.id,
+          });
+          return unavailableReply();
+        }
+      }
       return reply({
-        mode: "mock",
+        mode,
         id: state.session.id,
         seconds: state.session.seconds,
         context,

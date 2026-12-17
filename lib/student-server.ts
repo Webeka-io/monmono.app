@@ -1,7 +1,7 @@
 import { voiceMode } from "./vocal/policy";
 import { readJson } from "./ai/request";
 import { admin, identity, readData, sameOrigin } from "./server";
-import { billingOptions, getPlan, permissions } from "./access";
+import { studentAccess, permissions } from "./access";
 import { redirect } from "next/navigation";
 import { privateHeaders } from "@/app/auth/config";
 import { type Data } from "./model";
@@ -43,7 +43,7 @@ export async function bootstrap(welcome = false) {
   const { userId, db, email } = me;
   const { data, revision } = await readData(userId, db);
   if (data.profile.ready === welcome) redirect(welcome ? "/app" : "/bienvenue");
-  const plan = await getPlan(userId);
+  const { plan, billing } = await studentAccess(userId);
   const rights = permissions(plan);
   const { data: attempts, error } = await db
     .from("exercise_attempts")
@@ -60,7 +60,7 @@ export async function bootstrap(welcome = false) {
     plan,
     attempts,
     rights,
-    billing: await billingOptions(userId),
+    billing,
     voiceEnabled: voiceMode() !== "off",
   };
 }

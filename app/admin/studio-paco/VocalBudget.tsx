@@ -76,9 +76,59 @@ export function VoiceReadout({ data }: { data: VoiceSummary }) {
       )}
       {remote && !data.ready && (
         <p className="error">
-          Appels réels bloqués. Le prix maximal et la coupure chez le
-          prestataire restent à vérifier.
+          Appels réels bloqués. Vérifie la date de fin, les plafonds et la
+          configuration des fournisseurs.
         </p>
+      )}
+      {data.direct === null && (
+        <p className="warn">
+          Consommation du coach temporairement indisponible.
+        </p>
+      )}
+      {data.direct && (
+        <section className="stack tight">
+          <h3>Coach et appels · plafonds cumulés</h3>
+          <p>
+            Jusqu’au{" "}
+            {new Date(data.direct.until + "T12:00Z").toLocaleDateString(
+              "fr-FR",
+              { dateStyle: "long", timeZone: "Europe/Paris" },
+            )}
+            , essais compris. Les provisions couvrent le coût maximal de chaque
+            requête, même en cas d’interruption. Le fournisseur peut facturer
+            moins.
+          </p>
+          <div className="vocal-amounts">
+            <div>
+              <small>OpenAI · écrit et voix</small>
+              <strong>
+                {(data.direct.used.openai / 1e6).toLocaleString("fr-FR", {
+                  maximumFractionDigits: 6,
+                })}{" "}
+                / {data.direct.cap.openai / 1e6} $US
+              </strong>
+            </div>
+            <div>
+              <small>ElevenLabs · appels</small>
+              <strong>
+                {data.direct.used.eleven} / {data.direct.cap.eleven} crédits
+              </strong>
+            </div>
+            <div>
+              <small>Part des appels · deux services inclus</small>
+              <strong>
+                {amount(data.direct.used.voice)} /{" "}
+                {amount(data.direct.cap.voice)}
+              </strong>
+            </div>
+          </div>
+          <p>
+            Ces plafonds restent en vigueur au changement de mois. Le suivi
+            mensuel ci-dessous valorise séparément le temps de connexion pour
+            limiter les appels simultanés. Il ne faut pas additionner ces
+            montants.
+          </p>
+        </section>
       )}
       {d.incident && (
         <p className="error" role="alert">
@@ -115,7 +165,11 @@ export function VoiceReadout({ data }: { data: VoiceSummary }) {
           </strong>
         </div>
         <div>
-          <small>Dépenses confirmées</small>
+          <small>
+            {data.direct
+              ? "Temps de connexion valorisé"
+              : "Dépenses confirmées"}
+          </small>
           <strong>{amount(d.confirmed)}</strong>
         </div>
         <div>

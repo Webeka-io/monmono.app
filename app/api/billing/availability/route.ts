@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { post, reply } from "@/lib/student-server";
-import { billingOptions, getPlan } from "@/lib/access";
+import { studentAccess } from "@/lib/access";
 import { readData } from "@/lib/server";
 import { eligibleOffer } from "@/lib/billing/invites";
 import { availablePreview, oralAvailable } from "@/lib/billing/preview";
@@ -14,9 +14,8 @@ export async function POST(req: Request) {
   if (!me) return reply({}, 403);
   try {
     const { userId, db, body } = me;
-    const [plan, billing, { data }] = await Promise.all([
-      getPlan(userId),
-      billingOptions(userId),
+    const [{ plan, billing }, { data }] = await Promise.all([
+      studentAccess(userId),
       readData(userId, db),
     ]);
     if (!eligibleOffer(plan, billing)) return reply({});

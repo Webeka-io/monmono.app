@@ -289,10 +289,10 @@ export default function Settings() {
           Autoriser l’IA pour mes questions et l’analyse de mes leçons
         </label>
         <p className="muted">
-          Vercel AI Gateway transmet au modèle ta question ou ton récit et les
-          extraits utiles de ton suivi. La discussion inclut aussi tes derniers
-          échanges. Pour corriger une réponse libre à l’oral, Paco compare ton
-          texte aux critères de la question. Il ne note jamais le geste.
+          OpenAI reçoit ta question ou ton récit et les extraits utiles de ton
+          suivi. La discussion inclut aussi tes derniers échanges. Pour corriger
+          une réponse libre à l’oral, Paco compare ton texte aux critères de la
+          question. Il ne note jamais le geste.
         </p>
         <p className="muted">
           Si tu demandes une transcription, OpenAI reçoit ton vocal. Mon Mono

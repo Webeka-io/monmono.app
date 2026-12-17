@@ -39,6 +39,9 @@ const counters = z.object({
 });
 
 export type VoiceSummary = {
+  direct?: Awaited<
+    ReturnType<typeof import("@/lib/ai/coach-budget").coachCounters>
+  > | null;
   dashboard: VoiceDashboard;
   monthly: number | null;
   daily: number | null;

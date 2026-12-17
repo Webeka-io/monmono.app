@@ -190,9 +190,10 @@ function Prepare({
             <div className={ui.privacy}>
               <p>
                 <b>Paco est une IA.</b>{" "}
-                {info.mode === "mock" ? "En mode réel, " : ""}ElevenLabs traite
-                ta voix, la transcription et {used[target.mode]}. Évite les noms
-                et coordonnées.
+                {info.mode === "mock" ? "En mode réel, " : ""}OpenAI transcrit
+                ta voix et prépare la réponse avec {used[target.mode]} et
+                jusqu’à trois échanges récents. ElevenLabs lit la réponse de
+                Paco. Évite les noms et coordonnées.
               </p>
               <details>
                 <summary>
@@ -201,10 +202,14 @@ function Prepare({
                 <p>
                   Mon Mono conserve la durée de l’appel. L’audio et la
                   transcription complète ne sont pas enregistrés dans ton suivi.
-                  La conservation chez ElevenLabs dépend des réglages du
-                  service. Tu peux retirer ton accord dans les paramètres.
+                  La conservation chez OpenAI et ElevenLabs dépend de leurs
+                  réglages. Tu peux retirer ton accord dans les paramètres.
                 </p>
-                <a href="/confidentialite" target="_blank" rel="noreferrer">
+                <a
+                  href="/confidentialite#paco-vocal"
+                  target="_blank"
+                  rel="noreferrer"
+                >
                   Lire la notice <ExternalLink size={14} />
                 </a>
               </details>
@@ -216,7 +221,7 @@ function Prepare({
                   checked={accepted}
                   onChange={(e) => consent(e.target.checked)}
                 />
-                J’accepte le traitement vocal par ElevenLabs.
+                J’accepte le traitement vocal par OpenAI et ElevenLabs.
               </label>
               <label>
                 <input
@@ -371,6 +376,9 @@ function Live({
           </div>
           <h2 aria-live="polite">{status}</h2>
           {muted && state !== "listening" && <b>Micro coupé</b>}
+          {call.info?.mode !== "mock" && !muted && state === "listening" && (
+            <p>Parle jusqu’à 15 secondes, puis fais une pause.</p>
+          )}
           {call.left > 0 && call.left <= 30 && (
             <p role="status">Moins de 30 secondes. On termine ensemble.</p>
           )}
@@ -390,8 +398,11 @@ function Live({
         {log ? (
           <Transcript turns={turns} />
         ) : (
-          call.info?.mode === "mock" &&
-          last && <p className={ui.paco}>{last.text}</p>
+          last && (
+            <p className={ui.paco} aria-live="polite">
+              {last.text}
+            </p>
+          )
         )}
         {call.info?.mode === "mock" && <Simulation call={call} />}
         {!!cards.length && (

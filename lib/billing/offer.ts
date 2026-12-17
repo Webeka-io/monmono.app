@@ -1,5 +1,6 @@
 // Display and policy share a catalogue. No entry here grants access.
 export const offer = {
+  trialDays: 7,
   free: 120,
   premium: 1200,
   cents: 999,
@@ -58,6 +59,7 @@ export const contexts: Record<
   },
 };
 export type Membership = {
+  trialUntil?: string | null;
   checkout: boolean;
   portal: boolean;
   status: string | null;

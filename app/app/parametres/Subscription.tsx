@@ -8,6 +8,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { offer, type Membership } from "@/lib/billing/offer";
+import { PremiumTrial } from "@/components/PremiumTrial";
 import type { VoiceInfo } from "@/lib/vocal/types";
 import "./subscription.css";
 
@@ -109,6 +110,7 @@ export function Subscription({
   const result = useRef<HTMLParagraphElement>(null);
   const end = date(billing.end);
   const current = billing.active || billing.subscribed;
+  const trial = !current && !billing.pilot && billing.trialUntil;
   const due =
     current &&
     ["incomplete", "past_due", "unpaid"].includes(billing.status ?? "");
@@ -120,7 +122,9 @@ export function Subscription({
     ? "Mon Mono Premium"
     : billing.pilot
       ? "Accès pilote"
-      : "Formule gratuite";
+      : trial
+        ? `Essai Premium · ${offer.trialDays} jours`
+        : "Formule gratuite";
   const after = billing.pilot
     ? "Ton accès pilote reste indépendant de Premium."
     : "Ensuite, ton compte repasse au gratuit.";
@@ -292,6 +296,8 @@ export function Subscription({
                 <p>Renouvellement désactivé</p>
               ) : regular && !uncertain ? (
                 <p>Renouvellement automatique actif</p>
+              ) : trial ? (
+                <p>Ton accès Premium est offert.</p>
               ) : !current ? (
                 <p>
                   {billing.pilot
@@ -305,6 +311,11 @@ export function Subscription({
             </div>
             <Balance key={billing.end} userId={userId} />
           </div>
+          {trial && (
+            <p>
+              <PremiumTrial until={trial} />
+            </p>
+          )}
           {current && end && !uncertain && (
             <p className="subscription-date">
               <CalendarDays size={21} aria-hidden />
@@ -335,7 +346,7 @@ export function Subscription({
             )}
           {!current && (
             <p>
-              {billing.pilot
+              {billing.pilot || trial
                 ? "Historique complet et entraînements personnalisés."
                 : "Défi du jour, bilan écrit et dernier objectif."}{" "}
               {chatLimit > 0 && (
@@ -387,6 +398,7 @@ export function Subscription({
             )}
             {!current &&
               !billing.pilot &&
+              !trial &&
               !billing.pending &&
               !uncertain &&
               (billing.checkout ? (

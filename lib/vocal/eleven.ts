@@ -18,7 +18,9 @@ export async function conversationToken(): Promise<{
   token: string;
   conversationId: string;
 }> {
-  if (!realVoiceReady()) throw Error("VOICE_CLOSED");
+  // Enabling bounded voice turns must never issue an unbounded Agents token.
+  if (process.env.PACO_VOICE_TRANSPORT !== "agent" || !realVoiceReady())
+    throw Error("VOICE_CLOSED");
   const parsed = credentials.safeParse(process.env);
   if (
     !parsed.success ||

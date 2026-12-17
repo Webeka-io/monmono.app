@@ -1,4 +1,6 @@
 import { asIssue, ProviderIssue } from "./issues";
+import { directCredentials } from "./config";
+import { reserveOpenAI } from "./coach-budget";
 import { z } from "zod";
 import {
   BufferSource,
@@ -19,6 +21,8 @@ export function audioConfig(
   env: Record<string, string | undefined> = process.env,
   now = Date.now(),
 ) {
+  const direct = directCredentials(env);
+  if (env.PACO_COACH_PROVIDER !== undefined && !direct) return null;
   const limits = audioSettings.safeParse({
     seconds: env.PACO_AUDIO_SECONDS || 90,
     bytes: env.PACO_AUDIO_BYTES || 4_000_000,
@@ -34,8 +38,8 @@ export function audioConfig(
       ]),
     })
     .safeParse({
-      model: env.PACO_TRANSCRIPTION_MODEL,
-      apiKey: env.OPENAI_API_KEY,
+      model: direct ? "gpt-4o-mini-transcribe" : env.PACO_TRANSCRIPTION_MODEL,
+      apiKey: direct ? direct.apiKey : env.OPENAI_API_KEY,
     });
   if (
     access.success &&
@@ -44,7 +48,12 @@ export function audioConfig(
   )
     return null;
   return limits.success && access.success
-    ? { limits: limits.data, ...access.data }
+    ? {
+        limits: limits.data,
+        ...access.data,
+        coach: !!direct,
+        organization: direct?.organization,
+      }
     : null;
 }
 
@@ -108,11 +117,32 @@ export async function transcribe(
     form.set("response_format", "json");
   }
   try {
+    if (config.coach) {
+      if (
+        config.model !== "gpt-4o-mini-transcribe" ||
+        !Number.isFinite(audio.duration) ||
+        audio.duration <= 0 ||
+        audio.duration > config.limits.seconds ||
+        !audio.data.size ||
+        audio.data.size > config.limits.bytes
+      )
+        throw new ProviderIssue("configuration");
+      signal.throwIfAborted();
+      // Bound the *whole* model window, independent of container timestamps.
+      // 16,384 input tokens at $3/M plus 2,048 output tokens at $5/M.
+      await reserveOpenAI("transcription", 60_000);
+      signal.throwIfAborted();
+    }
     const result = await fetch(
       "https://api.openai.com/v1/audio/transcriptions",
       {
         method: "POST",
-        headers: { Authorization: "Bearer " + config.apiKey },
+        headers: {
+          Authorization: "Bearer " + config.apiKey,
+          ...(config.organization && {
+            "OpenAI-Organization": config.organization,
+          }),
+        },
         body: form,
         signal: AbortSignal.any([signal, AbortSignal.timeout(35_000)]),
         cache: "no-store",
@@ -129,8 +159,11 @@ export async function transcribe(
         message: details.data?.error.code,
       });
     }
+    // The live microphone can legitimately return silence between turns.
+    // Dictations never accept empty text as a successful transcription.
+    const minimum = config.coach && audio.ext === "wav" ? 0 : 1;
     const transcript = z
-      .object({ text: z.string().trim().min(1).max(5000) })
+      .object({ text: z.string().trim().min(minimum).max(5000) })
       .safeParse(body);
     if (!transcript.success) throw new ProviderIssue("invalid_output");
     return transcript.data.text;

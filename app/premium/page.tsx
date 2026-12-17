@@ -1,10 +1,13 @@
 import { MetaPixel } from "@/components/marketing/MetaPixel";
 import { CookieControls } from "@/components/marketing/CookieControls";
+import { PremiumTrial } from "@/components/PremiumTrial";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { offer } from "@/lib/billing/offer";
 import { getPremiumPage } from "@/lib/billing/page";
+import { trialOpen } from "@/lib/billing/trial";
+import { configured } from "@/lib/server";
 import Action from "./Action";
 import Return from "./Return";
 import { Renewal, settings, Terms, type Details } from "./Terms";
@@ -94,7 +97,13 @@ function introduction({ billing, context, voice, video }: Details) {
   return "Retrouve tes bilans, suis tes progrès et travaille tes points faibles avec des exercices adaptés.";
 }
 
-function Hero({ details }: { details: Details }) {
+function Hero({
+  details,
+  discovery,
+}: {
+  details: Details;
+  discovery: boolean;
+}) {
   const { billing } = details;
   const member = billing.active || billing.subscribed;
   return (
@@ -107,8 +116,21 @@ function Hero({ details }: { details: Details }) {
       </div>
       <Paco />
       <div className={s.description}>
-        <p className={s.intro}>{introduction(details)}</p>
-        {(!billing.pilot || member) && (
+        <p className={s.intro}>
+          {discovery ? (
+            <PremiumTrial until={billing.trialUntil ?? undefined} />
+          ) : (
+            introduction(details)
+          )}
+        </p>
+        {discovery && !details.userId && (
+          <div className={s.actions}>
+            <Link className={s.primary} href="/inscription">
+              Essayer Premium gratuitement
+            </Link>
+          </div>
+        )}
+        {(!billing.pilot || member) && !discovery && (
           <>
             <p className={s.price}>
               <strong>{offer.price}</strong> TTC / mois
@@ -119,7 +141,7 @@ function Hero({ details }: { details: Details }) {
         {billing.mode === "test" && (billing.checkout || member) && (
           <strong className={s.test}>Mode test · Aucun paiement réel</strong>
         )}
-        <Action details={details} />
+        {(!discovery || details.userId) && <Action details={details} />}
       </div>
     </section>
   );
@@ -127,7 +149,13 @@ function Hero({ details }: { details: Details }) {
 
 const freeMinutes = offer.free / 60,
   paidMinutes = offer.premium / 60;
-function Compare({ details }: { details: Details }) {
+function Compare({
+  details,
+  discovery,
+}: {
+  details: Details;
+  discovery: boolean;
+}) {
   const { chatFree, chatPremium, voice, video, dictation } = details;
   const rows = [
     ["Défi du jour, correction et débrief écrit", "Inclus", "Inclus"],
@@ -201,7 +229,11 @@ function Compare({ details }: { details: Details }) {
           <tr>
             <th scope="col">Ton compte</th>
             <th scope="col">Gratuit</th>
-            <th scope="col">Premium</th>
+            <th scope="col">
+              {discovery
+                ? `Premium payant · ${offer.price} TTC/mois`
+                : "Premium"}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -218,7 +250,7 @@ function Compare({ details }: { details: Details }) {
   );
 }
 
-function Faq({ details }: { details: Details }) {
+function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
   const { voice, withdrawal, cgv, support } = details;
   return (
     <section id="faq" className={s.faq} aria-labelledby="faq-title">
@@ -226,7 +258,9 @@ function Faq({ details }: { details: Details }) {
       <details>
         <summary>Je peux essayer gratuitement&nbsp;?</summary>
         <p>
-          Oui, le compte gratuit reste disponible sans carte bancaire.
+          {discovery
+            ? `Oui, chaque nouveau compte bénéficie de ${offer.trialDays} jours de Premium dès sa création. L’essai se termine sans prélèvement. Tu gardes tes bilans et la formule gratuite.`
+            : "Oui, le compte gratuit reste disponible sans carte bancaire."}
           {voice && (
             <>
               {" "}
@@ -325,6 +359,9 @@ export default async function Page({ searchParams }: Props) {
       ? billing
       : null;
   const details = await getPremiumPage();
+  const discovery =
+    !!details.billing.trialUntil ||
+    (!details.userId && !details.billing.status && configured() && trialOpen());
   const login =
     "/connexion?next=" +
     encodeURIComponent(
@@ -367,7 +404,7 @@ export default async function Page({ searchParams }: Props) {
                 details={details}
               />
             ) : (
-              <Hero details={details} />
+              <Hero details={details} discovery={discovery} />
             )}
           </div>
           <svg
@@ -381,8 +418,8 @@ export default async function Page({ searchParams }: Props) {
         </div>
         {!outcome && (
           <div className={s.wrap}>
-            <Compare details={details} />
-            <Faq details={details} />
+            <Compare details={details} discovery={discovery} />
+            <Faq details={details} discovery={discovery} />
           </div>
         )}
       </main>

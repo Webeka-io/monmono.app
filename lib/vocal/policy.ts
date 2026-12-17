@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { voiceBudgetReady } from "../ai/coach-budget";
+import { directCredentials } from "../ai/config";
 import type { Credit, VoiceState } from "./ledger";
 import type { VoiceInfo } from "./types";
 import type { Plan } from "@/lib/billing/policy";
@@ -32,10 +34,16 @@ export function voiceMode(env: Env = process.env): VoiceInfo["mode"] {
     return "live";
   return "off";
 }
-// A short-lived token is not a monetary cap. No remote session until the
-// provider enforces the reserved cutoff and validates a bounded total price.
-export function realVoiceReady(): boolean {
-  return false;
+// Direct calls use one bounded server request per turn. No client token.
+export function realVoiceReady(env: Env = process.env): boolean {
+  const mode = voiceMode(env);
+  return (
+    (mode === "live" || mode === "test") &&
+    env.PACO_VOICE_TRANSPORT === "direct" &&
+    !!directCredentials(env) &&
+    !!env.ELEVENLABS_API_KEY?.trim() &&
+    voiceBudgetReady(env)
+  );
 }
 export function authorizedVoice(userId: string, env: Env = process.env) {
   const mode = voiceMode(env);
@@ -49,7 +57,7 @@ export function authorizedVoice(userId: string, env: Env = process.env) {
     return false;
   return (
     mode === "mock" ||
-    ((mode === "test" || mode === "live") && realVoiceReady())
+    ((mode === "test" || mode === "live") && realVoiceReady(env))
   );
 }
 export function allowance(plan: Plan, env: Env = process.env) {

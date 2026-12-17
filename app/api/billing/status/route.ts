@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { admin } from "@/lib/server";
 import { post, reply } from "@/lib/student-server";
-import { getPlan, billingOptions, permissions } from "@/lib/access";
+import { studentAccess, permissions } from "@/lib/access";
 import { limitBilling } from "@/lib/billing/limit";
 import { billingConfig } from "@/lib/billing/policy";
 import { currentIntent, activityFor } from "@/lib/billing/intent";
@@ -50,9 +50,8 @@ export async function POST(req: Request) {
           });
       }
     }
-    const [billing, plan, intent] = await Promise.all([
-      billingOptions(userId),
-      getPlan(userId),
+    const [{ billing, plan }, intent] = await Promise.all([
+      studentAccess(userId),
       currentIntent(userId),
     ]);
     return reply({

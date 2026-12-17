@@ -13,6 +13,7 @@ import {
 import { closeCustomer } from "./billing/stripe";
 import { reserveCheckout, releaseCheckout } from "./billing/sync";
 import type { Membership } from "./billing/offer";
+import { canTryPremium, trialUntil } from "./billing/trial";
 export {
   AccessError,
   canPractice,
@@ -41,6 +42,8 @@ function planFor(row: Entry, pilot = process.env.PILOT_ENABLED === "true") {
     Date.now(),
   );
 }
+// This is the actual grant. Never substitute a discovery week for a paid
+// invoice or give a trial account a second voice credit.
 export async function planWithPeriod(userId: string) {
   const row = await entitlement(userId);
   return {
@@ -48,8 +51,28 @@ export async function planWithPeriod(userId: string) {
     paid: planFor(row, false) === "premium" ? row : null,
   };
 }
+async function featureAccess(userId: string) {
+  const row = await entitlement(userId);
+  const grant = planFor(row);
+  let until: string | null = null;
+  if (canTryPremium(grant, row)) {
+    const db = await sessionClient();
+    const {
+      data: { user },
+      error,
+    } = await db.auth.getUser();
+    if (error || user?.id !== userId)
+      throw new AccessError(
+        503,
+        "Tes droits sont temporairement indisponibles.",
+      );
+    until = trialUntil(user);
+  }
+  const plan: Plan = until ? "premium" : grant;
+  return { row, plan, until };
+}
 export async function getPlan(userId: string): Promise<Plan> {
-  return planFor(await entitlement(userId));
+  return (await featureAccess(userId)).plan;
 }
 export function publicMembership(): Membership {
   const config = billingConfig();
@@ -68,10 +91,25 @@ export function publicMembership(): Membership {
     ...commerceLinks(),
   };
 }
+// Read both views from one snapshot so a request crossing the boundary
+// cannot advertise an active trial while returning free permissions.
+export async function studentAccess(userId: string) {
+  const { row, plan, until } = await featureAccess(userId);
+  const billing = await membership(userId, row, plan, until);
+  return { plan, billing };
+}
 export async function billingOptions(userId: string): Promise<Membership> {
-  const base = publicMembership(),
-    row = await entitlement(userId);
-  const pilot = planFor(row) === "pilot";
+  return (await studentAccess(userId)).billing;
+}
+async function membership(
+  userId: string,
+  row: Entry,
+  plan: Plan,
+  until: string | null,
+): Promise<Membership> {
+  const base = publicMembership();
+  const pilot = plan === "pilot";
+  if (until) return { ...base, trialUntil: until, checkout: false };
   if (!row?.customer_id && !row?.subscription_id && !row?.status)
     return { ...base, pilot, checkout: !pilot && base.checkout };
   const scope = billingScope();

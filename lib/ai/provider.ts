@@ -12,6 +12,7 @@ import {
 import { guard, redact } from "./safety";
 import type { context } from "./context";
 import { resolveGateway } from "./config";
+import { directOptions } from "./direct";
 import { asIssue, ProviderIssue } from "./issues";
 import type { Candidate } from "./revision";
 import { instructions } from "./prompts";
@@ -22,6 +23,7 @@ type Context = ReturnType<typeof context>;
 function options(feature: "chat" | "analysis", signal: AbortSignal) {
   const config = resolveGateway(feature);
   const abortSignal = AbortSignal.any([signal, AbortSignal.timeout(35_000)]);
+  if (config.provider === "openai") return directOptions(config, abortSignal);
   // Undefined apiKey lets the SDK resolve the deployment's own OIDC identity.
   // An inference response, not the public list of models, determines access.
   const gateway = createGateway({

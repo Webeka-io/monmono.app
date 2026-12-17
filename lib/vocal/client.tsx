@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
 import type { VoiceConversation } from "@elevenlabs/react";
-import type { VoiceCard, VoiceContext } from "./types";
+import type { VoiceCard, VoiceContext, Target } from "./types";
+import { ask, handsFree, type Exchange } from "./hands-free";
 import type { VoiceNotice } from "./guard";
 import { stopNotice } from "../ai/stop";
 import { transcript, type CallTurn } from "./turns";
@@ -13,6 +14,9 @@ export type CallState =
 export type CallEvent =
   | { type: "state"; state: CallState }
   | { type: "connected" }
+  | { type: "stop"; notice: NonNullable<ReturnType<typeof stopNotice>> }
+  | { type: "finished"; message: string }
+  | { type: "unavailable" }
   | { type: "turn"; turn: CallTurn }
   | { type: "card"; card: VoiceCard }
   | { type: "volume"; value: number }
@@ -23,6 +27,11 @@ export type CallSettings = {
   mode: string;
   greeting?: string;
   token?: string;
+  direct?: {
+    audio: AudioContext;
+    target: Target;
+    confirm(): Promise<boolean>;
+  };
   context?: VoiceContext;
   seconds: number;
   userId: string;
@@ -102,6 +111,8 @@ export function beginCall(options: CallSettings, send: Send) {
     serial = 0,
     sequence = 0;
   let real: VoiceConversation | undefined;
+  let media: ReturnType<typeof handsFree> | undefined;
+  const history: Exchange[] = [];
   let pending: AbortController | undefined;
   let phase: CallState = "connecting";
   let deadline: ReturnType<typeof setTimeout>;
@@ -121,6 +132,7 @@ export function beginCall(options: CallSettings, send: Send) {
     if (signal.aborted) return;
     abort.abort();
     pending?.abort();
+    history.length = 0;
     clearTimeout(deadline);
     clearTimeout(timer);
     clearInterval(animation);
@@ -138,6 +150,7 @@ export function beginCall(options: CallSettings, send: Send) {
       muted = value;
       for (const track of tracks) track.enabled = !value;
       real?.setMicMuted(value);
+      media?.listen(!value && phase === "listening");
       emit({ type: "muted", value });
     },
     interrupt() {
@@ -147,6 +160,8 @@ export function beginCall(options: CallSettings, send: Send) {
       clearTimeout(timer);
       if (phase === "speaking" || phase === "thinking") {
         lines.interrupt();
+        media?.interrupt();
+        media?.listen(!muted);
         real?.setVolume({ volume: 0 });
         real?.sendUserActivity();
         emit({ type: "volume", value: 0 });
@@ -265,8 +280,118 @@ export function beginCall(options: CallSettings, send: Send) {
       if (mode === "exercise" && context.cards?.[0]) card(context.cards[0]);
       speak(options.greeting ?? opening(mode, context));
     }, 250);
+  } else if (options.direct) {
+    for (const track of tracks)
+      track.addEventListener("ended", lost, { signal });
+    void connectDirect().catch(lost);
   } else void connectReal().catch(lost);
   return controls;
+
+  async function connectDirect() {
+    const direct = options.direct!;
+    if (
+      options.token ||
+      direct.target.mode !== mode ||
+      direct.audio.state !== "running"
+    )
+      throw Error();
+    let nextTurn = 0;
+    media = handsFree(
+      direct.audio,
+      stream,
+      signal,
+      (clip) => {
+        pending = new AbortController();
+        const turn = pending.signal;
+        state("thinking");
+        // Avoid hitting the server's 3-second throttle after a quick
+        // interruption or an unrecognised utterance. Never retry a turn.
+        timer = setTimeout(
+          () => {
+            if (signal.aborted || turn.aborted) return;
+            nextTurn = performance.now() + 3400;
+            void respond(clip, direct.target, turn).catch(() => {
+              if (signal.aborted || turn.aborted) return;
+              emit({ type: "unavailable" });
+              close();
+            });
+          },
+          Math.max(0, nextTurn - performance.now()),
+        );
+      },
+      (value) => emit({ type: "volume", value }),
+      lost,
+    );
+    if (!(await direct.confirm()) || signal.aborted) return lost();
+    connected();
+    if (mode === "exercise" && context.cards?.[0]) card(context.cards[0]);
+    // The opening question appears on screen without a billable voice request.
+    lines.message({
+      message: opening(mode, context),
+      role: "agent",
+      event_id: ++sequence,
+    });
+    lines.completed();
+    media.listen(!muted);
+  }
+
+  async function respond(clip: Blob, target: Target, turn: AbortSignal) {
+    const {
+      user,
+      answer,
+      audio,
+      stop,
+      finish,
+      card: source,
+    } = await ask(options, target, clip, history, turn);
+    if (signal.aborted || turn.aborted) return;
+    const notice = stopNotice(user);
+    if (stop || notice) {
+      emit({ type: "stop", notice: notice ?? { stop: true, text: answer } });
+      close();
+      return;
+    }
+    if (finish) {
+      emit({ type: "finished", message: answer });
+      close();
+      return;
+    }
+    const resume = () => {
+      lines.completed();
+      state("listening");
+      media?.listen(!muted);
+    };
+    if (!user && !answer && !audio) {
+      lines.message({
+        message: "Je n’ai pas bien entendu. Tu peux répéter ?",
+        role: "agent",
+        event_id: ++sequence,
+      });
+      resume();
+      return;
+    }
+    if (!user) throw Error();
+    lines.message({ message: user, role: "user", event_id: ++sequence });
+    if (source) card(source);
+    if (!answer || !audio) throw Error();
+    await media!.play(
+      audio,
+      turn,
+      () => {
+        state("speaking");
+        lines.message({ message: answer, role: "agent", event_id: ++sequence });
+      },
+      () => {
+        // Do not feed an interrupted suggestion back to the coach as spoken.
+        history.push({
+          user: user.slice(0, 600),
+          answer: answer.slice(0, 400),
+        });
+        if (history.length > 3) history.shift();
+        resume();
+      },
+    );
+  }
 
   async function connectReal() {
     if (!options.token || !window.RTCPeerConnection) throw Error();

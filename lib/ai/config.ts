@@ -1,5 +1,26 @@
 import { getVercelOidcTokenSync } from "@vercel/oidc";
+import { coachBudgetReady } from "./coach-budget";
 import { ProviderIssue } from "./issues";
+
+type Env = Record<string, string | undefined>;
+
+export function directCredentials(env: Env) {
+  if (env.PACO_COACH_PROVIDER !== "openai" || !coachBudgetReady(env))
+    return null;
+  const apiKey = (
+    env.PACO_COACH_OPENAI_API_KEY ?? env.PACO_OPENAI_API_KEY
+  )?.trim();
+  const organization = (
+    env.PACO_COACH_OPENAI_ORG_ID ?? env.PACO_OPENAI_ORG_ID
+  )?.trim();
+  if (
+    !apiKey ||
+    !/^[!-~]{1,512}$/.test(apiKey) ||
+    (organization !== undefined && !/^[\w-]{1,128}$/.test(organization))
+  )
+    return null;
+  return { apiKey, organization };
+}
 
 // Always derive the credential from the function environment or the private
 // @vercel/request-context. We never accept a Request, browser header or cookie.
@@ -7,15 +28,27 @@ import { ProviderIssue } from "./issues";
 // authenticates the signature on each inference request via the SDK.
 export function resolveGateway(
   feature: "chat" | "analysis",
-  env: Record<string, string | undefined> = process.env,
+  env: Env = process.env,
   runtimeToken = getVercelOidcTokenSync,
 ) {
+  // Only legacy deployments with no provider selection may use the Gateway.
+  // Invalid direct settings, expired grants and typos fail closed.
+  if (env.PACO_COACH_PROVIDER !== undefined) {
+    const credentials = directCredentials(env);
+    if (!credentials) throw new ProviderIssue("configuration");
+    return {
+      provider: "openai" as const,
+      model: "gpt-4.1-mini" as const,
+      ...credentials,
+    };
+  }
+  const provider = "gateway" as const;
   const model =
     feature === "chat" ? env.PACO_CHAT_MODEL : env.PACO_ANALYSIS_MODEL;
   if (!model || !/^[\w.-]+\/[\w.-]+$/.test(model) || model.length > 128)
     throw new ProviderIssue("model");
   const apiKey = env.AI_GATEWAY_API_KEY?.trim();
-  if (apiKey) return { model, apiKey };
+  if (apiKey) return { provider, model, apiKey };
   if (
     env.VERCEL !== "1" ||
     env.VERCEL_ENV !== "preview" ||
@@ -43,7 +76,7 @@ export function resolveGateway(
         claims.exp > now &&
         (claims.nbf === undefined || claims.nbf <= now)
       )
-        return { model, apiKey: undefined };
+        return { provider, model, apiKey: undefined };
     }
   } catch {
     // Includes an unavailable runtime, invalid token or disabled OIDC.

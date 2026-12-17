@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useEffectEvent } from "react";
 import { exhausted } from "@/lib/billing/invites";
+import { prepareAudio } from "@/lib/vocal/hands-free";
 import { stopNotice } from "@/lib/ai/stop";
 import type {
   Target,
@@ -144,13 +145,14 @@ export function useCall(user: string, ai: boolean) {
     }
   }
 
-  function connected(run: Run) {
-    if (run.connected !== undefined || !run.id) return;
+  async function connected(run: Run) {
+    if (run.connected !== undefined || !run.id || current.current !== run)
+      return false;
     clearTimeout(run.timeout);
     run.connected = performance.now();
     const began = run.connected;
     run.deadline = began + run.seconds * 1000;
-    void heartbeat(run, "connect");
+    const confirmation = heartbeat(run, "connect");
     const tick = () => {
       if (current.current !== run) return;
       const now = performance.now();
@@ -165,6 +167,8 @@ export function useCall(user: string, ai: boolean) {
     };
     run.timer = window.setInterval(tick, 200);
     tick();
+    await confirmation;
+    return current.current === run;
   }
 
   function event(e: CallEvent) {
@@ -172,7 +176,19 @@ export function useCall(user: string, ai: boolean) {
     if (!run) return;
     switch (e.type) {
       case "connected":
-        connected(run);
+        void connected(run);
+        break;
+      case "stop":
+        alert(e.notice);
+        end();
+        break;
+      case "finished":
+        end(e.message);
+        break;
+      case "unavailable":
+        end(
+          "Paco ne peut pas répondre à l’oral pour le moment. Tu peux reprendre à l’écrit.",
+        );
         break;
       case "state":
         if (e.state === "lost") end(offline, "lost");
@@ -254,7 +270,10 @@ export function useCall(user: string, ai: boolean) {
     );
     try {
       // Called in the click itself. A rejected or cancelled microphone request never opens a session.
-      const stream = await prepareMicrophone(run.gate.signal);
+      const [stream, audio] = await Promise.all([
+        prepareMicrophone(run.gate.signal),
+        info.mode === "mock" ? undefined : prepareAudio(run.gate.signal),
+      ]);
       if (current.current !== run) {
         stream.getTracks().forEach((t) => t.stop());
         return;
@@ -295,6 +314,10 @@ export function useCall(user: string, ai: boolean) {
         stream,
         context: data.context,
         token: data.token,
+        direct:
+          audio && !data.token
+            ? { audio, target, confirm: () => connected(run) }
+            : undefined,
         seconds: data.seconds,
         userId: user,
         id: data.id,

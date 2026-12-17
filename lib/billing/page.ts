@@ -55,7 +55,10 @@ export async function getPremiumPage() {
     userId,
     billing,
     context: intent.context,
-    activity: activityFor(intent, billing.active || billing.pilot),
+    activity: activityFor(
+      intent,
+      billing.active || billing.pilot || !!billing.trialUntil,
+    ),
     voice: authorizedVoice(userId ?? "") && !!voiceBudget(),
     video,
     dictation: !!audioConfig() && !!full.transcribeLimit && !!full.perMinute,

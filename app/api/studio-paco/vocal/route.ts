@@ -1,3 +1,4 @@
+import { coachCounters, voiceBudgetAvailable } from "@/lib/ai/coach-budget";
 import { privateHeaders } from "@/app/auth/config";
 import { authorize, fail } from "@/lib/studio/admin";
 import { voiceAdmin, voiceBudget, voiceLimits } from "@/lib/vocal/ledger";
@@ -23,7 +24,11 @@ export async function POST(req: Request) {
         ? budget.base + budget.perSecond * offer.premium
         : null,
       mode: voiceMode(),
-      ready: realVoiceReady(),
+      ready: realVoiceReady() && (await voiceBudgetAvailable()),
+      direct:
+        process.env.PACO_COACH_PROVIDER === "openai"
+          ? await coachCounters().catch(() => null)
+          : undefined,
       checkedAt: new Date().toISOString(),
     };
     return Response.json(result, { headers: privateHeaders });

@@ -59,8 +59,7 @@ export default function PrivacyPage() {
         <p>
           Tu peux remplir ton bilan à la main. Si tu actives l’IA, ta question
           ou ton récit et quelques éléments utiles de ton suivi et de tes
-          échanges récents peuvent passer par Vercel AI Gateway vers le
-          fournisseur du modèle.
+          échanges récents sont transmis à OpenAI pour préparer sa réponse.
         </p>
         <p>
           Paco peut se tromper. Relis ses suggestions avant de les ajouter. Les
@@ -69,9 +68,8 @@ export default function PrivacyPage() {
         <p>
           Tu peux réviser les questions de l’examen et comparer tes réponses
           toi-même. Si tu as autorisé l’IA et que tu demandes une correction, ta
-          réponse et les critères de cette question sont transmis via la même
-          passerelle. Un geste reste à vérifier en voiture, à l’arrêt avec ton
-          moniteur.
+          réponse et les critères de cette question sont transmis à OpenAI. Un
+          geste reste à vérifier en voiture, à l’arrêt avec ton moniteur.
         </p>
         <p>
           Pour reprendre une série, Mon Mono garde les étapes terminées, les
@@ -101,18 +99,21 @@ export default function PrivacyPage() {
           toujours écrire ton bilan toi-même.
         </p>
         <p>
-          En appel réel, ElevenLabs traite ta voix et la transcription pour
-          répondre en direct. Évite les noms, lieux précis et coordonnées. Selon
-          ta demande, Paco peut utiliser ton type de boîte, le thème de ton
-          objectif actif, une correction déjà affichée, un passage vidéo ou les
-          fiches d’entraînement. Ton historique complet reste dans Mon Mono. En
-          simulation locale, aucun son ne part chez ElevenLabs.
+          Pendant un appel, OpenAI transcrit ta voix et prépare une réponse à
+          partir de ta question et de quelques échanges récents. ElevenLabs
+          reçoit seulement le texte de la réponse pour le lire avec la voix de
+          Paco. Évite les noms, lieux précis et coordonnées. Selon ta demande,
+          Paco peut utiliser ton type de boîte, le thème de ton objectif actif,
+          une correction déjà affichée, un passage vidéo ou les fiches
+          d’entraînement. Ton historique complet reste dans Mon Mono. En
+          simulation locale, aucun son ne quitte ton appareil.
         </p>
         <p>
           Mon Mono ne conserve ni enregistrement de l’appel ni transcription
           intégrale. Tu choisis ce que tu reprends à l’écrit et ce que tu
-          valides dans ton suivi. Les durées de conservation chez ElevenLabs
-          restent à vérifier avant toute ouverture du service réel.
+          valides dans ton suivi. OpenAI et ElevenLabs peuvent conserver des
+          données techniques ou du contenu selon leurs paramètres de sécurité et
+          de confidentialité.
         </p>
         <p>
           Tu peux{" "}
