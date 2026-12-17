@@ -171,6 +171,8 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
   let errors = 0,
     pageErrors = 0,
     httpErrors = {},
+    networkErrors = 0,
+    cancelled = 0,
     consoleErrors = 0;
   page.on("pageerror", () => {
     errors++;
@@ -200,6 +202,8 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       "/api/quotas",
       "/api/transcribe",
       "/api/session",
+      "/api/push",
+      "/api/billing/status",
     ].includes(path)
       ? path
       : "autre";
@@ -209,6 +213,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       pre,
       method: request.method,
       bytes: 0,
+      finished: false,
     });
   });
   cdp.on("Network.responseReceived", ({ requestId, response }) => {
@@ -228,7 +233,20 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
   });
   cdp.on("Network.loadingFinished", ({ requestId, encodedDataLength }) => {
     const entry = requests.get(requestId);
-    if (entry) entry.bytes = encodedDataLength;
+    if (entry) {
+      entry.bytes = encodedDataLength;
+      entry.finished = true;
+    }
+  });
+  cdp.on("Network.loadingFailed", ({ requestId, canceled }) => {
+    const entry = requests.get(requestId);
+    if (!entry) return;
+    entry.finished = true;
+    if (canceled) cancelled++;
+    else {
+      networkErrors++;
+      errors++;
+    }
   });
   let current;
   async function measure(scenario, action, full = false) {
@@ -236,6 +254,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
     requests.clear();
     errors = 0;
     pageErrors = 0;
+    networkErrors = cancelled = 0;
     httpErrors = {};
     consoleErrors = 0;
     await action();
@@ -288,7 +307,11 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       types[r.type] = (types[r.type] || 0) + r.bytes;
       bytes += r.bytes;
       if (r.id) traces[r.id] = r.route;
-      if (r.type === "Fetch" || r.type === "XHR") {
+      if (
+        r.type === "Fetch" ||
+        r.type === "XHR" ||
+        r.route.startsWith("/api/")
+      ) {
         const name = r.method + " " + r.route;
         calls[name] = (calls[name] ?? 0) + 1;
       }
@@ -305,6 +328,7 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
       js: types.Script ?? 0,
       types,
       requests: rows.length,
+      unfinished: rows.filter((r) => !r.finished).length,
       anticipations,
       preloadBytes,
       calls,
@@ -340,6 +364,8 @@ async function pair(browser, accounts, url, label, profile, flow, run) {
         account,
         run,
         pageErrors,
+        networkErrors,
+        cancelled,
         httpErrors,
         consoleErrors,
         ...data,
