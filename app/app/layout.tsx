@@ -8,7 +8,6 @@ import { StudentProvider } from "@/components/Student";
 // It controls a read optimization only. The session, profile and RLS still
 // authorize the query. A pending job must run in /api/journal, never here.
 async function homeJournal() {
-  if ((await headers()).has("x-student-return")) return;
   const me = await identity();
   if (!me || !(await renderProfile(me.userId, me.db)).data.profile.ready)
     return;
@@ -30,8 +29,11 @@ export default async function Layout({
 }) {
   // Redirects, rights and identity still gate the whole layout. The optional
   // day can stream after the verified header without extending that gate.
-  const home = homeJournal().catch(() => undefined);
-  const initial = await bootstrap();
+  const student = bootstrap();
+  const home = (await headers()).has("x-student-return")
+    ? undefined
+    : homeJournal().catch(() => undefined);
+  const initial = await student;
   return (
     <StudentProvider
       key={initial.userId}
