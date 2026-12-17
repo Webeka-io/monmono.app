@@ -17,7 +17,7 @@ export default function Practice({ exercise }: { exercise: Exercise }) {
           onAnswer={attempt}
         />
       </section>
-      <Link className="secondary" href="/app/progression">
+      <Link className="secondary" href="/app/suivi">
         Retour à mon suivi
       </Link>
     </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarCheck, Check, Send } from "lucide-react";
 import { useStudent } from "@/components/Student";
-import { Voice } from "@/components/Voice";
+import { Voice, VoicePlayer } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
 import { activeGoal, detectSkill, priority } from "@/lib/coach";
 import { skills, skillList, type Skill } from "@/lib/catalog";
@@ -16,22 +16,26 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   status: "pending" | "interrupted" | "complete";
+  clip?: Blob;
 };
-type Turn = { id: string; text: string };
+type Turn = { id: string; text: string; clip?: Blob };
 type Notice = NonNullable<ReturnType<typeof guard>>;
+const maxQuestion = 1200;
 
 export default function PacoPage() {
   const { userId } = useStudent();
   return (
     <div className="stack narrow">
       <div className="row">
-        <Image
-          src="/monmono/paco-conseil.webp"
-          width={106}
-          height={71}
-          alt=""
-          className="tw:object-contain"
-        />
+        <span className="tw:size-[72px] tw:overflow-hidden tw:rounded-full tw:border-3 tw:border-solid tw:border-(--orange) tw:bg-(--cyan)">
+          <Image
+            src="/monmono/paco-conseil.webp"
+            width={168}
+            height={112}
+            alt=""
+            className="tw:block tw:h-auto tw:origin-top tw:scale-[2.4]"
+          />
+        </span>
         <div>
           <span className="eyebrow">Mon coach IA</span>
           <h1>Parle à Paco</h1>
@@ -103,6 +107,8 @@ function Conversation() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
+  const [voiceActive, setVoiceActive] = useState(false);
+  const questionInput = useRef<HTMLTextAreaElement>(null);
   const [retry, setRetry] = useState<Turn | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -154,8 +160,23 @@ function Conversation() {
     requestAnimationFrame(() => reviewText.current?.focus());
   }
 
+  function handleTranscript(transcript: string, clip?: Blob) {
+    const text = [draft.trim(), transcript].filter(Boolean).join("\n");
+    if (clip && text.length <= maxQuestion) {
+      void ask({ id: crypto.randomUUID(), text, clip });
+      return;
+    }
+    // Let the student shorten a long transcript without paying for a second one.
+    setDraft(text);
+    setRetry(null);
+    setError("");
+    setNotice(null);
+    requestAnimationFrame(() => questionInput.current?.focus());
+  }
+
   async function ask(turn: Turn) {
-    if (sending.current || !turn.text.trim()) return;
+    if (sending.current || !turn.text.trim() || turn.text.length > maxQuestion)
+      return;
     const { id, text } = turn;
     const controller = new AbortController();
     sending.current = controller;
@@ -168,7 +189,13 @@ function Conversation() {
     function render(status: ChatMessage["status"]) {
       setMessages((previous) => [
         ...previous.filter((m) => m.id !== id),
-        { id, role: "user", status: "complete", content: text },
+        {
+          id,
+          role: "user",
+          status: "complete",
+          content: text,
+          clip: turn.clip,
+        },
         { id, role: "assistant", status, content: answer },
       ]);
     }
@@ -268,13 +295,17 @@ function Conversation() {
                 stop ? undefined : () => review({ id: m.id, text: m.content })
               }
               onRetry={
-                enabled && !pending && !stop && !draft
+                enabled && !pending && !stop && !draft && !voiceActive
                   ? () => {
                       const question = messages.find(
                         (q) => q.id === m.id && q.role === "user",
                       );
                       if (question)
-                        void ask({ id: m.id, text: question.content });
+                        void ask({
+                          id: m.id,
+                          text: question.content,
+                          clip: question.clip,
+                        });
                     }
                   : undefined
               }
@@ -305,51 +336,61 @@ function Conversation() {
           className="stack"
           onSubmit={(event) => {
             event.preventDefault();
+            if (voiceActive) return;
             const text = draft.trim();
             void ask(
               retry?.text === text ? retry : { id: crypto.randomUUID(), text },
             );
           }}
         >
-          <label>
-            Ta question
-            <textarea
-              disabled={pending}
-              rows={3}
-              value={draft}
-              maxLength={1200}
-              onChange={(event) => setDraft(event.target.value)}
-              placeholder="Comment aborder ma prochaine leçon ?"
-            />
-          </label>
+          {voiceActive && !draft.trim() ? (
+            <strong>Ton message vocal</strong>
+          ) : (
+            <label>
+              Ta question
+              <textarea
+                ref={questionInput}
+                disabled={pending}
+                readOnly={voiceActive}
+                rows={3}
+                value={draft}
+                maxLength={maxQuestion}
+                onChange={(event) => setDraft(event.target.value)}
+                placeholder="Comment préparer ma leçon ?"
+              />
+            </label>
+          )}
           <small className="muted">
-            À l’arrêt uniquement. Évite les noms et coordonnées. Paco peut se
-            tromper. Vérifie avec ton moniteur.
+            À l’arrêt uniquement. Évite les noms et coordonnées. Vérifie les
+            réponses de Paco avec ton moniteur.
           </small>
           {!pending && (
             <Voice
-              onText={(text) =>
-                setDraft((current) =>
-                  [current, text].filter(Boolean).join("\n"),
-                )
-              }
+              onText={handleTranscript}
+              chat={{
+                hasDraft: !!draft.trim(),
+                onActiveChange: setVoiceActive,
+                onSend: handleTranscript,
+              }}
             />
           )}
-          {draft.length > 1200 && (
+          {draft.length > maxQuestion && (
             <p role="alert">Raccourcis ta question à 1 200 caractères.</p>
           )}
-          <button
-            className="primary"
-            type="submit"
-            disabled={pending || !draft.trim() || draft.length > 1200}
-          >
-            <Send size={16} />
-            {pending
-              ? "Paco réfléchit…"
-              : retry?.text === draft.trim()
-                ? "Réessayer"
-                : "Envoyer à Paco"}
-          </button>
+          {!voiceActive && (
+            <button
+              className="primary"
+              type="submit"
+              disabled={pending || !draft.trim() || draft.length > maxQuestion}
+            >
+              <Send size={16} />
+              {pending
+                ? "Paco réfléchit…"
+                : retry?.text === draft.trim()
+                  ? "Réessayer"
+                  : "Envoyer à Paco"}
+            </button>
+          )}
         </form>
       )}
       {error && <p role="alert">{error}</p>}
@@ -367,7 +408,7 @@ function Conversation() {
       {saved && (
         <p role="status">
           Élément ajouté à{" "}
-          <Link href="/app/progression" className="link">
+          <Link href="/app/suivi" className="link">
             mon suivi
           </Link>
           .
@@ -389,7 +430,14 @@ function PacoMessage({
   const mine = m.role === "user";
   return (
     <div className={mine ? "quote tw:ml-8" : "tw:mr-8 tw:p-2"}>
-      <span className="eyebrow">{mine ? "Moi" : "Paco · IA"}</span>
+      <span className="eyebrow">
+        {mine ? (m.clip ? "Moi · Vocal" : "Moi") : "Paco · IA"}
+      </span>
+      {mine && m.clip && (
+        <div className="tw:my-2">
+          <VoicePlayer clip={m.clip} label="Réécouter mon vocal" />
+        </div>
+      )}
       <p className="tw:whitespace-pre-wrap tw:break-words">{m.content}</p>
       {mine && onReview && (
         <button className="link" onClick={onReview}>

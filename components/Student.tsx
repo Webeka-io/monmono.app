@@ -35,8 +35,7 @@ const tabs = [
   ["/app/entrainement", "Entraînement", Flag],
   ["/app/progression", "Ma progression", Route],
 ] as const;
-function Navigation() {
-  const path = usePathname();
+function Navigation({ path }: { path: string }) {
   const { data } = useStudent();
   return (
     <header className="top">
@@ -113,7 +112,7 @@ function Invitation() {
   if (!guest)
     return imported ? (
       <p role="status" className="panel">
-        Ton résultat est enregistré dans ta progression.
+        Ton résultat est enregistré dans ton suivi.
       </p>
     ) : null;
   const x = exercises.find((x) => x.id === guest.exercise_id);
@@ -165,6 +164,9 @@ export function StudentProvider({
   children: React.ReactNode;
   welcome?: boolean;
 }) {
+  const path = usePathname();
+  const onRoad = path === "/app/progression";
+  const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -257,15 +259,15 @@ export function StudentProvider({
             </form>
           </div>
         ) : (
-          <Navigation />
+          !onRoad && <Navigation path={path} />
         )}
-        <main className={welcome ? "welcome stack" : "workspace stack"}>
-          {error && (
+        <main className={onRoad ? undefined : layout}>
+          {!onRoad && error && (
             <p className="panel" role="alert">
               {error}
             </p>
           )}
-          <Invitation />
+          {!onRoad && <Invitation />}
           {children}
         </main>
       </div>

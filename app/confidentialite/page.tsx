@@ -64,14 +64,17 @@ export default function PrivacyPage() {
         <h2>Si tu utilises le micro</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
-          l’effacer avant l’envoi. Quand tu choisis « Transcrire avec OpenAI »,
-          Mon Mono transmet le son à OpenAI pour obtenir le texte. Tu peux
-          ensuite le corriger.
+          l’effacer avant l’envoi. Quand tu demandes la transcription ou l’envoi
+          du vocal, Mon Mono transmet le son à OpenAI pour obtenir le texte.
+          Dans la conversation, tu peux envoyer ce texte directement à Paco ou
+          choisir « Relire avant l’envoi » pour le corriger.
         </p>
         <p>
-          Mon Mono ne conserve pas le fichier audio. Le texte peut rester dans
-          ton brouillon ou ton bilan. Les délais de conservation chez les
-          prestataires restent à confirmer pour ce pilote.
+          Après un envoi direct, tu peux réécouter ton vocal jusqu’à ce que tu
+          quittes ou recharges la page. Mon Mono ne stocke pas le fichier audio.
+          Le texte peut rester dans ton fil, ton brouillon ou ton bilan. Les
+          délais de conservation chez les prestataires restent à confirmer pour
+          ce pilote.
         </p>
       </section>
       <section className="panel stack">
