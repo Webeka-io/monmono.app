@@ -2,10 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import Image from "next/image";
-import { Install } from "./Install";
+import dynamic from "next/dynamic";
 import { type Exercise, skills } from "@/lib/catalog";
 import { guestKey, guestLifetime } from "@/lib/guest";
 import { type Answer } from "@/lib/model";
+// Keep both video launchers in the first bundle for mobile gesture policies.
+// Only a successful guest may need the install instructions.
+const Install = dynamic(() => import("./Install").then((m) => m.Install));
+
 function useMedia(revision: number, film = false) {
   const title = useRef<HTMLHeadingElement>(null);
   const clip = useRef<HTMLVideoElement>(null);
@@ -197,7 +201,8 @@ export function ExercisePlayer({
         guestKey,
         JSON.stringify({ ...result, expires: Date.now() + guestLifetime }),
       );
-      location.assign(connected ? "/app" : "/inscription");
+      // Leave the advertising SDK document before opening the private space.
+      location.assign(new URL("/api/session?result=1", location.origin));
     } catch {
       setError(
         "Le stockage du navigateur est bloqué. Autorise-le pour conserver ton résultat.",
@@ -222,7 +227,7 @@ export function ExercisePlayer({
         <>
           <div className={"result " + (correct ? "" : "missed")}>
             <Image
-              unoptimized
+              sizes="160px"
               width={120}
               height={140}
               alt=""
@@ -260,7 +265,7 @@ export function ExercisePlayer({
               </button>
             )}
           </div>
-          {correct && !onAnswer && !connected && <Install guest />}
+          {correct && !onAnswer && connected === false && <Install guest />}
           {onAnswer && (
             <p role="status">
               {saving ? (

@@ -81,9 +81,8 @@ export async function proxy(request: NextRequest) {
   for (const [key, value] of Object.entries(privateHeaders)) {
     if (
       !(
-        request.nextUrl.pathname === "/" ||
-        (request.nextUrl.pathname === "/premium" &&
-          !request.nextUrl.searchParams.has("billing"))
+        request.nextUrl.pathname === "/premium" &&
+        !request.nextUrl.searchParams.has("billing")
       ) ||
       key !== "X-Robots-Tag"
     )
@@ -103,7 +102,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/",
     "/auth/:path*",
     "/premium",
     "/connexion",

@@ -5,9 +5,11 @@ import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { ExercisePlayer, Film, Presentation } from "./ExercisePlayer";
-import { exercises } from "@/lib/catalog";
+import { publicExercises } from "@/lib/catalog";
+import { useLandingSession } from "./useLandingSession";
 type Page = "defi" | "presentation" | "film" | "examen" | "chiffre";
-export default function Landing({ connected }: { connected: boolean }) {
+export default function Landing() {
+  const connected = useLandingSession();
   const [menu, setMenu] = useState(false);
   const nav = useRef<HTMLElement>(null),
     toggle = useRef<HTMLButtonElement>(null);
@@ -146,15 +148,15 @@ export default function Landing({ connected }: { connected: boolean }) {
             </Link>
             <a href="#faq">FAQ</a>
           </nav>
-          <Link
-            href={connected ? "/app" : "/connexion"}
+          <a
+            href={connected === false ? "/connexion" : "/app"}
             className="login outline"
           >
             <svg aria-hidden="true">
               <use href="#account" />
             </svg>
             <span>{connected ? "Mon espace" : "Se connecter"}</span>
-          </Link>
+          </a>
           <button
             className="hamburger"
             ref={toggle}
@@ -286,7 +288,8 @@ export default function Landing({ connected }: { connected: boolean }) {
               <span className="link">Jouer</span>
               <Image
                 unoptimized
-                loading="eager"
+                loading="lazy"
+                fetchPriority="low"
                 width="200"
                 height="200"
                 className="obj"
@@ -306,8 +309,9 @@ export default function Landing({ connected }: { connected: boolean }) {
                 <span className="permit-title">PERMIS DE CONDUIRE</span>
                 <span className="avatar">
                   <Image
-                    unoptimized
-                    loading="eager"
+                    loading="lazy"
+                    fetchPriority="low"
+                    sizes="160px"
                     width="1122"
                     height="1402"
                     src="/monmono/paco-complice.webp"
@@ -330,7 +334,8 @@ export default function Landing({ connected }: { connected: boolean }) {
               <span className="link">Répondre</span>
               <Image
                 unoptimized
-                loading="eager"
+                loading="lazy"
+                fetchPriority="low"
                 width="200"
                 height="200"
                 className="obj"
@@ -352,8 +357,9 @@ export default function Landing({ connected }: { connected: boolean }) {
             <div className="method-art">
               <div className="orbit"></div>
               <Image
-                unoptimized
                 loading="lazy"
+                fetchPriority="low"
+                sizes="(max-width: 720px) 220px, 430px"
                 src="/monmono/paco-volant.webp"
                 width="1086"
                 height="1448"
@@ -453,7 +459,8 @@ export default function Landing({ connected }: { connected: boolean }) {
           >
             <Image
               unoptimized
-              loading="eager"
+              loading="lazy"
+              fetchPriority="low"
               src="/monmono/logo-creme.png"
               width="1790"
               height="350"
@@ -511,7 +518,7 @@ export default function Landing({ connected }: { connected: boolean }) {
             page && (
               <ExercisePlayer
                 key={page}
-                exercise={exercises.find(
+                exercise={publicExercises.find(
                   (x) => x.id === (page === "defi" ? "cycliste" : page),
                 )!}
                 open={open}

@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Landing from "@/components/Landing";
-import { identity } from "@/lib/server";
 import "./landing.css";
 export const metadata: Metadata = {
   alternates: { canonical: "https://www.monmono.app/" },
@@ -15,8 +14,24 @@ export const metadata: Metadata = {
     locale: "fr_FR",
   },
 };
-export const dynamic = "force-dynamic";
-export default async function Page() {
-  const me = await identity().catch(() => null);
-  return <Landing connected={!!me} />;
+export default function Page() {
+  return (
+    <>
+      {/* On mobile the landscape is the largest paint. CSS discovers it late. */}
+      <link
+        rel="preload"
+        href="/monmono/paysage.svg"
+        as="image"
+        media="(max-width: 720px)"
+        fetchPriority="high"
+      />
+      <link
+        rel="preload"
+        href="/api/session"
+        as="fetch"
+        crossOrigin="anonymous"
+      />
+      <Landing />
+    </>
+  );
 }
