@@ -1,3 +1,4 @@
+import { Interactive } from "@/components/Interactive";
 import { ActivityVideo } from "@/components/ActivityVideo";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
@@ -19,7 +20,7 @@ function report(value: unknown) {
 export default async function Manoeuvres({
   searchParams,
 }: {
-  searchParams: Promise<{ fiche?: string }>;
+  searchParams: Promise<{ fiche?: string; scene?: string }>;
 }) {
   const student = await training(true);
   if (!student.allowed || !student.practice)
@@ -29,7 +30,7 @@ export default async function Manoeuvres({
         <Access allowed={student.allowed} />
       </>
     );
-  const { fiche } = await searchParams;
+  const { fiche, scene } = await searchParams;
   const { manoeuvres } = examen();
   const history = student.practice.attempts.filter(
     (a) => a.kind === "manoeuvre",
@@ -97,6 +98,19 @@ export default async function Manoeuvres({
         <span className="eyebrow">
           {fiche === "freinage" ? "Freinage de précision" : "Avec recul"}
         </span>
+        <Interactive
+          id={
+            "man-" +
+            card.id +
+            "-" +
+            (scene && /^[123]$/.test(scene)
+              ? scene
+              : card.id === "creneau"
+                ? "3"
+                : "1")
+          }
+          practice
+        />
         <h2>{card.question}</h2>
         <p>{card.observation}</p>
         <div>

@@ -36,9 +36,18 @@ export function Menu({
   resume: (id: string) => void;
 }) {
   const [selection, choose] = useState<Start["selection"]>(
-    notion ? "mistakes" : "random",
+    notion
+      ? "mistakes"
+      : typeof window !== "undefined" &&
+          new URLSearchParams(location.search).has("serie")
+        ? "series"
+        : "random",
   );
-  const [numero, setNumber] = useState("");
+  const [numero, setNumber] = useState(() =>
+    typeof window !== "undefined"
+      ? new URLSearchParams(location.search).get("serie") || ""
+      : "",
+  );
   const [theme, setTheme] = useState(menu.themes[0]);
   const [review, setReview] = useState(
     menu.reviews.find((r) => r.id === notion)?.id || "",
@@ -222,21 +231,25 @@ export function Question({
 }) {
   const gesture = session.step === "verification";
   const exam = session.mode === "exam";
-  const { data, userId } = useStudent();
-  const quotas = usePacoQuotas(userId, !gesture);
+  const { data, userId, interactive } = useStudent();
+  const quotas = usePacoQuotas(userId);
   const [dictating, setDictating] = useState(false);
   const withPaco =
     !gesture && ai && data.profile.ai && aiReady(quotas?.analysis);
   return (
     <>
-      {gesture && (
+      {gesture && !interactive && (
         <p className={styles.tip}>
           À l’arrêt avec ton moniteur. Explique comment tu t’y prendrais. Seul
           ton moniteur peut vérifier ton geste.
         </p>
       )}
       {session.context && <p className="muted">{session.context}</p>}
-      <h2>{session.question}</h2>
+      <h2>
+        {interactive && gesture && session.numero === "02"
+          ? "À l’arrêt avec ton moniteur, capot ouvert en sécurité. Où verserais-tu le lave-glace ?"
+          : session.question}
+      </h2>
       {session.step === "secours" && (
         <p className="muted">
           Exercice théorique. En cas d’urgence réelle, mets-toi en sécurité et{" "}
@@ -272,20 +285,21 @@ export function Question({
       <label>
         {gesture ? "Ce que je chercherais" : "Ma réponse"}
         <textarea
-          rows={3}
+          rows={interactive ? 1 : 3}
           maxLength={1200}
           value={draft}
           placeholder="Tu peux aussi répondre de tête."
           onChange={(event) => edit(event.target.value)}
         />
       </label>
-      {!gesture && (
+      {
         <Voice
+          oral
           quotas={quotas}
           onActive={setDictating}
           onText={(text) => edit([draft, text].filter(Boolean).join(" "))}
         />
-      )}
+      }
       <p className="muted">
         Ton texte s’efface à la sortie. Ta progression reste enregistrée.
       </p>

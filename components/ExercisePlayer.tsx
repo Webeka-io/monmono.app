@@ -355,3 +355,163 @@ export function ExercisePlayer({
     </>
   );
 }
+
+/** Clips indépendants. La fin de lecture ne modifie jamais la tentative. */
+let voiceRequested = false;
+export function StepFilm({
+  src,
+  point,
+}: {
+  src: string;
+  point?: (zone: number) => void;
+}) {
+  const clip = useRef<HTMLVideoElement>(null);
+  const [failed, fail] = useState(false);
+  const [spoken, setSpoken] = useState(false);
+  const [quiet, setQuiet] = useState(true);
+  const [ended, end] = useState(false);
+  // One short private clip at a time. WebKit can stall when reopening
+  // a session-bound URL after changing its requested byte range.
+  useEffect(() => {
+    const player = clip.current;
+    if (!player) return;
+    const abort = new AbortController();
+    let local: string | undefined;
+    fetch(src + "mp4", { cache: "no-store", signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error("media");
+        const blob = await response.blob();
+        if (abort.signal.aborted) return;
+        local = URL.createObjectURL(blob);
+        player.src = local;
+        player.muted = !voiceRequested;
+        if (
+          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          !document.hidden
+        )
+          void player.play().catch(() => {
+            if (abort.signal.aborted) return;
+            player.muted = true;
+            void player.play().catch(() => {
+              player.controls = true;
+            });
+          });
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) fail(true);
+      });
+    const pause = () => {
+      if (document.hidden) player.pause();
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      abort.abort();
+      document.removeEventListener("visibilitychange", pause);
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      if (local) URL.revokeObjectURL(local);
+    };
+  }, [src]);
+  if (failed)
+    return <small>Vidéo indisponible. Continue avec la question.</small>;
+  return (
+    <div>
+      <div style={{ position: "relative", aspectRatio: "16 / 9" }}>
+        <video
+          playsInline
+          muted
+          controls={!ended}
+          aria-label="Scène avec Paco"
+          onLoadedMetadata={(event) => {
+            setSpoken(event.currentTarget.videoWidth === 768);
+            setQuiet(event.currentTarget.muted);
+          }}
+          onVolumeChange={(event) => setQuiet(event.currentTarget.muted)}
+          ref={clip}
+          style={{
+            width: "100%",
+            height: "100%",
+            borderRadius: 14,
+            display: "block",
+          }}
+          data-source={src + "mp4"}
+          onError={() => fail(true)}
+          onEnded={() => end(true)}
+          onPlay={(event) => {
+            end(false);
+            document.querySelectorAll("video,audio").forEach((el) => {
+              if (el !== event.currentTarget) (el as HTMLMediaElement).pause();
+            });
+          }}
+        >
+          <track
+            kind="captions"
+            label="Français"
+            srcLang="fr"
+            src={src + "vtt"}
+          />
+        </video>
+        {point &&
+          ended &&
+          [
+            [164, 121],
+            [342, 206],
+            [152, 232],
+          ].map(([x, y], i) => (
+            <button
+              type="button"
+              aria-label={"Bouchon " + (i + 1)}
+              key={i}
+              style={{
+                position: "absolute",
+                left: x / (spoken ? 7.68 : 5.76) + "%",
+                top: (spoken ? (y + 22) / 4.32 : y / 3.24) + "%",
+                transform: "translate(-50%,-50%)",
+                width: 44,
+                height: 44,
+                borderRadius: 24,
+                border: "2px solid white",
+                background: "transparent",
+              }}
+              onClick={() => point(i + 1)}
+            />
+          ))}
+      </div>
+      {spoken && (
+        <button
+          type="button"
+          className="link"
+          style={{ fontSize: 14, marginRight: 14, minHeight: 44 }}
+          onClick={() => {
+            const v = clip.current;
+            if (!v) return;
+            voiceRequested = v.muted;
+            v.muted = !voiceRequested;
+            if (voiceRequested) {
+              v.currentTime = 0;
+              void v.play().catch(() => {
+                v.controls = true;
+              });
+            }
+          }}
+        >
+          {quiet ? "Écouter Paco" : "Couper le son"}
+        </button>
+      )}
+      <button
+        type="button"
+        className="link"
+        style={{ fontSize: 14, minHeight: 44 }}
+        onClick={() => {
+          if (clip.current) {
+            clip.current.currentTime = 0;
+            void clip.current.play().catch(() => fail(true));
+          }
+        }}
+      >
+        <RotateCcw size={16} /> Revoir le moment
+      </button>
+    </div>
+  );
+}

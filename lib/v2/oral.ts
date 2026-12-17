@@ -308,6 +308,8 @@ export function viewOral(
       minimum: data.rule.minimum,
       criteria: data.rule.criteria,
       kind: entry.kind,
+      zone: entry.zone,
+      zoneCorrect: entry.zone === undefined ? undefined : entry.zone === 3,
       verdict: entry.verdict,
       recognized: entry.recognized || [],
       missing: entry.missing || [],
@@ -357,6 +359,11 @@ export function checkMove(state: OralState, cmd: Move) {
     throw new OralError(409, "L’étape a changé. Recharge ta série.");
   if (state.phase === "question") {
     if (cmd.action === "answer") {
+      if (
+        cmd.zone !== undefined &&
+        (e.itemId !== "geste-ve-02" || cmd.kind !== "mental" || cmd.answer)
+      )
+        throw new OralError(400, "Zone indisponible.");
       if (e.step === "verification" && cmd.kind !== "mental")
         throw new OralError(
           400,
@@ -402,6 +409,7 @@ export function moveOral(previous: OralState, cmd: Move, grade?: Evidence) {
         throw new OralError(503, "La correction IA est indisponible.");
       Object.assign(e, grade);
     }
+    if (cmd.zone !== undefined) e.zone = cmd.zone;
     e.kind = cmd.kind;
     if (!needsRating(e)) recorded = e;
     if (state.mode === "exam" && state.index + 1 < state.entries.length)

@@ -1,5 +1,6 @@
 import { ActivityVideo, ActivityVideos } from "@/components/ActivityVideo";
 import { Recap } from "@/components/Recap";
+import { feedback } from "@/lib/v2/local-feedback";
 import Link from "next/link";
 import type { OralView } from "@/lib/v2/oral";
 import styles from "./oral.module.css";
@@ -43,6 +44,18 @@ function Comparison({ card, draft }: { card: Feedback; draft?: SavedAnswer }) {
   return (
     <>
       <h2>{card.question}</h2>
+      {card.zone !== undefined && (
+        <p>
+          {card.zoneCorrect
+            ? "Oui, le bouchon 3 porte le dessin du pare-brise avec les jets."
+            : "Tu as choisi le " +
+              card.zone +
+              ". Sur ce schéma, regarde les jets sur le bouchon 3."}
+        </p>
+      )}
+      {card.question.includes("formule hiver") && draft?.text && (
+        <p>{feedback("ve-02", draft.text)}</p>
+      )}
       {draft?.text && (
         <div className={styles.tip}>
           <strong>Ta réponse</strong>

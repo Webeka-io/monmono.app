@@ -37,6 +37,7 @@ export const oralCommand = z.discriminatedUnion("action", [
     ...base,
     action: z.literal("answer"),
     kind: answerKind,
+    zone: z.int().min(1).max(3).optional(),
     answer: z.string().trim().max(1200).optional(),
   }),
   z.strictObject({ ...base, action: z.literal("rate"), rating }),
@@ -52,6 +53,7 @@ const entry = z.strictObject({
   hint: z.boolean().default(false),
   rephrase: z.boolean().default(false),
   kind: answerKind.optional(),
+  zone: z.int().min(1).max(3).optional(),
   verdict: z
     .enum(["correct", "incomplet", "incorrect", "incertain"])
     .optional(),

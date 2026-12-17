@@ -1,8 +1,10 @@
+import layout from "./interactive.module.css";
 import { redirect, notFound } from "next/navigation";
 import { authorize } from "@/lib/studio/admin";
 import { connectionIssue } from "@/lib/studio/connection-check";
 import { StudioError } from "@/lib/studio/db";
 import { snapshot } from "@/lib/studio/snapshot";
+import { drafts } from "@/lib/library/interactive";
 import { recapIndex } from "@/lib/library/recap-preview";
 import Studio from "./Studio";
 
@@ -42,6 +44,9 @@ export default async function StudioPage({
         <p>Vérifiez la connexion privée et les migrations du Studio.</p>
       </main>
     );
+  const catalogue =
+    member.role === "admin" ? await drafts().catch(() => null) : null;
+  const filter = Number((await searchParams).lot) || 1;
   const initial = await snapshot(member);
   const previews =
     member.role === "admin"
@@ -56,6 +61,43 @@ export default async function StudioPage({
         )
       : [];
   return (
-    <Studio initial={JSON.parse(JSON.stringify(initial))} previews={previews} />
+    <>
+      {catalogue && (
+        <details className={layout.drafts} open>
+          <summary>Exercices interactifs · essais privés</summary>
+          <nav aria-label="Lots privés">
+            {Array.from({ length: 19 }, (_, i) => (
+              <a
+                key={i}
+                aria-current={filter === i + 1 ? "page" : undefined}
+                href={"?lot=" + (i + 1)}
+              >
+                Lot {i + 1}
+              </a>
+            ))}
+          </nav>
+          <p>
+            Lot {filter} · Lecture réservée aux administrateurs avec accès aux
+            exercices. Publication désactivée.
+          </p>
+          <ul>
+            {catalogue.episodes
+              .filter((e) => e.lot === filter)
+              .map((e) => (
+                <li key={e.id}>
+                  <a href={e.url}>
+                    <small>{e.id}</small>
+                    {e.title}
+                  </a>
+                </li>
+              ))}
+          </ul>
+        </details>
+      )}
+      <Studio
+        initial={JSON.parse(JSON.stringify(initial))}
+        previews={previews}
+      />
+    </>
   );
 }

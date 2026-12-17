@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { Interactive } from "@/components/Interactive";
 import { ActivityVideo } from "@/components/ActivityVideo";
 import Link from "next/link";
 import Image from "next/image";
@@ -46,6 +47,9 @@ export function Case({
   }
   return (
     <div className="stack">
+      {(item.exerciceId !== "mm-c1-6-s2" || gearbox !== "manual") && (
+        <Interactive id={item.exerciceId} corrected={!!result} />
+      )}
       <h3 ref={title} tabIndex={-1} id="question">
         {item.question}
       </h3>

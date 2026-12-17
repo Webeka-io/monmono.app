@@ -63,3 +63,22 @@ ul.criteria {
     sans-serif;
   letter-spacing: -0.04em;
 }
+.controls section:has([data-scene]) {
+  gap: 8px;
+  padding: 12px;
+}
+.controls section:has([data-scene]) h2 {
+  font-size: 1.04rem;
+  line-height: 1.35;
+}
+.controls section:has([data-scene]) textarea {
+  min-height: 44px;
+}
+@media (max-width: 500px) {
+  .controls section:has([data-scene]) :global(.eyebrow) {
+    font-size: 0.76rem;
+  }
+  .controls section:has([data-scene]) .progress {
+    display: none;
+  }
+}

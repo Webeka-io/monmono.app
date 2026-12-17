@@ -1,5 +1,6 @@
 "use client";
 
+import { Dictate } from "@/components/Dictate";
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EllipsisVertical, Mic, Send, Smile, X } from "lucide-react";
@@ -703,16 +704,19 @@ function ReviewNote({
   const [error, setError] = useState(false);
   return (
     <div className="stack">
-      <label>
-        Ce que je veux retenir
-        <textarea
-          ref={inputRef}
-          rows={3}
-          maxLength={2000}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </label>
+      <>
+        <label>
+          Ce que je veux retenir
+          <textarea
+            ref={inputRef}
+            rows={3}
+            maxLength={2000}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </label>
+        <Dictate value={text} change={setText} />
+      </>
       <label>
         Catégorie
         <select

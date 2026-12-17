@@ -19,3 +19,6 @@ paco-imports/
 *.mp4
 *.wav
 *.mov
+
+# Local Python render cache
+/worker/engine/__pycache__/

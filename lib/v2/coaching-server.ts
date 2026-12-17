@@ -61,6 +61,9 @@ export async function homeSummary() {
   const preferred = data.theme ? null : activeGoal(data)?.exerciseId;
   return {
     userId: me.userId,
+    oralResume: practice.sessions
+      .filter((x) => x.kind === "oral" && !x.complete)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]?.id,
     activities: Object.fromEntries(
       objectives.map((o) => [
         o.id,

@@ -43,7 +43,9 @@ function close(capture: Capture | null) {
   });
 }
 
+let owner: AbortController | null = null;
 type Dictation = {
+  oral?: boolean;
   quotas: ReturnType<typeof usePacoQuotas>;
   onText: (text: string) => void;
   onActive?: (active: boolean) => void;
@@ -294,6 +296,7 @@ function RecordingMeter({ stream }: { stream: MediaStream }) {
 }
 
 function RecordVoice({
+  oral,
   quotas,
   onText,
   onActive,
@@ -343,13 +346,31 @@ function RecordVoice({
         if (!api.signal.aborted && !compact)
           setError("Transcription indisponible. Tu peux écrire ton récit.");
       });
+    const cancel = () => {
+      if (asking.current) finish();
+      transcription.current?.abort();
+      transcription.current = null;
+      setPending(false);
+      setClip(null);
+    };
+    const visibility = () => {
+      if (document.hidden) cancel();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pagehide", cancel);
     return () => {
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pagehide", cancel);
+      if (owner === asking.current) owner = null;
+      asking.current?.abort();
+      asking.current = null;
       api.abort();
       close(capture.current);
     };
   }, [userId, compact, reload]);
 
   function finish() {
+    if (owner === asking.current) owner = null;
     asking.current?.abort();
     asking.current = null;
     close(capture.current);
@@ -361,11 +382,17 @@ function RecordVoice({
 
   async function record() {
     if (exhausted || !limits || pending || recording) return;
+    if (owner || document.hidden)
+      return setError("Une autre écoute est en cours.");
+    document
+      .querySelectorAll<HTMLMediaElement>("video,audio")
+      .forEach((el) => el.pause());
+    window.speechSynthesis?.cancel();
     setError("");
     setPending(true);
     if (chat) pauseOthers();
     const request = new AbortController();
-    asking.current = request;
+    owner = asking.current = request;
     const signal = controller.current?.signal;
     let stream: MediaStream | undefined;
     try {
@@ -378,7 +405,6 @@ function RecordVoice({
           permission.stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      asking.current = null;
       if (!permission.ok) {
         finish();
         setError(permission.message);
@@ -442,6 +468,7 @@ function RecordVoice({
       setRecording(stream);
     } catch {
       stream?.getTracks().forEach((track) => track.stop());
+      if (request.signal.aborted || signal?.aborted) return;
       finish();
       setError(
         "Micro inaccessible. Vérifie ton autorisation ou écris ton récit.",
@@ -527,9 +554,19 @@ function RecordVoice({
           <button
             type="button"
             className={styles.microphone}
-            title={unavailable ? reason : "Enregistrer un vocal"}
+            title={
+              unavailable
+                ? reason
+                : oral
+                  ? "Répondre à Paco"
+                  : "Enregistrer un vocal"
+            }
             aria-label={
-              unavailable ? "Vocal indisponible" : "Enregistrer un vocal"
+              unavailable
+                ? "Vocal indisponible"
+                : oral
+                  ? "Répondre à Paco"
+                  : "Enregistrer un vocal"
             }
             aria-describedby={unavailable ? undefined : descriptionId}
             onClick={() => {
@@ -670,7 +707,11 @@ function RecordVoice({
                 onClick={record}
               >
                 <Mic size={18} />
-                {pending ? "Autorisation…" : "Enregistrer un vocal"}
+                {pending
+                  ? "Autorisation…"
+                  : oral
+                    ? "Répondre à Paco"
+                    : "Enregistrer un vocal"}
               </button>
             </>
           )}

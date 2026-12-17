@@ -19,6 +19,8 @@
     "integration": "tsx --env-file=.env.local --test tests/*.integration.ts",
     "audit:v2": "node scripts/objectives-v2.mjs --check && tsx scripts/audit-v2.ts",
     "test:ia:preview": "tsx scripts/test-ia-preview.ts",
+    "studio:app": "python3 worker/engine/interactive.py",
+    "studio:app:mix": "python3 worker/engine/paco_master.py",
     "studio:recaps": "tsx worker/recaps.ts",
     "studio:week": "tsx --env-file-if-exists=.env.local worker/simulate.ts",
     "studio:library": "tsx --env-file-if-exists=.env.local worker/library-cli.ts",
