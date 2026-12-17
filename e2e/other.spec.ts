@@ -2,56 +2,42 @@ import { test, expect, type Page } from "@playwright/test";
 import { admin, signup } from "./helpers";
 
 async function start(page: Page, stage: string) {
-  const button = (name: string) =>
-    page.getByRole("button", { name, exact: true });
-  await page.waitForLoadState("networkidle");
-  await button("Passer").click();
-  await button(stage).click();
-  await button("Continuer").click();
-  await button("Boîte automatique").click();
-  await button("Continuer").click();
-}
-
-async function skipUntilReview(page: Page, questions: RegExp[]) {
-  for (const question of questions) {
-    await expect(page.getByRole("heading", { name: question })).toBeVisible();
-    await page.getByRole("button", { name: "Passer", exact: true }).click();
-  }
-  await expect(
-    page.getByRole("heading", { name: "Ton premier bilan" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Valider mon bilan" }).click();
+  await page.getByLabel("Où en es-tu ?").selectOption(stage);
+  await page.getByLabel("Type de boîte").selectOption("auto");
+  await page.getByRole("button", { name: "Accéder à mon espace" }).click();
   await expect(page).toHaveURL(/\/app$/);
+  const report = await (await page.request.get("/api/export")).json();
+  expect(report.profiles[0].data.profile).toMatchObject({
+    stage,
+    gearbox: "auto",
+  });
 }
-
 test("Première leçon en automatique sans date, brouillon et retour sans perte", async ({
   page,
 }) => {
   const { userId } = await signup(page);
   try {
-    await start(page, "Je n’ai jamais conduit");
-    await skipUntilReview(page, [
-      /te sens-tu avant/,
-      /date de ta prochaine leçon/,
-      /examen est déjà prévu/,
-    ]);
-    await expect(page.getByText("Aucune date renseignée.")).toBeVisible();
+    await start(page, "beginner");
     await expect(
-      page.getByRole("heading", { name: "Préparer ta première leçon" }),
-    ).toBeVisible();
-    await page.getByRole("link", { name: "Entraînement", exact: true }).click();
+      page.getByRole("link", { name: "Raconter ma leçon" }),
+    ).toBeInViewport();
+    await page
+      .getByRole("link", { name: "Je n’ai pas encore commencé" })
+      .click();
+    await expect(page).toHaveURL(/intent=commencer/);
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEditable();
+    await page.goto("/app/entrainement");
     await expect(page.getByLabel("Catalogue par thème")).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/embrayage/i);
-    await page.getByRole("link", { name: "Accueil", exact: true }).click();
-    await page
-      .getByRole("link", { name: "Je viens de finir ma leçon" })
-      .click();
+    await page.goto("/app/debrief");
     await page.getByLabel("Mon récit").fill("J’ai réussi à régler mon siège.");
     await page
       .getByRole("button", { name: "Enregistrer le brouillon" })
       .click();
     await expect(page).toHaveURL(/\/app$/);
-    await page.reload();
+    await page.goto("/app/suivi");
     await page.getByRole("link", { name: "Reprendre mon débrief" }).click();
     await expect(page.getByLabel("Mon récit")).toHaveValue(
       "J’ai réussi à régler mon siège.",
@@ -66,7 +52,7 @@ test("Première leçon en automatique sans date, brouillon et retour sans perte"
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Abandonner" }).click();
     await expect(page).toHaveURL(/\/app$/);
-    await page.getByRole("link", { name: "Ma progression" }).click();
+    await page.goto("/app/suivi");
     await expect(
       page.getByText("Aucune leçon confirmée pour le moment."),
     ).toBeVisible();
@@ -80,17 +66,8 @@ test("Nouvel essai après échec, reformulation avant enregistrement et recomman
 }) => {
   const { userId } = await signup(page);
   try {
-    await start(page, "Je repasse mon permis");
-    await skipUntilReview(page, [
-      /combien d’heures/,
-      /déjà réussi/,
-      /reprendre après ton examen/,
-      /sens-tu au volant/,
-      /dit ton moniteur/,
-      /date de ta prochaine leçon/,
-      /examen est déjà prévu/,
-    ]);
-    await page.getByRole("link", { name: "Préparer mon passage" }).click();
+    await start(page, "retry");
+    await page.goto("/app/entrainement#examen");
     await page
       .getByLabel("Commentaires de l’examen")
       .fill("Contrôles trop tardifs");
@@ -103,13 +80,10 @@ test("Nouvel essai après échec, reformulation avant enregistrement et recomman
     ).toHaveValue("controles");
     await page.getByRole("button", { name: "Valider ce point" }).click();
     await expect(page.getByText("Point ajouté à ton suivi.")).toBeVisible();
-    await page.getByRole("link", { name: "Accueil", exact: true }).click();
-    await expect(
-      page.getByRole("heading", { name: "Penser aux angles morts" }),
-    ).toBeVisible();
-    await page.reload();
-    await expect(page.getByText("Hors du rétroviseur")).toBeVisible();
-    await page.getByRole("link", { name: "Ma progression" }).click();
+    await page.goto("/app/entrainement");
+    const suggestion = page.locator("main section").first();
+    await expect(suggestion.getByText("Hors du rétroviseur")).toBeVisible();
+    await page.goto("/app/suivi");
     await expect(page.getByText("Penser aux angles morts")).toBeVisible();
     await expect(page.getByText("Contrôles trop tardifs")).toHaveCount(0);
 
@@ -122,15 +96,15 @@ test("Nouvel essai après échec, reformulation avant enregistrement et recomman
       .getByRole("button", { name: "Enregistrer la correction" })
       .click();
     await expect(
-      page.getByText("Revoir les contrôles avant un changement de file", {
-        exact: true,
-      }),
+      page
+        .locator("article p")
+        .filter({
+          hasText: "Revoir les contrôles avant un changement de file",
+        }),
     ).toBeVisible();
-    await page.getByRole("link", { name: "Accueil", exact: true }).click();
+    await page.goto("/app/suivi");
     await expect(
-      page.getByRole("heading", {
-        name: "Revoir les contrôles avant un changement de file",
-      }),
+      page.getByText(/Revoir les contrôles avant un changement de file/i),
     ).toBeVisible();
     await page.getByRole("link", { name: "Paramètres" }).click();
     page.once("dialog", (dialog) => dialog.accept());
@@ -138,9 +112,13 @@ test("Nouvel essai après échec, reformulation avant enregistrement et recomman
     await expect(
       page.getByText("Aucune note personnelle enregistrée."),
     ).toBeVisible();
-    await page.goto("/app");
-    await expect(page.getByText("Préparer un examen blanc")).toBeVisible();
-    await expect(page.getByText("Hors du rétroviseur")).toHaveCount(0);
+    await page.goto("/app/suivi");
+    await expect(page.getByText(/Revoir les contrôles/)).toHaveCount(0);
+    await page.goto("/app/entrainement");
+    await expect(
+      suggestion.getByText("Préparer un examen blanc"),
+    ).toBeVisible();
+    await expect(suggestion.getByText("Hors du rétroviseur")).toHaveCount(0);
   } finally {
     await admin().auth.admin.deleteUser(userId);
   }

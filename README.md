@@ -1,6 +1,6 @@
 # Mon Mono · Le permis avec Paco
 
-Application mobile en français pour préparer le permis B. La page publique reste accessible sans compte. L’élève peut essayer le défi vidéo, puis choisir de rattacher le résultat à son compte après confirmation. Le débrief relu par l’élève sert à proposer le prochain exercice et à reprendre son objectif à la leçon suivante.
+Application mobile en français pour préparer le permis B. La page publique reste accessible sans compte. L’élève peut essayer le défi vidéo, puis choisir de rattacher le résultat à son compte après confirmation. Dans l’espace élève, Accueil indique quoi travailler, Paco reçoit le récit écrit ou dicté et Progression rassemble les bilans quotidiens modifiables quand l’élève les active.
 
 Next.js 16 App Router, React 19, TypeScript strict, Tailwind CSS 4, Supabase Auth et Postgres. Les médias, les polices et leurs licences sont dans `public/monmono/`. Aucun modèle ni paiement n’est nécessaire pour le parcours pilote de Lucas.
 
@@ -20,11 +20,13 @@ Sans configuration, la page publique et le jeu fonctionnent sur le port 3000. Le
 La fixture [Playwright Lucas](e2e/lucas.spec.ts) crée puis supprime un compte temporaire et lui donne le seul droit pilote. Pour un parcours manuel, confirmer un compte local puis utiliser [la commande d’octroi ou de révocation](docs/local.md#lucas-en-mode-pilote). Pour un compte existant en prévisualisation, utiliser les [requêtes SQL d’exploitation](docs/billing.md). Aucun bouton ne permet de changer de rôle.
 
 1. Essayer le défi, garder la réponse, confirmer l’e-mail sur le même navigateur et accepter l’import. La tentative expire après une heure. Sur un deuxième appareil, se connecter après confirmation et continuer sans import.
-2. Choisir les leçons en cours, la boîte manuelle, 12 heures initiales et la date du vendredi suivant. Les heures ne déterminent aucun niveau.
-3. Depuis « Je viens de finir ma leçon », saisir « J’ai fait deux heures. J’ai réussi mon créneau tout seul. Mon moniteur m’a dit que je regardais trop tard dans les giratoires. » Choisir « Je les vois mais je n’arrive pas à décider ». Relire et confirmer.
-4. Retourner à l’accueil, ouvrir « Pourquoi cet exercice ? », répondre à « Repérer ou décider ? » et comparer la théorie et la conduite. Reprendre le débrief après la séance suivante. « On ne l’a pas travaillé » conserve l’objectif. Un retour en autonomie conserve la trace de l’objectif atteint.
+2. Choisir les leçons en cours et la boîte manuelle. Renseigner les 12 heures initiales et la date de la prochaine leçon depuis l’avatar. Les heures ne déterminent aucun niveau.
+3. Depuis **Accueil**, choisir **Raconter ma leçon**. Activer l’aide IA puis les bilans dans le fil. Écrire « Aujourd’hui, j’ai réussi un créneau sans aide ». Corriger en envoyant « En fait il m’a guidé ». Avec les réglages locaux, les réponses et le journal fonctionnent sans prestataire.
+4. Dans **Progression**, ouvrir **Origine et corrections**. Vérifier la mention « Avec aide » et le geste à retravailler. Revenir à l’accueil puis choisir **Préparer ma leçon avec Paco**. Aucune question n’est envoyée automatiquement.
 
-Le tri local utilise des expressions françaises, donc un récit ambigu peut demander une correction manuelle. « Enregistrer le brouillon » permet de suspendre la saisie. Les étapes de relecture et les réponses de l’accueil sont enregistrées au passage à l’étape suivante. Une date passée ne confirme jamais une leçon.
+Le [compte rendu avec captures](docs/recette-paco.md) présente la recette du parcours. Le [guide du fil](docs/ai.md) décrit les accords, les limites du tri des récits et le contexte transmis. La [recette locale](docs/local.md#recette-du-parcours-élève) explique la simulation du micro, de la transcription et de la réponse vocale. Captures sur un compte fictif · [Accueil](docs/captures/accueil.png) · [Paco](docs/captures/paco.png) · [Progression](docs/captures/progression.png).
+
+Le scénario de compatibilité de Lucas vérifie aussi l’ancien débrief sur `/app/debrief`, les exercices sur `/app/entrainement` et les leçons validées sur `/app/suivi`. Les heures et objectifs confirmés restent indépendants des bilans de Paco.
 
 ## Studio Paco
 
@@ -39,12 +41,12 @@ Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). 
 | Comptes | `APP_URL`, `SUPABASE_ENV`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` et `SUPABASE_SECRET_KEY` côté serveur |
 | Preview | `SUPABASE_ENV=preview` et `SUPABASE_PREVIEW_PROJECT_REF` correspondant au sous-domaine du projet de test |
 | Pilote | `PILOT_ENABLED=true` et droit individuel. `PILOT_ANALYTICS=false` suspend la collecte. La participation demande aussi l’accord de l’élève |
-| IA | `AI_GATEWAY_API_KEY`, `PACO_CHAT_MODEL`, `PACO_ANALYSIS_MODEL` et quotas. [Configuration et tests](docs/ai.md) |
-| Vocal | `OPENAI_API_KEY`, `PACO_TRANSCRIPTION_MODEL`, `PACO_AUDIO_SECONDS`, `PACO_AUDIO_BYTES`. Limites initiales de 90 s et 4 Mo |
+| IA | `PACO_AI_MODE=off` par défaut. [Configuration du serveur](docs/ai.md) et [plafonds de coûts](docs/quotas.md) |
+| Vocal | `PACO_VOICE_MODE=off` et `PACO_REPLY_MONTHLY_CENTS=0` par défaut. Dictée via Gateway limitée à 90 s et 4 Mo. [Voix privée](docs/eleven-vocal.md) et [écoute](docs/paco-vocal.md) |
 | Stripe | `BILLING_ENABLED=false`. Si activé uniquement en test, `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID` et `STRIPE_WEBHOOK_SECRET`. [Protocole de test](docs/billing.md) |
 
 1. Pour une preview autorisée, sélectionner le dépôt à sa racine dans un projet Vercel Mon Mono, preset Next.js, Node 24 et gestionnaire pnpm épinglé par `packageManager`. Activer Corepack si nécessaire. Installer avec `pnpm install --frozen-lockfile`, compiler avec `pnpm build` et garder le répertoire de sortie par défaut.
-2. Utiliser un **projet Supabase de test indépendant**. Vérifier son identifiant et sa sauvegarde. Appliquer dans l’ordre `supabase/migrations/20260702000100_coach.sql`, puis `20260702000200_billing_sync.sql`. En cas de retour arrière, suspendre les écritures, rétablir la dernière application compatible et conserver les tables. Corriger par migration additive. Une restauration éventuelle se fait dans une autre base avec rapprochement des écritures. [Modèle, génération des types et restauration](docs/database.md).
+2. Utiliser un **projet Supabase de test indépendant**. Vérifier son identifiant et sa sauvegarde. Appliquer uniquement les [migrations manquantes de la branche et suivre la procédure de repli](docs/paco-migrations.md). Une restauration éventuelle se fait dans une autre base avec rapprochement des écritures. [Modèle, génération des types et restauration](docs/database.md).
 3. Définir les variables pour la portée **Preview** uniquement. Utiliser une origine HTTPS stable, sans chemin, pour `APP_URL`. Dans Supabase, activer e-mail, mot de passe et confirmation, régler Site URL et autoriser uniquement le retour de cette origine vers `/auth/callback**`. Vérifier les réglages de messagerie de test et la protection d’accès Vercel. [Détails Auth](docs/auth.md).
 4. Reconstruire après changement des variables publiques. Contrôler confirmation, récupération, isolation de deux comptes de test, vidéo et débrief avant toute diffusion. En production, utiliser exclusivement des variables séparées et `SUPABASE_ENV=production`. Seule la page publique y est indexable. La canonique n’implique aucune modification DNS. Garder Stripe désactivé.
 5. Avant toute ouverture, valider [les traitements et l’information des mineurs](docs/privacy.md), les journaux des prestataires, le budget IA, les appareils mobiles réels et [les sources réglementaires](docs/sources.md). Les vérifications documentaires locales ont utilisé des copies des données ouvertes de la DILA. Recontrôler les versions officielles en vigueur et les sanctions avant diffusion.
@@ -58,7 +60,7 @@ Les noms et valeurs non sensibles figurent dans [`.env.example`](.env.example). 
 
 ### Modifier l’interface dans v0.dev
 
-Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier `NextLessonCard` dans `app/app/page.tsx`, `PacoMessage` dans `app/app/paco/page.tsx`, `SkillHistory` dans `app/app/progression/page.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
+Conserver une seule branche de travail. Utiliser le diff pour revoir les changements. Les composants de présentation sont éditables dans `components/`, `app/bienvenue/Welcome.tsx` et `app/app/`. Par exemple, modifier `Home` dans `app/app/page.tsx`, `Bubble` dans `app/app/paco/Messages.tsx`, `Entry` dans `app/app/progression/page.tsx`, `DebriefReview` et `ExercisePlayer` dans `components/`. Préserver les types, les libellés accessibles, les états d’erreur et de chargement, les liens, le contrat de `useStudent` et les confirmations. Les utilitaires Tailwind utilisent le préfixe `tw:`. Les styles communs sont dans `app/globals.css`. Le portage public est isolé dans `components/Landing.tsx` et `app/landing.css`. Aucun HTML injecté ni iframe. Ne pas déplacer les opérations privilégiées ou les clés dans un composant client.
 
 ### Ajouter un défi vidéo ou un Reel
 

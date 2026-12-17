@@ -67,6 +67,11 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
   for (const path of [
     "/bienvenue",
     "/app/debrief",
+    "/app/suivi",
+    "/app/progression/route",
+    "/app/paco?intent=commencer",
+    "/app/paco?intent=revoir&date=2026-03-19",
+    "/app/progression?date=2026-03-19",
     "/app/entrainement/cycliste",
   ]) {
     assert.equal(internalPath(path), path);
@@ -78,6 +83,8 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app/%2f",
     "javascript:void(0)",
     "/app?redirect=//example.org",
+    "/app/paco?intent=commencer&redirect=https://example.org",
+    "/app/progression?date=2026-03-19%0aexample.org",
   ]) {
     assert.equal(internalPath(path), "/app");
   }

@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfig, privateHeaders } from "./app/auth/config";
+import { authConfig, privateHeaders, internalPath } from "./app/auth/config";
 import type { Database } from "./lib/database.types";
 
 export async function proxy(request: NextRequest) {
@@ -9,6 +9,16 @@ export async function proxy(request: NextRequest) {
     for (const [k, v] of Object.entries(privateHeaders))
       response.headers.set(k, v);
     return response;
+  }
+  request.headers.delete("x-student-return");
+  if (request.nextUrl.pathname.startsWith("/app/")) {
+    // Replace any inbound value. This hint can only name a whitelisted student path.
+    const { pathname, search } = request.nextUrl;
+    const target = internalPath(pathname + search);
+    request.headers.set(
+      "x-student-return",
+      target === "/app" ? internalPath(pathname) : target,
+    );
   }
   let response = NextResponse.next({ request });
   const settings = authConfig();

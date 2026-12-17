@@ -1,0 +1,1491 @@
+[
+  {
+    "id": "C1",
+    "titre": "Prendre en main la voiture quand il y a peu de circulation",
+    "objectifs": [
+      {
+        "id": "C1.1",
+        "titre": "Le voyant et les feux",
+        "objectif": "Distinguer la commande d’un équipement de la vérification de son fonctionnement.",
+        "situation": "La voiture est immobilisée sur l’aire de départ. Tu as allumé les feux de croisement. Ton moniteur te demande comment vérifier que les deux fonctionnent.",
+        "question": "Quelle observation te permet de répondre pour les deux côtés ?",
+        "choix": [
+          "Je vérifie la position de la commande d’éclairage.",
+          "Je contrôle avec mon moniteur les deux feux de l’extérieur.",
+          "Je repère le témoin correspondant sur le tableau de bord."
+        ],
+        "reponse": 1,
+        "explication": "La commande et le témoin donnent une indication sur le mode choisi. Un feu peut pourtant rester éteint. La vérification extérieure permet de dire ce que tu as vu à gauche et à droite.",
+        "avecMonMoniteur": "À l’arrêt dans un endroit sûr, montre-moi un équipement dont je peux vérifier la commande puis l’effet réel.",
+        "autoEvaluation": "Ai-je pu décrire séparément ce que j’ai actionné et ce que j’ai constaté ?",
+        "theme": "Commandes et vérifications",
+        "skillV1": "commandes",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-1-s1",
+        "variante": {
+          "id": "C1.1",
+          "titre": "Buée au départ",
+          "objectif": "Reconnaître le désembuage avant.",
+          "situation": "À l’arrêt, le pare-brise est embué. Ton ami conseille le dégivrage arrière.",
+          "question": "Comment vérifier ton choix avant de partir ?",
+          "choix": [
+            "Écouter le bruit du ventilateur",
+            "Vérifier le témoin de lunette arrière",
+            "Observer si le pare-brise se dégage"
+          ],
+          "reponse": 2,
+          "explication": "Le bruit confirme la ventilation. La disparition de la buée devant toi confirme l’effet recherché.",
+          "avecMonMoniteur": "Comparons les deux pictogrammes.",
+          "autoEvaluation": "Quelle vitre s’est dégagée ?",
+          "skillV1": "commandes",
+          "theme": "Commandes et vérifications",
+          "exerciceId": "mm-c1-1-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C1.2",
+        "titre": "Un siège, deux conducteurs",
+        "objectif": "Adapter le poste de conduite à sa morphologie et vérifier la visibilité après un réglage.",
+        "situation": "Tu prends la suite d’un élève plus grand. Tu as réglé tes rétroviseurs avant de rapprocher le siège et de redresser le dossier. Tu n’as pas encore démarré.",
+        "question": "Quelle vérification mérite d’être reprise après ce changement ?",
+        "choix": [
+          "Je vérifie le champ des rétroviseurs dans ma position finale.",
+          "Je vérifie que les repères du siège sont les mêmes qu’hier.",
+          "Je vérifie que les deux miroirs ont une inclinaison identique."
+        ],
+        "reponse": 0,
+        "explication": "Bouger le siège change la position de tes yeux. Deux miroirs symétriques ou un réglage mémorisé ne garantissent pas la vue recherchée. Tu dois pouvoir décrire ce que tu vois sans te décaler sur le siège.",
+        "avecMonMoniteur": "Observons ce qui change dans les miroirs quand je règle mon dossier. À la fin, vérifions aussi comment sortir sans gêner un usager.",
+        "autoEvaluation": "À ma dernière installation, quel réglage ai-je repris de moi-même après avoir bougé le siège ?",
+        "theme": "Accès, installation et sortie",
+        "skillV1": "installation",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-2-s1",
+        "variante": {
+          "id": "C1.2",
+          "titre": "Une portière côté rue",
+          "objectif": "Préparer sa sortie.",
+          "situation": "À l’arrêt, ton sac est prêt. Un vélo vient de disparaître du rétroviseur.",
+          "question": "Avant d’ouvrir, que vérifies-tu ?",
+          "choix": [
+            "L’espace le long de la portière",
+            "La distance au trottoir opposé",
+            "L’arrêt du véhicule derrière"
+          ],
+          "reponse": 0,
+          "explication": "Le vélo peut se trouver à ta hauteur. Garde la porte fermée tant que tu ne sais pas où il est.",
+          "avecMonMoniteur": "Montrons la zone invisible dans le miroir.",
+          "autoEvaluation": "Ai-je vérifié avant d’actionner la poignée ?",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842289"
+          ],
+          "skillV1": "installation",
+          "theme": "Accès, installation et sortie",
+          "exerciceId": "mm-c1-2-s2"
+        }
+      },
+      {
+        "id": "C1.3",
+        "titre": "Je corrige tout le temps",
+        "objectif": "Repérer ce qui déstabilise la trajectoire sur une ligne droite.",
+        "situation": "Sur une piste d’apprentissage dégagée, tu restes entre deux lignes, mais tu ramènes le volant à gauche puis à droite tous les quelques mètres. Tu regardes surtout le bord du capot.",
+        "question": "Quel essai avec ton moniteur aiderait à comprendre ces petites corrections ?",
+        "choix": [
+          "Comparer les passages en serrant plus ou moins le volant.",
+          "Choisir un repère encore plus près de la roue avant.",
+          "Porter le regard plus loin et comparer les corrections."
+        ],
+        "reponse": 2,
+        "explication": "En regardant très près, tu risques de réagir à chaque petit écart. Un regard porté vers la trajectoire à suivre, tout en restant attentif autour de toi, peut t’aider à stabiliser la voiture. Compare le nombre et l’amplitude des corrections sur le même trajet.",
+        "avecMonMoniteur": "Observe mon regard et mes mains sur deux passages. À quel moment les corrections deviennent-elles plus petites ?",
+        "autoEvaluation": "Ai-je maintenu une trajectoire régulière sans devoir ramener sans cesse le volant de l’autre côté ?",
+        "theme": "Volant et trajectoire",
+        "skillV1": "trajectoire",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-3-s1",
+        "variante": {
+          "id": "C1.3",
+          "titre": "Un coup d’œil de côté",
+          "objectif": "Garder le cap pendant les contrôles.",
+          "situation": "En regardant brièvement à gauche, tu dévies à gauche.",
+          "question": "Que faire observer au prochain essai ?",
+          "choix": [
+            "La vitesse affichée au compteur",
+            "Le mouvement de mes mains pendant le contrôle",
+            "La durée totale du parcours"
+          ],
+          "reponse": 1,
+          "explication": "Tes épaules peuvent entraîner tes mains. Vérifie si le volant bouge au moment précis du regard.",
+          "avecMonMoniteur": "Observe mes mains pendant le contrôle.",
+          "autoEvaluation": "La voiture a-t-elle dévié ?",
+          "skillV1": "trajectoire",
+          "theme": "Volant et trajectoire",
+          "exerciceId": "mm-c1-3-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C1.4",
+        "titre": "Qui donne le départ ?",
+        "objectif": "Identifier la partie du démarrage ou de l’arrêt qui demande encore de l’aide.",
+        "situation": "Sur une aire d’apprentissage, tu réussis à démarrer et à t’arrêter. Ton moniteur te dit ensuite qu’il t’a guidé à chaque départ, mais beaucoup moins à l’arrêt.",
+        "question": "Quel bilan l’aidera le plus à préparer le prochain exercice ?",
+        "choix": [
+          "J’ai terminé le parcours sans caler ni dépasser le repère.",
+          "Je démarre sur consigne et je gère déjà mieux l’arrêt seul.",
+          "J’ai réussi autant de départs que d’arrêts pendant la leçon."
+        ],
+        "reponse": 1,
+        "explication": "Compter les réussites masque parfois l’aide reçue. Le détail utile ici, c’est le moment où ton moniteur intervient. Sur un nouvel essai, vous pourrez repérer ensemble la première étape que tu réalises sans rappel.",
+        "avecMonMoniteur": "Pour le prochain départ, quelle étape puis-je essayer de prendre en charge sous ta surveillance ?",
+        "autoEvaluation": "De quelle consigne ai-je encore eu besoin au départ ? Et au moment de m’immobiliser ?",
+        "theme": "Départ et arrêt",
+        "skillV1": "commandes",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-4-s1",
+        "variante": {
+          "id": "C1.4",
+          "titre": "Le départ annulé",
+          "objectif": "Savoir reporter un démarrage.",
+          "situation": "Au moment de repartir sur la piste, un agent à pied traverse devant toi.",
+          "question": "Quand reconsidérer le départ ?",
+          "choix": [
+            "Dès qu’il me regarde",
+            "Dès qu’il accélère le pas",
+            "Quand le passage est dégagé et revérifié"
+          ],
+          "reponse": 2,
+          "explication": "Un regard ne libère pas la voie. Attends que l’espace soit libre et actualise tes observations.",
+          "avecMonMoniteur": "Observons ce qui a changé pendant l’attente.",
+          "autoEvaluation": "Ai-je vérifié une seconde fois ?",
+          "skillV1": "commandes",
+          "theme": "Départ et arrêt",
+          "exerciceId": "mm-c1-4-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C1.5",
+        "titre": "Pile sur le repère, mais avec un à-coup",
+        "objectif": "Évaluer la progressivité d’une variation d’allure en plus de la précision de l’arrêt.",
+        "situation": "Sur une aire calme, tes deux essais se terminent au bon endroit. Au premier, ton passager bascule vers l’avant juste avant l’arrêt. Au second, son buste bouge à peine.",
+        "question": "Quelle comparaison renseigne le mieux sur ton dosage du freinage ?",
+        "choix": [
+          "Le temps total passé entre le départ et le repère.",
+          "La vitesse maximale atteinte au cours de chaque essai.",
+          "La variation d’allure dans les derniers mètres de chaque essai."
+        ],
+        "reponse": 2,
+        "explication": "Tu peux t’arrêter au bon endroit avec un ralentissement très irrégulier. Ici, l’à-coup final donne un indice sur la façon dont tu as ralenti. Un temps de parcours similaire peut cacher deux freinages très différents.",
+        "avecMonMoniteur": "Sur un exercice sans urgence, aide-moi à situer l’à-coup. Survient-il à la reprise de l’accélération ou juste avant l’arrêt ?",
+        "autoEvaluation": "Ai-je pu ralentir progressivement jusqu’au repère sans correction brusque à la fin ?",
+        "theme": "Dosage des pédales",
+        "skillV1": "allure",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-5-s1",
+        "variante": {
+          "id": "C1.5",
+          "titre": "L’allure en accordéon",
+          "objectif": "Stabiliser son accélération.",
+          "situation": "Sur piste plane et dégagée, tu accélères trop puis ralentis à chaque essai.",
+          "question": "Quel progrès rechercher ?",
+          "choix": [
+            "Une allure stable sans à-coups",
+            "Une vitesse de pointe identique",
+            "Un temps de parcours plus court"
+          ],
+          "reponse": 0,
+          "explication": "Deux pointes identiques peuvent cacher de grandes variations. Observe si les reprises deviennent plus douces.",
+          "avecMonMoniteur": "Indique-moi quand l’allure commence à osciller.",
+          "autoEvaluation": "Ai-je réduit les variations ?",
+          "skillV1": "allure",
+          "theme": "Dosage des pédales",
+          "exerciceId": "mm-c1-5-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C1.6",
+        "titre": "Aujourd’hui, on change de voiture",
+        "objectif": "Repérer comment le véhicule indique le rapport ou le mode de transmission sélectionné.",
+        "situation": "Avant de partir, tu découvres une autre voiture de l’auto-école. Sur une boîte manuelle, le dessin du levier a changé. Sur une automatique, le sélecteur revient au centre après chaque action.",
+        "question": "À l’arrêt, comment lever le doute sur le sens de déplacement sélectionné ?",
+        "choix": [
+          "Identifier avec le moniteur les repères de cette boîte.",
+          "Reprendre le geste appris sur la voiture de la séance précédente.",
+          "Se fier à l’orientation du levier une fois la main retirée."
+        ],
+        "reponse": 0,
+        "explication": "Sur une manuelle, repère avec ton moniteur la grille des rapports et la marche arrière. Sur une automatique, identifie l’affichage du mode actif. La position apparente du sélecteur peut être trompeuse. Avant le départ, tu dois pouvoir expliquer sur quel indice tu t’appuies.",
+        "avecMonMoniteur": "Montre-moi comment reconnaître la marche arrière sur cette voiture immobilisée, puis laisse-moi te montrer le repère.",
+        "autoEvaluation": "Quel indice de cette voiture me permet de distinguer la marche avant de la marche arrière ?",
+        "theme": "Sélection du rapport ou du mode de boîte",
+        "skillV1": "commandes",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-6-s1",
+        "variante": {
+          "id": "C1.6",
+          "titre": "Le conseil de mon frère",
+          "objectif": "Adapter ses attentes à sa transmission.",
+          "situation": "Ton frère conseille de reproduire chaque changement de rapport de sa voiture manuelle. Tu apprends sur une automatique en mode D.",
+          "question": "Que comparer avec ton moniteur ?",
+          "choix": [
+            "Les gestes de sa main droite",
+            "Le temps entre ses changements",
+            "La réaction de ma boîte en mode D"
+          ],
+          "reponse": 2,
+          "explication": "En mode D, la boîte gère les rapports. Sur une manuelle, tu les sélectionnes. Compare les réactions du véhicule plutôt que de copier un geste.",
+          "avecMonMoniteur": "Explique-moi ce que ma boîte prend en charge.",
+          "autoEvaluation": "Qui choisit le rapport ici ?",
+          "skillV1": "commandes",
+          "theme": "Sélection du rapport ou du mode de boîte",
+          "exerciceId": "mm-c1-6-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C1.7",
+        "titre": "La courbe qui se resserre",
+        "objectif": "Coordonner le regard, l’allure et la trajectoire lors du passage de la ligne droite à la courbe.",
+        "situation": "Sur le circuit d’exercice, la courbe commence doucement puis se resserre. Au premier passage, tu as dû corriger fortement ta trajectoire à mi-chemin.",
+        "question": "Quel changement tester en priorité avec ton moniteur ?",
+        "choix": [
+          "Garder l’allure du premier passage et tourner plus tôt.",
+          "Repérer le resserrement en amont et adapter mon allure.",
+          "Garder le même angle de volant pendant toute la courbe."
+        ],
+        "reponse": 1,
+        "explication": "La forme de la courbe évolue. Un angle de volant fixe ne suit pas ce changement, et tourner plus tôt ne résout pas une allure mal adaptée. Vérifie si tu peux suivre ta voie sans correction brusque au point où la courbe se referme.",
+        "avecMonMoniteur": "Peux-tu me montrer d’où le resserrement devient visible, puis observer quand je commence à en tenir compte ?",
+        "autoEvaluation": "Ai-je adapté mon allure avant la partie serrée ou seulement après avoir dû corriger ma trajectoire ?",
+        "theme": "Conduite en ligne droite et en courbe",
+        "skillV1": "trajectoire",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-7-s1",
+        "variante": {
+          "id": "C1.7",
+          "titre": "Après le virage",
+          "objectif": "Retrouver sa ligne en sortie de courbe.",
+          "situation": "Sur piste, tu continues à tourner alors que la voie redevient droite.",
+          "question": "Quel repère exploiter ?",
+          "choix": [
+            "Le temps passé en courbe",
+            "Le prolongement de la voie devant moi",
+            "La position du premier plot dépassé"
+          ],
+          "reponse": 1,
+          "explication": "La direction de la voie évolue. Repérer la ligne droite aide à éviter une correction tardive.",
+          "avecMonMoniteur": "Montre-moi où commence le retour en ligne droite.",
+          "autoEvaluation": "Ai-je dû corriger au dernier instant ?",
+          "skillV1": "trajectoire",
+          "theme": "Conduite en ligne droite et en courbe",
+          "exerciceId": "mm-c1-7-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C1.8",
+        "titre": "J’ai mis le clignotant, et ensuite ?",
+        "objectif": "Distinguer le fait d’avertir les autres et celui de vérifier que le déplacement reste possible.",
+        "situation": "Tu veux quitter une place le long du trottoir. Tu as contrôlé et signalé ton départ, puis tu as attendu qu’une voiture passe. Plusieurs secondes se sont écoulées.",
+        "question": "Parmi ces trois vérifications, laquelle permet de savoir si tu peux maintenant te décaler ?",
+        "choix": [
+          "Actualiser mes contrôles derrière moi et du côté où je vais sortir.",
+          "Confirmer que le témoin du clignotant fonctionne encore au tableau de bord.",
+          "Vérifier que la voiture qui vient de passer a bien dépassé mon capot."
+        ],
+        "reponse": 0,
+        "explication": "Un deux-roues a pu arriver pendant l’attente. Ton clignotant indique ton intention, mais il ne te renseigne pas sur ce qui se passe à côté de toi. Ton moniteur peut observer si tu vérifies à nouveau la zone concernée avant le mouvement.",
+        "avecMonMoniteur": "Lors d’un départ après une attente, regarde si je réactualise mes contrôles au bon moment.",
+        "autoEvaluation": "Qu’est-ce qui a changé entre ma première observation et mon départ réel ?",
+        "theme": "Observation et communication",
+        "skillV1": "controles",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842127"
+        ],
+        "exerciceId": "mm-c1-8-s1",
+        "variante": {
+          "id": "C1.8",
+          "titre": "Deux rues très proches",
+          "objectif": "Rendre son intention compréhensible.",
+          "situation": "Tu veux prendre la deuxième rue à droite. Ton passager te presse de signaler avant la première.",
+          "question": "Quelle ambiguïté faut-il anticiper ?",
+          "choix": [
+            "On pourrait croire que je prends la première rue",
+            "On pourrait croire que je veux stationner après la seconde rue",
+            "On pourrait croire que je m’apprête à tourner à gauche"
+          ],
+          "reponse": 0,
+          "explication": "Un signal trop précoce peut faire croire à un autre virage. Cherche le moment où ta direction devient claire tout en avertissant assez tôt.",
+          "avecMonMoniteur": "À quel endroit mon intention était-elle lisible ?",
+          "autoEvaluation": "Quelle rue mon signal semblait-il annoncer ?",
+          "skillV1": "controles",
+          "theme": "Observation et communication",
+          "exerciceId": "mm-c1-8-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842127"
+          ]
+        }
+      },
+      {
+        "id": "C1.9",
+        "titre": "La personne a disparu de la caméra",
+        "objectif": "Interrompre une marche arrière quand la zone de manœuvre devient incertaine.",
+        "situation": "Tu fais un demi-tour en plusieurs temps sur une aire autorisée. En reculant, tu perds de vue une personne qui s’approchait du côté arrière droit. La caméra montre un espace libre derrière la voiture.",
+        "question": "Quelle décision prends-tu tant que tu ne sais plus où elle se trouve ?",
+        "choix": [
+          "Je termine le court recul en surveillant l’image de la caméra.",
+          "Je poursuis au pas tant que le radar de recul reste silencieux.",
+          "Je m’immobilise et je vérifie où elle est avant toute reprise."
+        ],
+        "reponse": 2,
+        "explication": "Une image dégagée et un radar silencieux ne couvrent pas forcément les côtés du véhicule. Retrouver la personne et vérifier que tout l’espace nécessaire est libre compte davantage que terminer la manœuvre d’un seul geste.",
+        "avecMonMoniteur": "Voiture à l’arrêt, repérons ensemble les zones que la caméra et les rétroviseurs laissent hors champ.",
+        "autoEvaluation": "Ai-je su suspendre ma manœuvre de moi-même dès que j’ai perdu une information importante ?",
+        "theme": "Recul et demi-tour",
+        "skillV1": "manoeuvres",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c1-9-s1",
+        "variante": {
+          "id": "C1.9",
+          "titre": "Le nez de la voiture",
+          "objectif": "Surveiller l’encombrement en reculant.",
+          "situation": "Pendant un recul en courbe, l’arrière reste entre les plots mais un plot latéral disparaît près du capot.",
+          "question": "Quelle zone as-tu négligée ?",
+          "choix": [
+            "La distance derrière le pare-chocs arrière",
+            "Le tracé des roues arrière entre les plots",
+            "Le débattement de l’avant"
+          ],
+          "reponse": 2,
+          "explication": "L’avant se déplace aussi. Si sa marge devient incertaine, immobilise-toi pour la réévaluer.",
+          "avecMonMoniteur": "Traçons le parcours des quatre coins sur papier.",
+          "autoEvaluation": "Quel coin m’a surpris ?",
+          "skillV1": "manoeuvres",
+          "theme": "Recul et demi-tour",
+          "exerciceId": "mm-c1-9-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "C2",
+    "titre": "Lire la route et circuler dans des conditions courantes",
+    "objectifs": [
+      {
+        "id": "C2.1",
+        "titre": "La sortie d’école derrière les voitures",
+        "objectif": "Croiser un panneau et un indice mobile pour anticiper une situation.",
+        "situation": "Tu passes près d’une école. Tu as vu le panneau annonçant des enfants. Entre deux voitures garées, tu distingues les roues d’une petite trottinette qui avancent vers la chaussée.",
+        "question": "Quels indices méritent de modifier ton allure tout de suite ?",
+        "choix": [
+          "Le panneau et la trottinette qui se rapproche du bord.",
+          "Le panneau seul, comme à chaque passage devant l’école.",
+          "La réaction de la voiture qui me précède dans la rue."
+        ],
+        "reponse": 0,
+        "explication": "Le panneau indique où porter ton attention. La trottinette qui bouge rend le risque concret, même si tu ne vois pas encore la personne. Adapte ton allure pour pouvoir t’arrêter.",
+        "avecMonMoniteur": "Peux-tu me demander après le passage quel indice m’a fait ralentir ?",
+        "autoEvaluation": "Qu’ai-je détecté avant de voir la personne en entier ?",
+        "theme": "Panneaux et indices",
+        "skillV1": "anticipation",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+        ],
+        "exerciceId": "mm-c2-1-s1",
+        "variante": {
+          "id": "C2.1",
+          "titre": "Le marché s’installe",
+          "objectif": "Lire les indices temporaires.",
+          "situation": "Ton GPS indique une rue habituellement ouverte. Aujourd’hui, un agent installe des barrières et un panneau de déviation.",
+          "question": "Quel indice mérite une nouvelle lecture ?",
+          "choix": [
+            "Le tracé enregistré hier",
+            "Le panneau au début du marché",
+            "La direction du véhicule précédent"
+          ],
+          "reponse": 1,
+          "explication": "Le trajet mémorisé peut dater d’avant le marché. Vérifie quel accès la signalisation laisse ouvert.",
+          "avecMonMoniteur": "Repérons le premier indice du changement.",
+          "autoEvaluation": "Quand ai-je compris que le parcours changeait ?",
+          "skillV1": "anticipation",
+          "theme": "Panneaux et indices",
+          "exerciceId": "mm-c2-1-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+          ]
+        }
+      },
+      {
+        "id": "C2.2",
+        "titre": "La flèche sous mes roues",
+        "objectif": "Choisir sa voie en anticipant les directions et accepter de modifier l’itinéraire.",
+        "situation": "Tu dois aller tout droit. Tu découvres tard que ta voie est réservée au virage à droite. Une file compacte occupe la voie voisine et tu n’as pas d’espace pour la rejoindre en sécurité.",
+        "question": "Comment gères-tu cette erreur de placement ?",
+        "choix": [
+          "Je suis la direction de ma voie et je reprends l’itinéraire plus loin.",
+          "Je m’arrête au bout de ma voie pour attendre un passage à gauche.",
+          "Je commence à me décaler pour que la voiture voisine me laisse entrer."
+        ],
+        "reponse": 0,
+        "explication": "Tu peux retrouver ta route après le carrefour. T’arrêter pour corriger l’itinéraire ou compter sur une réaction de la file voisine ajoute un risque. Pour le prochain carrefour, cherche à quel endroit les premières flèches deviennent lisibles.",
+        "avecMonMoniteur": "Après ce carrefour, peux-tu me montrer quel panneau ou marquage m’aurait aidé à choisir ma voie plus tôt ?",
+        "autoEvaluation": "Quand ai-je compris la destination de ma voie ? Avais-je encore le temps de faire un choix serein ?",
+        "theme": "Choix de la voie et placement",
+        "skillV1": "trajectoire",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c2-2-s1",
+        "variante": {
+          "id": "C2.2",
+          "titre": "La file qui avance",
+          "objectif": "Choisir sa voie selon sa destination.",
+          "situation": "Deux files mènent à des directions différentes. Ton passager te conseille celle qui avance vite.",
+          "question": "Que regardes-tu avant de choisir ?",
+          "choix": [
+            "Le nombre de voitures par file",
+            "Les directions indiquées au-dessus des voies",
+            "La file suivie par les taxis"
+          ],
+          "reponse": 1,
+          "explication": "La file rapide peut desservir une autre destination. Vérifie la correspondance entre voie et itinéraire.",
+          "avecMonMoniteur": "Fais-moi repérer les directions assez tôt.",
+          "autoEvaluation": "Ai-je choisi selon ma destination ?",
+          "skillV1": "trajectoire",
+          "theme": "Choix de la voie et placement",
+          "exerciceId": "mm-c2-2-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      },
+      {
+        "id": "C2.3",
+        "titre": "Le passage piéton derrière le fourgon",
+        "objectif": "Adapter son allure à la partie de la scène qui reste invisible.",
+        "situation": "Tu roules déjà en dessous de la vitesse maximale autorisée. Un grand fourgon masque le bord d’un passage piéton. Un conducteur derrière toi se rapproche.",
+        "question": "Quel élément doit te conduire à revoir ton allure avant le passage ?",
+        "choix": [
+          "L’écart entre ma vitesse actuelle et la vitesse maximale.",
+          "Le rythme que le conducteur derrière moi semble vouloir garder.",
+          "La possibilité qu’un piéton apparaisse depuis la zone masquée."
+        ],
+        "reponse": 2,
+        "explication": "La vitesse autorisée ne dit pas ce que tu peux voir. La zone côté trottoir est cachée. Ralentis suffisamment tôt pour pouvoir réagir si quelqu’un apparaît, en tenant compte aussi de ce qui se passe derrière toi. N’attends pas de voir des pieds pour anticiper.",
+        "avecMonMoniteur": "À quel moment as-tu remarqué que j’avais pris en compte le manque de visibilité ?",
+        "autoEvaluation": "Ai-je commencé à adapter mon allure avant de voir la zone que cachait le fourgon ?",
+        "theme": "Allure adaptée",
+        "skillV1": "allure",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+        ],
+        "exerciceId": "mm-c2-3-s1",
+        "variante": {
+          "id": "C2.3",
+          "titre": "Soleil de face",
+          "objectif": "Réagir à une visibilité dégradée.",
+          "situation": "En haut d’une côte, le soleil rasant masque la suite de la route. Ton accompagnateur connaît bien les lieux.",
+          "question": "Sur quoi ajuster ton allure ?",
+          "choix": [
+            "La distance que je distingue réellement",
+            "Le souvenir du trajet de mon passager",
+            "L’allure de la voiture qui me suit"
+          ],
+          "reponse": 0,
+          "explication": "La route familière peut cacher un obstacle nouveau. Réduis ton allure dès que ta visibilité diminue.",
+          "avecMonMoniteur": "Quand as-tu vu que je tenais compte de l’éblouissement ?",
+          "autoEvaluation": "Ai-je réagi dès la perte de visibilité ?",
+          "skillV1": "allure",
+          "theme": "Allure adaptée",
+          "exerciceId": "mm-c2-3-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+          ]
+        }
+      },
+      {
+        "id": "C2.4",
+        "titre": "Le vélo que je viens de dépasser",
+        "objectif": "Repérer un conflit de trajectoires au moment de tourner en ville.",
+        "situation": "Tu tournes à droite en ville. Tu viens de dépasser un vélo qui continue tout droit sur une piste cyclable traversant la rue que tu veux prendre. À l’approche du virage, le vélo arrive à ta hauteur.",
+        "question": "Quelle décision tient compte de vos deux trajectoires ?",
+        "choix": [
+          "Je tourne avant lui puisque l’avant de ma voiture est déjà devant.",
+          "Je laisse passer le vélo avant de couper la piste pour tourner.",
+          "Je m’avance sur la piste pour mieux voir le vélo dans mon miroir."
+        ],
+        "reponse": 1,
+        "explication": "C’est ton virage qui traverse la piste du cycliste. L’avoir dépassé quelques secondes plus tôt ne te donne pas la priorité. Le repère à observer est le point où vos deux trajets se croisent. Garde cet espace libre tant qu’il passe.",
+        "avecMonMoniteur": "Sur un dessin du carrefour, indiquons le point de conflit et le moment où le cycliste a pu sortir du champ de mon rétroviseur.",
+        "autoEvaluation": "Ai-je retrouvé le cycliste avant de commencer à traverser sa trajectoire ?",
+        "theme": "Changement de direction en ville",
+        "skillV1": "controles",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000039278135"
+        ],
+        "exerciceId": "mm-c2-4-s1",
+        "variante": {
+          "id": "C2.4",
+          "titre": "À gauche, rue étroite",
+          "objectif": "Anticiper la fin d’un virage en ville.",
+          "situation": "Sur le dessin de ta leçon, ta trajectoire coupe le coin quand tu tournes à gauche dans une rue à double sens.",
+          "question": "Quel élément manque au dessin pour juger ton arrivée ?",
+          "choix": [
+            "Le nom de la rue",
+            "La distance parcourue avant le virage",
+            "La séparation des deux sens de circulation"
+          ],
+          "reponse": 2,
+          "explication": "Situer les deux sens révèle si ta trajectoire empiète sur la place d’un véhicule venant en face.",
+          "avecMonMoniteur": "Dessine avec moi les deux trajectoires possibles.",
+          "autoEvaluation": "Où ai-je terminé mon virage ?",
+          "skillV1": "controles",
+          "theme": "Changement de direction en ville",
+          "exerciceId": "mm-c2-4-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000039278135"
+          ]
+        }
+      },
+      {
+        "id": "C2.5",
+        "titre": "Le grand axe donne une impression de priorité",
+        "objectif": "Identifier le régime de priorité avant de décider dans une intersection.",
+        "situation": "Tu arrives à une intersection ordinaire entre deux rues publiques à double sens, sans feux, panneau de priorité ni marquage de priorité. La rue de droite est étroite. Une voiture y arrive en même temps que toi et vos trajectoires se coupent.",
+        "question": "Quelle information est déterminante dans cette situation ?",
+        "choix": [
+          "Ma rue est la plus large, je garde la priorité pour continuer.",
+          "Je vais tout droit, je passe avant la voiture qui change de rue.",
+          "La voiture vient de ma droite, je lui cède le passage."
+        ],
+        "reponse": 2,
+        "explication": "Dans cette intersection sans indication contraire, la priorité à droite s’applique. La largeur de la chaussée et le fait d’aller tout droit ne donnent pas la priorité. L’étape utile est de reconnaître la rue latérale et son régime avant d’arriver au croisement.",
+        "avecMonMoniteur": "Comparons deux rues voisines dont les priorités diffèrent. Quel indice permet de comprendre la différence ?",
+        "autoEvaluation": "Ai-je identifié l’intersection et cherché les indications avant de décider qui passait ?",
+        "theme": "Intersections et priorités",
+        "skillV1": "priorites",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842244"
+        ],
+        "exerciceId": "mm-c2-5-s1",
+        "variante": {
+          "id": "C2.5",
+          "titre": "La rue après le portail",
+          "objectif": "Identifier une intersection.",
+          "situation": "Dans ton récit, tu confonds la sortie d’un garage et la rue publique juste après, toutes deux à droite.",
+          "question": "Que faut-il clarifier avant de parler de priorité ?",
+          "choix": [
+            "De quel accès venait la voiture",
+            "À quelle vitesse roulait l’autre véhicule",
+            "Quelle ouverture paraissait la plus large"
+          ],
+          "reponse": 0,
+          "explication": "Une sortie privée et une rue publique sont deux situations différentes. Reconstitue d’abord le point de départ de la voiture.",
+          "avecMonMoniteur": "Repérons les deux accès sur un croquis.",
+          "autoEvaluation": "Ai-je distingué le portail du carrefour ?",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842244",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000023095968"
+          ],
+          "skillV1": "priorites",
+          "theme": "Intersections et priorités",
+          "exerciceId": "mm-c2-5-s2"
+        }
+      },
+      {
+        "id": "C2.6",
+        "titre": "Je vois la voiture, mais j’hésite",
+        "objectif": "Distinguer le repérage d’un véhicule de la décision de s’engager dans un giratoire.",
+        "situation": "À l’entrée d’un giratoire signalé par un cédez-le-passage, tu as bien vu une voiture sur l’anneau. Son clignotant droit est allumé, mais sa trajectoire ne confirme pas encore qu’elle sort avant ton entrée. Le conducteur derrière toi klaxonne.",
+        "question": "Qu’est-ce qui te permet de décider si l’espace est réellement disponible ?",
+        "choix": [
+          "La durée depuis laquelle le clignotant de la voiture est allumé.",
+          "Le fait que le conducteur derrière moi juge le passage possible.",
+          "Le mouvement réel de la voiture et la présence d’autres usagers."
+        ],
+        "reponse": 2,
+        "explication": "Tu as repéré la voiture. La difficulté consiste à interpréter son mouvement. Le clignotant annonce une intention et le klaxon exprime une impatience. Si tu as encore un doute, attends. Observe quand la voie se libère et vérifie si un autre usager arrive sur l’anneau.",
+        "avecMonMoniteur": "Quand j’ai hésité, avais-je repéré le véhicule assez tôt ? Quel changement dans la scène aurait permis de décider ?",
+        "autoEvaluation": "Mon hésitation venait-elle d’un usager repéré tard, d’une trajectoire encore incertaine ou de la pression derrière moi ?",
+        "theme": "Ronds-points et giratoires",
+        "skillV1": "giratoires",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842250"
+        ],
+        "exerciceId": "mm-c2-6-s1",
+        "variante": {
+          "id": "C2.6",
+          "titre": "Le klaxon et la camionnette",
+          "objectif": "Résister à la pression au giratoire.",
+          "situation": "À l’entrée d’un giratoire, une camionnette sur la voie voisine masque l’anneau. Elle démarre. Derrière toi, quelqu’un klaxonne.",
+          "question": "Quel élément te manque encore ?",
+          "choix": [
+            "L’accord du conducteur derrière",
+            "Ma propre vue des usagers sur l’anneau",
+            "La destination de la camionnette"
+          ],
+          "reponse": 1,
+          "explication": "Le conducteur voisin voit l’anneau depuis un autre angle. Attends que ta vue se dégage avant de décider si tu peux t’insérer sans gêner les usagers qui circulent déjà.",
+          "avecMonMoniteur": "Comparons nos champs de vision depuis chaque siège.",
+          "autoEvaluation": "Ai-je pris le départ du voisin pour un feu vert ?",
+          "skillV1": "giratoires",
+          "theme": "Ronds-points et giratoires",
+          "exerciceId": "mm-c2-6-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842250"
+          ]
+        }
+      },
+      {
+        "id": "C2.7",
+        "titre": "Mon repère de créneau a bougé",
+        "objectif": "Adapter une manœuvre de stationnement à la place disponible et aux dimensions des véhicules.",
+        "situation": "Dans une rue calme, tu prépares un créneau derrière une camionnette plus longue que la citadine utilisée hier. Ton ancien repère était une petite vitre sur le côté de la citadine. Sur la camionnette, il n’y en a pas.",
+        "question": "Comment éviter de dépendre d’un repère propre à une seule voiture ?",
+        "choix": [
+          "Je remplace la vitre par le premier détail visible sur la carrosserie.",
+          "J’évalue les limites de la place et je surveille les espaces qui évoluent.",
+          "Je reproduis le temps de recul qui avait fonctionné lors du dernier essai."
+        ],
+        "reponse": 1,
+        "explication": "Un détail de carrosserie ou une durée de recul dépend du véhicule et du point de départ. Observe les espaces autour de la voiture au cours de la manœuvre. Si tu ne peux plus les apprécier, interromps le mouvement pour réévaluer la situation avec ton moniteur.",
+        "avecMonMoniteur": "Comparons un créneau, une place en épi et une place en bataille. Pour chacune, quelle partie du véhicule demande le plus d’attention ?",
+        "autoEvaluation": "Ai-je su expliquer pourquoi je devais poursuivre, m’arrêter ou ajuster ma position, même sans mon repère habituel ?",
+        "theme": "Arrêt, créneau, épi et bataille",
+        "skillV1": "manoeuvres",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+        ],
+        "exerciceId": "mm-c2-7-s1",
+        "variante": {
+          "id": "C2.7",
+          "titre": "Entre les deux lignes",
+          "objectif": "Évaluer un stationnement en bataille.",
+          "situation": "La voiture est droite dans la place, mais presque collée à la ligne côté passager.",
+          "question": "Que vérifier avant de conclure ?",
+          "choix": [
+            "Le nombre de corrections effectuées",
+            "Le temps mis pour entrer dans la place",
+            "La marge disponible des deux côtés"
+          ],
+          "reponse": 2,
+          "explication": "Une voiture droite peut gêner l’ouverture des portes. Compare les espaces latéraux une fois immobilisé.",
+          "avecMonMoniteur": "Évaluons ensemble si un ajustement est utile.",
+          "autoEvaluation": "Mes passagers auraient-ils pu sortir facilement ?",
+          "skillV1": "manoeuvres",
+          "theme": "Arrêt, créneau, épi et bataille",
+          "exerciceId": "mm-c2-7-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "C3",
+    "titre": "Gérer les situations complexes et partager la route",
+    "objectifs": [
+      {
+        "id": "C3.1",
+        "titre": "Une voiture vient de s’intercaler",
+        "objectif": "Vérifier la distance qui te sépare du véhicule devant toi quand le trafic évolue.",
+        "situation": "Sur une route sèche, une voiture se rabat devant toi. Tu passes à hauteur du même panneau une seconde après elle. Vous roulez maintenant à la même vitesse.",
+        "question": "Que t’apprend ce repère ?",
+        "choix": [
+          "L’écart suffit tant qu’on garde tous les deux la même allure.",
+          "L’écart est trop court, je le rétablis progressivement.",
+          "L’écart suffit si je vois la route au-delà de cette voiture."
+        ],
+        "reponse": 1,
+        "explication": "Une seconde te laisse trop peu de marge si le conducteur freine soudain. En voiture, il faut au moins deux secondes d’écart et parfois davantage selon les conditions. Reprends un repère fixe une fois l’écart rétabli.",
+        "avecMonMoniteur": "Peux-tu vérifier mon estimation sur deux portions où l’allure change ?",
+        "autoEvaluation": "Quand une voiture s’est intercalée, ai-je rétabli ma marge sans rappel ?",
+        "theme": "Marges de sécurité",
+        "skillV1": "anticipation",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000051682619"
+        ],
+        "exerciceId": "mm-c3-1-s1",
+        "variante": {
+          "id": "C3.1",
+          "titre": "La voiture qui te colle",
+          "objectif": "Garder sa marge malgré la pression.",
+          "situation": "Un conducteur te suit de très près. Devant toi, la file ralentit.",
+          "question": "Que préserves-tu ?",
+          "reponse": 2,
+          "explication": "Te rapprocher du premier véhicule ajouterait un risque devant toi. Ta marge permet une décélération progressive.",
+          "avecMonMoniteur": "Évaluons mon écart quand je me sens pressé.",
+          "autoEvaluation": "Qui a dicté mon allure ?",
+          "choix": [
+            "Mon allure initiale",
+            "Ma place au ras du véhicule devant",
+            "L’espace pour ralentir sans surprise"
+          ],
+          "skillV1": "anticipation",
+          "theme": "Marges de sécurité",
+          "exerciceId": "mm-c3-1-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000051682619"
+          ]
+        }
+      },
+      {
+        "id": "C3.2",
+        "titre": "Un tracteur avant le sommet",
+        "objectif": "Décider si la visibilité permet d’envisager un dépassement.",
+        "situation": "Sur une route à double sens avec une voie par sens, un tracteur roule lentement. La ligne est discontinue. Le sommet de la côte masque la circulation en face et dépasser demanderait d’emprunter la voie opposée.",
+        "question": "Quel élément pèse le plus dans ta décision ?",
+        "choix": [
+          "La ligne discontinue me permet de commencer à me déporter.",
+          "La lenteur du tracteur me donne assez de temps pour passer.",
+          "Le sommet cache la voie dont j’ai besoin, je reste derrière."
+        ],
+        "reponse": 2,
+        "explication": "Le marquage seul ne dit rien de ce qui arrive en face. Ici, tu ne vois pas assez loin pour vérifier que la voie restera libre pendant le dépassement. Garde tes distances et réévalue la situation quand la vue se dégage.",
+        "avecMonMoniteur": "Sur un trajet à double sens, pouvons-nous repérer les endroits où la visibilité manque, même si la ligne est discontinue ?",
+        "autoEvaluation": "Ai-je su expliquer ce qui m’empêchait de voir assez loin ?",
+        "theme": "Croisements et dépassements",
+        "skillV1": "controles",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842229"
+        ],
+        "exerciceId": "mm-c3-2-s1",
+        "variante": {
+          "id": "C3.2",
+          "titre": "On te dépasse",
+          "objectif": "Rester prévisible pendant un dépassement.",
+          "situation": "La route s’élargit. Tu voulais accélérer, mais une voiture a commencé à te dépasser.",
+          "question": "Que fais-tu ?",
+          "reponse": 0,
+          "explication": "Accélérer prolongerait le dépassement. Préserve l’espace latéral en restant bien à droite, en sécurité.",
+          "avecMonMoniteur": "Observons mon placement lors d’un dépassement.",
+          "autoEvaluation": "Ai-je retardé ma reprise d’allure ?",
+          "choix": [
+            "Je serre à droite sans accélérer",
+            "Je reprends l’allure que j’avais prévue",
+            "Je me rapproche de la ligne médiane"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842229",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842236"
+          ],
+          "skillV1": "controles",
+          "theme": "Croisements et dépassements",
+          "exerciceId": "mm-c3-2-s2"
+        }
+      },
+      {
+        "id": "C3.3",
+        "titre": "La descente tourne derrière une haie",
+        "objectif": "Choisir son allure en tenant compte de la pente et de la portion de route visible.",
+        "situation": "En descente, tu arrives sur une courbe dont la sortie disparaît derrière une haie. La voiture prend de la vitesse, même si tu restes sous la limitation.",
+        "question": "Quel repère utilises-tu à l’approche du virage ?",
+        "choix": [
+          "La pente et la vue qui se réduit me font ralentir en amont.",
+          "L’allure de la voiture devant moi me sert de référence.",
+          "La limite affichée me suffit jusqu’à la sortie du virage."
+        ],
+        "reponse": 0,
+        "explication": "La pente peut faire augmenter ton allure pendant que ta visibilité diminue. En ralentissant avant la courbe, tu gardes une marge pour ce que la haie te cache. Le conducteur devant toi peut avoir une vue différente.",
+        "avecMonMoniteur": "À quel endroit aurais-je pu repérer que la descente allait m’entraîner ?",
+        "autoEvaluation": "Ai-je adapté mon allure avant la courbe ou seulement une fois surpris par la pente ?",
+        "theme": "Courbes et dénivelé",
+        "skillV1": "trajectoire",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+        ],
+        "exerciceId": "mm-c3-3-s1",
+        "variante": {
+          "id": "C3.3",
+          "titre": "Une côte en plein soleil",
+          "objectif": "Anticiper une visibilité réduite au sommet.",
+          "situation": "Le soleil rasant te gêne sur une montée rectiligne. Tu connais ce trajet.",
+          "question": "Quand adapter ton allure ?",
+          "reponse": 1,
+          "explication": "Une route familière peut cacher une file arrêtée. Réduis ton allure avant la zone masquée.",
+          "avecMonMoniteur": "Repérons où la vue commence à se fermer.",
+          "autoEvaluation": "Quel indice ai-je vu en premier ?",
+          "choix": [
+            "Au premier obstacle aperçu",
+            "Dès que le relief et la lumière gênent ta vue",
+            "Une fois le sommet franchi"
+          ],
+          "skillV1": "trajectoire",
+          "theme": "Courbes et dénivelé",
+          "exerciceId": "mm-c3-3-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+          ]
+        }
+      },
+      {
+        "id": "C3.4",
+        "titre": "Le premier pas du piéton",
+        "objectif": "Reconnaître l’intention de traverser et rendre ta décision lisible.",
+        "situation": "À un passage piéton sans feu, une personne au bord du trottoir te regarde, désigne le passage et manifeste clairement qu’elle veut traverser. Elle attend que tu ralentisses.",
+        "question": "Comment lui laisses-tu la possibilité de traverser ?",
+        "choix": [
+          "Je garde mon allure tant qu’elle reste sur le trottoir.",
+          "Je ralentis pour lui céder le passage et m’arrête si nécessaire.",
+          "Je lui fais signe d’attendre pour laisser passer ma file."
+        ],
+        "reponse": 1,
+        "explication": "Son intention est claire avant même son premier pas sur la chaussée. Attendre qu’elle s’engage te ferait réagir tard. Un ralentissement anticipé lui permet de comprendre que tu lui cèdes le passage.",
+        "avecMonMoniteur": "Après deux passages piétons, pouvons-nous comparer les indices que nous avons remarqués ?",
+        "autoEvaluation": "Ai-je regardé les abords du passage assez tôt pour céder sans freinage tardif ?",
+        "theme": "Diversité des usagers et courtoisie",
+        "skillV1": "priorites",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000037411323"
+        ],
+        "exerciceId": "mm-c3-4-s1",
+        "variante": {
+          "id": "C3.4",
+          "titre": "Le groupe de marcheurs",
+          "objectif": "Respecter le rythme d’un groupe.",
+          "situation": "Au passage protégé, un groupe traverse. La dernière personne marche lentement. Derrière toi, on klaxonne.",
+          "question": "Quel indice guide ta reprise ?",
+          "reponse": 2,
+          "explication": "Le premier marcheur ne renseigne pas sur les suivants. Vérifie aussi qu’aucun nouveau piéton ne s’apprête à traverser.",
+          "avecMonMoniteur": "Comparons les deux bords du passage.",
+          "autoEvaluation": "Ai-je vérifié après le klaxon ?",
+          "choix": [
+            "Le déplacement du premier piéton",
+            "Le départ de la file voisine",
+            "La fin de la traversée et le passage dégagé"
+          ],
+          "skillV1": "priorites",
+          "theme": "Diversité des usagers et courtoisie",
+          "exerciceId": "mm-c3-4-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000037411323"
+          ]
+        }
+      },
+      {
+        "id": "C3.5",
+        "titre": "La place qui se referme",
+        "objectif": "Réévaluer un espace disponible avant de s’insérer sur autoroute.",
+        "situation": "Au début d’une longue voie d’insertion, tu repères un espace entre deux véhicules. Le second se rapproche du premier et l’espace se réduit. Ton clignotant est déjà en marche.",
+        "question": "Que fais-tu de ton premier choix ?",
+        "choix": [
+          "Je réévalue l’espace, adapte mon allure et cède le passage.",
+          "Je conserve mon choix puisque le clignotant est déjà visible.",
+          "Je compte sur le second véhicule pour se décaler à gauche."
+        ],
+        "reponse": 0,
+        "explication": "Un espace peut se refermer entre deux contrôles. Sur cette bretelle, tu dois laisser passer les véhicules de l’autoroute. Le clignotant annonce ton intention sans garantir que l’autre conducteur pourra te faciliter l’entrée.",
+        "avecMonMoniteur": "Peux-tu me dire si je regarde de nouveau l’espace choisi avant de m’insérer ?",
+        "autoEvaluation": "Sur quelle information récente ai-je fondé ma décision de rejoindre la voie ?",
+        "theme": "Entrée, circulation et sortie de voie rapide",
+        "skillV1": "insertion",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842314"
+        ],
+        "exerciceId": "mm-c3-5-s1",
+        "variante": {
+          "id": "C3.5",
+          "titre": "La sortie à droite",
+          "objectif": "Préparer une sortie de voie rapide.",
+          "situation": "Tu es sur la voie de gauche après un dépassement. La sortie est annoncée à l’avance.",
+          "question": "Quel plan choisis-tu ?",
+          "reponse": 1,
+          "explication": "Utilise le préavis pour rechercher un intervalle sûr. Si tu ne peux pas rejoindre la sortie sans danger, poursuis ta route.",
+          "avecMonMoniteur": "Notons le premier panneau utile.",
+          "autoEvaluation": "Ai-je laissé du temps aux autres ?",
+          "choix": [
+            "Attendre le dernier panneau pour agir",
+            "Préparer le retour à droite en contrôlant et signalant",
+            "Signaler tardivement pour éviter toute confusion"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842314",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842127"
+          ],
+          "skillV1": "insertion",
+          "theme": "Entrée, circulation et sortie de voie rapide",
+          "exerciceId": "mm-c3-5-s2"
+        }
+      },
+      {
+        "id": "C3.6",
+        "titre": "L’autre file gagne trois voitures",
+        "objectif": "Garder une trajectoire prévisible dans une circulation en files continues.",
+        "situation": "Sur une chaussée à sens unique à trois voies, toutes les files sont ininterrompues. Tu continues tout droit, sans bifurcation à préparer. La file voisine avance un peu plus vite.",
+        "question": "Quelle stratégie choisis-tu dans ce bouchon ?",
+        "choix": [
+          "Je passe dans la file voisine dès qu’un intervalle s’ouvre.",
+          "Je compare les deux files puis je rejoins celle qui gagne du terrain.",
+          "Je garde ma file et j’anticipe les ralentissements devant moi."
+        ],
+        "reponse": 2,
+        "explication": "Dans cette circulation continue, le simple gain de quelques places ne justifie pas un changement de file. En restant dans la tienne, tu peux surveiller les ralentissements et garder de l’espace devant toi.",
+        "avecMonMoniteur": "Peux-tu m’aider à distinguer une file qui avance momentanément plus vite d’un vrai changement de direction à préparer ?",
+        "autoEvaluation": "Ai-je gardé une marge même quand les véhicules de la file voisine me dépassaient ?",
+        "theme": "Circulation dense en files",
+        "skillV1": "voies",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000050965715"
+        ],
+        "exerciceId": "mm-c3-6-s1",
+        "variante": {
+          "id": "C3.6",
+          "titre": "Le carrefour saturé",
+          "objectif": "Anticiper l’espace de sortie.",
+          "situation": "Le feu passe au vert. La file au-delà du carrefour est bloquée. En avançant, tu empêcherais le passage transversal.",
+          "question": "Où attends-tu ?",
+          "reponse": 0,
+          "explication": "Le vert ne crée pas de place. Attends que l’espace en sortie te permette de dégager le croisement.",
+          "avecMonMoniteur": "Vérifions la place que prend la voiture.",
+          "autoEvaluation": "Ai-je regardé au-delà du feu ?",
+          "choix": [
+            "Avant le carrefour",
+            "Au centre du croisement",
+            "Juste derrière la voiture précédente, dans le carrefour"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000050965715",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000045025530"
+          ],
+          "skillV1": "voies",
+          "theme": "Circulation dense en files",
+          "exerciceId": "mm-c3-6-s2"
+        }
+      },
+      {
+        "id": "C3.7",
+        "titre": "Une moto en cache une autre",
+        "objectif": "Intégrer les motos qui remontent entre les files à tes contrôles avant un déplacement latéral.",
+        "situation": "Dans les bouchons sur une autoroute à trois voies, tu dois te rabattre depuis la voie de gauche pour préparer ta sortie. Une moto vient de passer entre les deux files les plus à gauche.",
+        "question": "Que vérifies-tu avant de décider de te décaler ?",
+        "choix": [
+          "L’espace devant la première moto, pour estimer sa vitesse.",
+          "Les rétroviseurs et l’angle mort à droite, où une autre moto peut arriver.",
+          "Le regard du conducteur de la file voisine, pour savoir s’il me laisse passer."
+        ],
+        "reponse": 1,
+        "explication": "Une deuxième moto peut remonter entre les files alors que la première vient de passer. Même si la voiture voisine laisse un espace, vérifie aussi la zone entre les véhicules. Diffère le déplacement si le passage n’est pas libre.",
+        "avecMonMoniteur": "Au débrief, pouvons-nous reprendre le moment où j’ai vérifié l’espace entre les deux files ?",
+        "autoEvaluation": "Ai-je renouvelé mes contrôles quand le déplacement prévu a été retardé ?",
+        "theme": "Motos entre les files",
+        "skillV1": "controles",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000050963583"
+        ],
+        "exerciceId": "mm-c3-7-s1",
+        "variante": {
+          "id": "C3.7",
+          "titre": "Un bruit entre les files",
+          "objectif": "Localiser une moto hors du champ direct.",
+          "situation": "Sur autoroute embouteillée, tu entends une moto sans la voir. Un passager te suggère de te décaler pour aider.",
+          "question": "Comment éviter de la surprendre ?",
+          "reponse": 2,
+          "explication": "Le bruit situe mal la moto. Un écart improvisé peut fermer son passage.",
+          "avecMonMoniteur": "Sur un schéma, situons les angles morts.",
+          "autoEvaluation": "Ai-je confondu entendre et localiser ?",
+          "choix": [
+            "Me décaler du côté opposé au bruit",
+            "Suivre le mouvement de mon voisin",
+            "Rester prévisible et vérifier sa position"
+          ],
+          "skillV1": "controles",
+          "theme": "Motos entre les files",
+          "exerciceId": "mm-c3-7-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000050963583"
+          ]
+        }
+      },
+      {
+        "id": "C3.8",
+        "titre": "La pluie efface les repères",
+        "objectif": "Adapter l’allure et la distance de sécurité quand visibilité et adhérence se dégradent.",
+        "situation": "Une forte averse commence. Les projections du véhicule devant toi masquent les lignes par moments et de l’eau s’accumule sur la chaussée.",
+        "question": "Qu’est-ce qui te redonne une marge dans cette situation ?",
+        "choix": [
+          "Suivre ses feux de plus près pour mieux lire sa trajectoire.",
+          "Garder mon allure tant que je distingue les feux arrière.",
+          "Réduire mon allure progressivement et augmenter l’écart."
+        ],
+        "reponse": 2,
+        "explication": "Les feux du véhicule devant toi peuvent rester visibles alors que tu distingues mal la chaussée. Avec une adhérence réduite, tu as aussi besoin de plus de marge pour ralentir. Agis dès que les repères se dégradent.",
+        "avecMonMoniteur": "Quels indices de perte de visibilité ou d’adhérence aurais-je pu repérer plus tôt ?",
+        "autoEvaluation": "Ai-je changé mon allure et mon écart dès les premières projections gênantes ?",
+        "theme": "Faible visibilité ou adhérence",
+        "skillV1": "allure",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+        ],
+        "exerciceId": "mm-c3-8-s1",
+        "variante": {
+          "id": "C3.8",
+          "titre": "La nappe de brouillard",
+          "objectif": "Réagir à une visibilité changeante.",
+          "situation": "Par temps sec, tu distingues devant toi une zone de brouillard épais.",
+          "question": "Quand ralentir ?",
+          "reponse": 0,
+          "explication": "Attendre le freinage des autres réduit ta marge. Prépare ton ralentissement dès que la visibilité se dégrade.",
+          "avecMonMoniteur": "Repérons les premiers signes de brouillard sur une photo.",
+          "autoEvaluation": "Quel repère disparaît le premier ?",
+          "choix": [
+            "Avant d’entrer dans la nappe",
+            "Quand les lignes disparaissent",
+            "Quand le véhicule devant freine"
+          ],
+          "skillV1": "allure",
+          "theme": "Faible visibilité ou adhérence",
+          "exerciceId": "mm-c3-8-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480"
+          ]
+        }
+      },
+      {
+        "id": "C3.9",
+        "titre": "À l’entrée du tunnel",
+        "objectif": "Identifier et appliquer les consignes propres à un ouvrage routier.",
+        "situation": "Tu entres dans un tunnel que tu connais. Un panneau de prescription à l’entrée impose aujourd’hui une distance minimale plus grande que l’écart que tu gardes habituellement.",
+        "question": "Quelle référence retiens-tu dans ce tunnel ?",
+        "choix": [
+          "La distance indiquée à l’entrée, avec plus de marge si besoin.",
+          "L’écart observé entre les véhicules qui me précèdent.",
+          "La distance que j’avais gardée lors de mon dernier passage."
+        ],
+        "reponse": 0,
+        "explication": "Les prescriptions peuvent varier d’un ouvrage à l’autre. Ce qui compte ici, c’est le panneau en vigueur lors de ton passage. L’écart choisi par les autres peut être trop faible.",
+        "avecMonMoniteur": "Si notre trajet passe par un tunnel, pouvons-nous relever les consignes avant l’entrée et vérifier comment je les applique ?",
+        "autoEvaluation": "Quelle consigne particulière ai-je retenue, et qu’ai-je changé en conséquence ?",
+        "theme": "Tunnels, ponts et autres ouvrages",
+        "skillV1": "voies",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842087",
+          "https://www.cetu.developpement-durable.gouv.fr/conduire-en-tunnel-a1597.html"
+        ],
+        "exerciceId": "mm-c3-9-s1",
+        "variante": {
+          "id": "C3.9",
+          "titre": "Le pont en travaux",
+          "objectif": "Lire une prescription temporaire.",
+          "situation": "Avant un pont rétréci, un feu temporaire passe au rouge devant toi. Le véhicule précédent vient de franchir le passage.",
+          "question": "Quelle décision prends-tu ?",
+          "reponse": 1,
+          "explication": "Le véhicule précédent a pu passer dans une autre phase. Le feu qui te fait face régit ton passage.",
+          "avecMonMoniteur": "Repérons la ligne d’arrêt sur un schéma.",
+          "autoEvaluation": "Ai-je pris ma propre décision ?",
+          "choix": [
+            "Je le suis si personne ne vient",
+            "Je marque l’arrêt devant le feu rouge",
+            "J’avance jusqu’au milieu pour mieux voir"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842087",
+            "https://www.cetu.developpement-durable.gouv.fr/conduire-en-tunnel-a1597.html",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842152"
+          ],
+          "skillV1": "voies",
+          "theme": "Tunnels, ponts et autres ouvrages",
+          "exerciceId": "mm-c3-9-s2"
+        }
+      }
+    ]
+  },
+  {
+    "id": "C4",
+    "titre": "Conduire en autonomie en limitant les risques et les impacts",
+    "objectifs": [
+      {
+        "id": "C4.1",
+        "titre": "La sortie est déjà derrière toi",
+        "objectif": "Poursuivre un itinéraire en autonomie malgré une erreur de direction.",
+        "situation": "En leçon sur autoroute, tu devais suivre la direction du centre-ville. Tu viens de dépasser la sortie. Ton passager insiste sur le retard que ce détour va causer.",
+        "question": "Comment retrouves-tu ta direction en gardant ton attention sur la route ?",
+        "choix": [
+          "Je ralentis fortement pour relire le panneau derrière moi.",
+          "Je m’arrête sur la bande d’arrêt d’urgence pour refaire l’itinéraire.",
+          "Je poursuis ma route et je recherche une prochaine sortie adaptée."
+        ],
+        "reponse": 2,
+        "explication": "Une sortie manquée peut se rattraper plus loin. La pression du retard ne justifie ni un ralentissement brutal ni un arrêt d’urgence. Repère la prochaine direction utile sans perdre de vue la circulation.",
+        "avecMonMoniteur": "Peut-on préparer un itinéraire avec deux accès différents à la même destination et débriefer mes choix ?",
+        "autoEvaluation": "Quand j’ai douté de ma direction, ai-je continué à surveiller ma voie et les autres usagers ?",
+        "theme": "Suivi autonome d’un trajet",
+        "skillV1": "autonomie",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794509"
+        ],
+        "exerciceId": "mm-c4-1-s1",
+        "variante": {
+          "id": "C4.1",
+          "titre": "Deux destinations proches",
+          "objectif": "Choisir son itinéraire en autonomie.",
+          "situation": "À l’arrêt avant de partir, tu vois deux accès à la gare, côté nord et côté sud.",
+          "question": "Comment préparer ton trajet ?",
+          "reponse": 0,
+          "explication": "L’entrée précise évite une hésitation tardive. Un repère intermédiaire permet de vérifier ta direction.",
+          "avecMonMoniteur": "Confie-moi une destination avec deux accès.",
+          "autoEvaluation": "Quel repère m’a confirmé la direction ?",
+          "choix": [
+            "Vérifier l’entrée visée et un repère intermédiaire",
+            "Retenir uniquement le mot « gare »",
+            "Choisir l’accès de la voiture devant"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794509",
+            "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/securite-routiere-et-transport/regles-bonne-conduite-route"
+          ],
+          "skillV1": "autonomie",
+          "theme": "Suivi autonome d’un trajet",
+          "exerciceId": "mm-c4-1-s2"
+        }
+      },
+      {
+        "id": "C4.2",
+        "titre": "L’heure d’arrivée du GPS",
+        "objectif": "Prévoir un long trajet en tenant compte des pauses et des imprévus.",
+        "situation": "Tu prépares un trajet de cinq heures. Le GPS prévoit une arrivée dix minutes avant le départ d’un ferry. Aucun arrêt n’est inclus et la route est souvent chargée.",
+        "question": "Quel plan te donne une vraie marge pour le voyage ?",
+        "choix": [
+          "Je conserve l’horaire du GPS et j’attends de ressentir la fatigue pour m’arrêter.",
+          "Je revois mon départ ou la traversée et je prévois des pauses et une marge.",
+          "Je garde le départ prévu et je compte les bouchons comme des pauses."
+        ],
+        "reponse": 1,
+        "explication": "Le temps de conduite estimé ne couvre ni les arrêts ni tous les aléas. Repère à l’avance des lieux où faire une vraie pause au moins toutes les deux heures, et plus tôt si la fatigue apparaît. Conserve aussi assez de temps pour dormir avant de partir.",
+        "avecMonMoniteur": "Peut-on comparer mon heure d’arrivée annoncée par le GPS à celle d’un trajet réaliste avec pauses ?",
+        "autoEvaluation": "Si le trajet prend du retard, quelle marge me permet de conserver mes pauses ?",
+        "theme": "Organisation des longs parcours",
+        "skillV1": "autonomie",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/securite-routiere-et-transport/regles-bonne-conduite-route"
+        ],
+        "exerciceId": "mm-c4-2-s1",
+        "variante": {
+          "id": "C4.2",
+          "titre": "Une aire fermée",
+          "objectif": "Adapter un voyage à un imprévu.",
+          "situation": "Avant le départ, tu apprends que l’aire prévue pour ta première pause est fermée.",
+          "question": "Que modifies-tu ?",
+          "reponse": 2,
+          "explication": "Une aire de remplacement préserve ton temps de repos et évite de prolonger une étape par défaut.",
+          "avecMonMoniteur": "Comparons deux endroits pour faire une pause.",
+          "autoEvaluation": "Quel est mon plan de secours ?",
+          "choix": [
+            "Je supprime cette pause",
+            "Je reporte la pause à l’arrivée",
+            "Je repère une aire accessible plus tôt"
+          ],
+          "skillV1": "autonomie",
+          "theme": "Organisation des longs parcours",
+          "exerciceId": "mm-c4-2-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/securite-routiere-et-transport/regles-bonne-conduite-route"
+          ]
+        }
+      },
+      {
+        "id": "C4.3",
+        "titre": "Tu as promis de conduire",
+        "objectif": "Repérer l’effet de la fatigue et de la pression du groupe avant de prendre le volant.",
+        "situation": "Après une nuit très courte, tu bâilles et tu as du mal à garder les yeux ouverts. Tes amis comptent sur toi pour conduire. Une autre personne du groupe est reposée, autorisée et en état de conduire.",
+        "question": "Quelle décision réduit le risque dès le départ ?",
+        "choix": [
+          "Je passe le volant à la personne reposée ou je reporte mon départ.",
+          "Je commence le trajet et je change de conducteur si je dévie de ma voie.",
+          "Je prends la portion la plus courte et je demande aux autres de me parler."
+        ],
+        "reponse": 0,
+        "explication": "Tu as déjà repéré des signes de somnolence. Attendre une erreur de trajectoire exposerait tout le groupe. Tu peux dire simplement « Je suis trop fatigué pour conduire, on change de conducteur. »",
+        "avecMonMoniteur": "Comment distinguer une difficulté de conduite d’un manque de vigilance lié à mon état du jour ?",
+        "autoEvaluation": "Quel signe concret me ferait renoncer à conduire malgré l’insistance d’un proche ?",
+        "theme": "Facteurs de risque et prévention",
+        "skillV1": "autonomie",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/securite-routiere-et-transport/regles-bonne-conduite-route"
+        ],
+        "exerciceId": "mm-c4-3-s1",
+        "variante": {
+          "id": "C4.3",
+          "titre": "Le message du patron",
+          "objectif": "Résister à une sollicitation.",
+          "situation": "Tu roules seul. Ton responsable attend une réponse urgente sur ton téléphone.",
+          "question": "Quand le prends-tu en main ?",
+          "reponse": 1,
+          "explication": "L’urgence professionnelle ne rend pas le téléphone en main autorisé en circulation. Préviens tes proches avant le départ si besoin.",
+          "avecMonMoniteur": "Préparons une réponse automatique avant de partir.",
+          "autoEvaluation": "Quelle pression me pousse à répondre ?",
+          "choix": [
+            "Pendant un ralentissement",
+            "Une fois garé en sécurité",
+            "Quand la route est dégagée"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.masecurite.interieur.gouv.fr/fr/fiches-pratiques/securite-routiere-et-transport/regles-bonne-conduite-route",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000041910422"
+          ],
+          "skillV1": "autonomie",
+          "theme": "Facteurs de risque et prévention",
+          "exerciceId": "mm-c4-3-s2"
+        }
+      },
+      {
+        "id": "C4.4",
+        "titre": "Un appel depuis un endroit sûr",
+        "objectif": "Alerter les secours avec des informations utiles sans s’exposer à un danger supplémentaire.",
+        "situation": "Dans un exercice de premiers secours, tu es témoin d’une collision. Tu es à l’abri et tu connais la route, le sens de circulation et le dernier repère kilométrique. Tu ne peux pas t’approcher des véhicules sans danger.",
+        "question": "Comment donnes-tu l’alerte dans cette situation ?",
+        "choix": [
+          "Je cherche d’abord à identifier les conducteurs avant de donner l’alerte.",
+          "J’appelle depuis l’abri et je précise le lieu, les faits visibles et les dangers.",
+          "J’attends de connaître le nombre exact de blessés avant de contacter les secours."
+        ],
+        "reponse": 1,
+        "explication": "L’alerte peut partir sans attendre un bilan complet. Reste à l’abri, donne les repères disponibles, précise ce que tu ignores et suis les consignes des secours. Tu n’as pas à deviner l’état des personnes.",
+        "avecMonMoniteur": "Peut-on simuler un appel, sans composer de numéro, à partir de la photo d’une route et de ses repères ?",
+        "autoEvaluation": "Ai-je indiqué où intervenir et distingué ce que je vois de ce que je suppose ?",
+        "theme": "Réaction en cas d’accident",
+        "skillV1": "autonomie",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours"
+        ],
+        "exerciceId": "mm-c4-4-s1",
+        "variante": {
+          "id": "C4.4",
+          "titre": "Le témoin qui hésite",
+          "objectif": "Éviter un suraccident.",
+          "situation": "Après une collision, tu es à l’abri. Pour rejoindre la victime, tu devrais traverser des voies encore très circulées.",
+          "question": "Quelle priorité retiens-tu ?",
+          "reponse": 0,
+          "explication": "Traverser exposerait une autre personne. Décris le risque aux secours et suis leurs consignes.",
+          "avecMonMoniteur": "Simulons une alerte sans appel réel.",
+          "autoEvaluation": "Quel danger ai-je identifié avant d’agir ?",
+          "choix": [
+            "Alerter à l’abri et signaler le danger",
+            "Traverser pour compter les victimes",
+            "Envoyer un témoin chercher les papiers"
+          ],
+          "skillV1": "autonomie",
+          "theme": "Réaction en cas d’accident",
+          "exerciceId": "mm-c4-4-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours"
+          ]
+        }
+      },
+      {
+        "id": "C4.5",
+        "titre": "Le GPS et le chantier",
+        "objectif": "Reconnaître les limites d’une aide à la navigation quand le trajet habituel change.",
+        "situation": "Le guidage vocal annonce « Tourne à droite ». Des travaux récents ont fermé cette rue à la circulation. Un panneau de sens interdit et une déviation sont visibles. Tu n’as aucune dérogation.",
+        "question": "Sur quoi fondes-tu ton choix de direction ?",
+        "choix": [
+          "Sur le GPS, puisque sa carte a été mise à jour cette semaine.",
+          "Sur la camionnette du chantier qui vient d’entrer dans la rue.",
+          "Sur les panneaux, en suivant la déviation pendant que le GPS recalcule."
+        ],
+        "reponse": 2,
+        "explication": "Le guidage peut ignorer une modification récente. La signalisation en place s’applique à ton trajet, même si le GPS insiste. Le passage d’un véhicule de chantier ne t’autorise pas à le suivre.",
+        "avecMonMoniteur": "Pouvons-nous comparer, une fois garés, ce que le guidage annonçait et les panneaux que j’ai vus ?",
+        "autoEvaluation": "Quel indice sur la route m’a conduit à écarter une consigne du GPS ?",
+        "theme": "Utilisation et limites des aides",
+        "skillV1": "commandes",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842087"
+        ],
+        "exerciceId": "mm-c4-5-s1",
+        "variante": {
+          "id": "C4.5",
+          "titre": "La consigne du régulateur",
+          "objectif": "Distinguer vitesse réglée et allure adaptée.",
+          "situation": "Le régulateur classique maintient ta vitesse. Un virage serré approche.",
+          "question": "Qu’est-ce qui guide ton allure ?",
+          "reponse": 1,
+          "explication": "La vitesse choisie en ligne droite peut être excessive en courbe. Ralentis en amont et garde la maîtrise de l’allure.",
+          "avecMonMoniteur": "À l’arrêt, montrons comment interrompre la régulation.",
+          "autoEvaluation": "Ai-je anticipé la fin de la portion droite ?",
+          "choix": [
+            "La consigne mémorisée",
+            "La courbe et la visibilité réelle",
+            "La vitesse du véhicule derrière"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842087",
+            "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000047794480",
+            "https://www.securite-routiere.gouv.fr/actualites/limiteur-et-regulateur-de-vitesse-quelques-definitions-apportees-par-la-securite"
+          ],
+          "skillV1": "commandes",
+          "theme": "Utilisation et limites des aides",
+          "exerciceId": "mm-c4-5-s2"
+        }
+      },
+      {
+        "id": "C4.6",
+        "titre": "Les pneus avant le départ",
+        "objectif": "Retrouver la pression recommandée pour le véhicule et sa charge.",
+        "situation": "Avant de partir avec des passagers et des bagages, tu vérifies à froid la pression des pneus. L’étiquette du constructeur distingue plusieurs conditions de charge.",
+        "question": "Quelle valeur prends-tu comme référence ?",
+        "choix": [
+          "La valeur du constructeur adaptée à la charge et à l’essieu concernés.",
+          "La valeur relevée la dernière fois que je roulais seul sans bagages.",
+          "La même valeur aux quatre roues, en me basant sur le pneu le plus gonflé."
+        ],
+        "reponse": 0,
+        "explication": "Les valeurs recommandées peuvent varier selon la charge et entre l’avant et l’arrière. La mesure d’un autre pneu ne te dit pas s’il est correctement gonflé. Utilise l’étiquette ou la notice du véhicule.",
+        "avecMonMoniteur": "À l’arrêt, peux-tu me laisser chercher l’étiquette et te montrer quelle ligne je lirais pour ce trajet ?",
+        "autoEvaluation": "Ai-je retrouvé seul la source et les valeurs adaptées aux roues avant et arrière ?",
+        "theme": "Entretien, panne et imprévus",
+        "skillV1": "commandes",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://agirpourlatransition.ademe.fr/particuliers/economiser/carburant/ecoconduite-solution-consommer-moins-carburant-limiter-emissions-co2"
+        ],
+        "exerciceId": "mm-c4-6-s1",
+        "variante": {
+          "id": "C4.6",
+          "titre": "Le dépannage sur autoroute",
+          "objectif": "Identifier l’intervenant compétent.",
+          "situation": "En panne sur une autoroute concédée, tu es déjà à l’abri. Un ami propose son aide.",
+          "question": "Qui peut dépanner sur place ?",
+          "reponse": 2,
+          "explication": "Ici, le dépannage est réservé aux entreprises agréées. L’exploitant de l’autoroute organise l’intervention.",
+          "avecMonMoniteur": "Repérons le moyen d’alerte sur une illustration.",
+          "autoEvaluation": "Sais-je distinguer assistance et dépannage agréé ?",
+          "choix": [
+            "Un ami mécanicien",
+            "Un garage proche sans agrément",
+            "Un dépanneur agréé pour l’autoroute"
+          ],
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://agirpourlatransition.ademe.fr/particuliers/economiser/carburant/ecoconduite-solution-consommer-moins-carburant-limiter-emissions-co2",
+            "https://www.service-public.gouv.fr/particuliers/vosdroits/F11056"
+          ],
+          "skillV1": "commandes",
+          "theme": "Entretien, panne et imprévus",
+          "exerciceId": "mm-c4-6-s2"
+        }
+      },
+      {
+        "id": "C4.7",
+        "titre": "Un feu rouge au bout de l’avenue",
+        "objectif": "Éviter une accélération inutile en anticipant un ralentissement visible.",
+        "situation": "Sur une avenue plane, la file devant toi commence à ralentir à l’approche d’un feu rouge. Tu as encore de la marge et une voiture te suit.",
+        "question": "Comment concilies-tu souplesse, sécurité et économie d’énergie ?",
+        "choix": [
+          "J’accélère pour rejoindre la file avant que l’espace se referme.",
+          "J’anticipe la décélération en surveillant l’avant et l’arrière.",
+          "Je garde la même allure jusqu’à la file pour freiner une seule fois."
+        ],
+        "reponse": 1,
+        "explication": "Tu vois déjà que la circulation ralentit. En relâchant l’accélérateur assez tôt et en freinant selon le besoin, tu évites un effort inutile et tu rends ton ralentissement plus prévisible. Garde une marge suffisante pour t’arrêter.",
+        "avecMonMoniteur": "Sur le trajet retour, pouvons-nous repérer une accélération que j’aurais pu éviter en regardant plus loin ?",
+        "autoEvaluation": "Quel indice m’a permis de ralentir progressivement sans attendre le freinage du véhicule juste devant ?",
+        "theme": "Conduite économe",
+        "skillV1": "autonomie",
+        "sources": [
+          "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+          "https://agirpourlatransition.ademe.fr/particuliers/economiser/carburant/ecoconduite-solution-consommer-moins-carburant-limiter-emissions-co2"
+        ],
+        "exerciceId": "mm-c4-7-s1",
+        "variante": {
+          "id": "C4.7",
+          "titre": "Après les vacances",
+          "objectif": "Réduire la résistance à l’air.",
+          "situation": "Le coffre de toit est vide. Tu n’en auras plus besoin avant plusieurs mois.",
+          "question": "Que choisir avant les prochains trajets ?",
+          "reponse": 0,
+          "explication": "Même vide, cet équipement augmente la résistance à l’air. Le retirer évite une dépense d’énergie inutile.",
+          "avecMonMoniteur": "Repérons les accessoires inutilisés de la voiture.",
+          "autoEvaluation": "Quel équipement puis-je enlever avant de repartir ?",
+          "choix": [
+            "Le retirer selon la notice",
+            "Le conserver vide et fermé",
+            "Le laisser pour les courts trajets"
+          ],
+          "skillV1": "autonomie",
+          "theme": "Conduite économe",
+          "exerciceId": "mm-c4-7-s2",
+          "sources": [
+            "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000031911477",
+            "https://agirpourlatransition.ademe.fr/particuliers/economiser/carburant/ecoconduite-solution-consommer-moins-carburant-limiter-emissions-co2"
+          ]
+        }
+      }
+    ]
+  }
+]

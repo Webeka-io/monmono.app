@@ -1,0 +1,2850 @@
+{
+  "banque": "DSR / BRPCE, 1er avril 2024, copie publique hébergée par un tiers",
+  "origine": "https://www.auto-ecole-cpermis.fr/app/download/30549117/banque-verifications-10_04_2024%2B%281%29.pdf",
+  "mode": "Entraînement Mon Mono. Formulations originales à relire avant diffusion.",
+  "prealable": "Travaille hors conduite. Pour les vérifications, fais-toi accompagner par ton moniteur, véhicule stationné en sécurité. Utilise la notice et respecte les consignes propres à la voiture. Les fiches de secours servent à réviser et ne remplacent ni une formation ni un appel aux secours.",
+  "series": [
+    {
+      "numero": "01",
+      "page": 2,
+      "type": "VI",
+      "verification": "Inclinaison des phares",
+      "securite": "Éblouissement des autres usagers",
+      "secours": "Protection du lieu d’accident",
+      "renvoi": null,
+      "vehiculeId": "vi-01",
+      "secoursId": "ps-01"
+    },
+    {
+      "numero": "02",
+      "page": 2,
+      "type": "VE",
+      "verification": "Réservoir de lave-glace",
+      "securite": "Produit hivernal",
+      "secours": "Réaction à l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "ve-02",
+      "secoursId": "ps-02"
+    },
+    {
+      "numero": "03",
+      "page": 2,
+      "type": "VI",
+      "verification": "Rétroviseur en mode nuit",
+      "securite": "Éblouissement par l’arrière",
+      "secours": "Codes sonores des sirènes",
+      "renvoi": null,
+      "vehiculeId": "vi-03",
+      "secoursId": "ps-03"
+    },
+    {
+      "numero": "04",
+      "page": 3,
+      "type": "VE",
+      "verification": "Flanc du pneu",
+      "securite": "Source des pressions recommandées",
+      "secours": "Localisation sur autoroute",
+      "renvoi": null,
+      "vehiculeId": "ve-04",
+      "secoursId": "ps-04"
+    },
+    {
+      "numero": "05",
+      "page": 3,
+      "type": "VI",
+      "verification": "Essuyage avant rapide",
+      "securite": "Repérage de balais usés",
+      "secours": "Contrôle de la respiration",
+      "renvoi": null,
+      "vehiculeId": "vi-05",
+      "secoursId": "ps-05"
+    },
+    {
+      "numero": "06",
+      "page": 4,
+      "type": "VE",
+      "verification": "Plaques avant et arrière",
+      "securite": "Visibilité avec porte-vélos",
+      "secours": "Définition de l’inconscience",
+      "renvoi": null,
+      "vehiculeId": "ve-06",
+      "secoursId": "ps-06"
+    },
+    {
+      "numero": "07",
+      "page": 4,
+      "type": "VI",
+      "verification": "Emplacement du gilet",
+      "securite": "Autre équipement de panne",
+      "secours": "Destination d’un dégagement",
+      "renvoi": null,
+      "vehiculeId": "vi-07",
+      "secoursId": "ps-07"
+    },
+    {
+      "numero": "08",
+      "page": 4,
+      "type": "VE",
+      "verification": "Niveau du fluide de freinage",
+      "securite": "Effet d’un niveau bas",
+      "secours": "Protection avant de sortir",
+      "renvoi": null,
+      "vehiculeId": "ve-08",
+      "secoursId": "ps-08"
+    },
+    {
+      "numero": "09",
+      "page": 5,
+      "type": "VI",
+      "verification": "Jauge de carburant",
+      "securite": "Précautions à la pompe",
+      "secours": "Qualité de l’alerte",
+      "renvoi": {
+        "verification": "11",
+        "securite": "11"
+      },
+      "vehiculeId": "vi-09",
+      "secoursId": "ps-09"
+    },
+    {
+      "numero": "10",
+      "page": 5,
+      "type": "VE",
+      "verification": "État des balais",
+      "securite": "Conséquence de l’usure",
+      "secours": "Numéros d’urgence",
+      "renvoi": null,
+      "vehiculeId": "ve-10",
+      "secoursId": "ps-10"
+    },
+    {
+      "numero": "11",
+      "page": 5,
+      "type": "VI",
+      "verification": "Jauge de carburant",
+      "securite": "Précautions à la pompe",
+      "secours": "Contrôle d’une hémorragie",
+      "renvoi": {
+        "secours": "12"
+      },
+      "vehiculeId": "vi-09",
+      "secoursId": "ps-11"
+    },
+    {
+      "numero": "12",
+      "page": 6,
+      "type": "VE",
+      "verification": "Vase d’expansion",
+      "securite": "Intervention à chaud",
+      "secours": "Contrôle d’une hémorragie",
+      "renvoi": null,
+      "vehiculeId": "ve-12",
+      "secoursId": "ps-11"
+    },
+    {
+      "numero": "13",
+      "page": 6,
+      "type": "VI",
+      "verification": "Dégivrage arrière",
+      "securite": "Effet d’une panne",
+      "secours": "Placement du triangle",
+      "renvoi": null,
+      "vehiculeId": "vi-13",
+      "secoursId": "ps-13"
+    },
+    {
+      "numero": "14",
+      "page": 7,
+      "type": "VE",
+      "verification": "Clignotants côté trottoir",
+      "securite": "Rythme anormal",
+      "secours": "Conditions du dégagement",
+      "renvoi": null,
+      "vehiculeId": "ve-14",
+      "secoursId": "ps-14"
+    },
+    {
+      "numero": "15",
+      "page": 7,
+      "type": "VI",
+      "verification": "Témoin de pression d’huile",
+      "securite": "Conditions du contrôle d’huile",
+      "secours": "Informations à transmettre",
+      "renvoi": null,
+      "vehiculeId": "vi-15",
+      "secoursId": "ps-15"
+    },
+    {
+      "numero": "16",
+      "page": 7,
+      "type": "VE",
+      "verification": "Antibrouillards arrière",
+      "securite": "Conditions d’emploi",
+      "secours": "Moyens d’alerte",
+      "renvoi": null,
+      "vehiculeId": "ve-16",
+      "secoursId": "ps-16"
+    },
+    {
+      "numero": "17",
+      "page": 8,
+      "type": "VI",
+      "verification": "Éthylotest à bord",
+      "securite": "Alcool et permis probatoire",
+      "secours": "Réaction à l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-17",
+      "secoursId": "ps-17"
+    },
+    {
+      "numero": "18",
+      "page": 8,
+      "type": "VE",
+      "verification": "Feux de détresse extérieurs",
+      "securite": "Situations d’emploi",
+      "secours": "Déplacement exceptionnel",
+      "renvoi": {
+        "secours": "19"
+      },
+      "vehiculeId": "ve-18",
+      "secoursId": "ps-18"
+    },
+    {
+      "numero": "19",
+      "page": 9,
+      "type": "VI",
+      "verification": "Réglage du volant",
+      "securite": "Intérêt du réglage",
+      "secours": "Déplacement exceptionnel",
+      "renvoi": null,
+      "vehiculeId": "vi-19",
+      "secoursId": "ps-18"
+    },
+    {
+      "numero": "20",
+      "page": 9,
+      "type": "VE",
+      "verification": "Contrôle des pleins phares",
+      "securite": "Appel de phares",
+      "secours": "Protection avant de sortir",
+      "renvoi": null,
+      "vehiculeId": "ve-20",
+      "secoursId": "ps-08"
+    },
+    {
+      "numero": "21",
+      "page": 9,
+      "type": "VI",
+      "verification": "Ventilation du pare-brise",
+      "securite": "Aides au désembuage",
+      "secours": "Rôle de l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "vi-21",
+      "secoursId": "ps-21"
+    },
+    {
+      "numero": "22",
+      "page": 10,
+      "type": "VE",
+      "verification": "Jauge d’huile",
+      "securite": "Manque de lubrification",
+      "secours": "Canaux d’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "ve-22",
+      "secoursId": "ps-22"
+    },
+    {
+      "numero": "23",
+      "page": 10,
+      "type": "VI",
+      "verification": "Témoin de batterie",
+      "securite": "Décharge à l’arrêt",
+      "secours": "Âge de formation",
+      "renvoi": null,
+      "vehiculeId": "vi-23",
+      "secoursId": "ps-23"
+    },
+    {
+      "numero": "24",
+      "page": 10,
+      "type": "VE",
+      "verification": "Emplacement de la batterie",
+      "securite": "Panne au démarrage",
+      "secours": "Urgence de la réanimation",
+      "renvoi": null,
+      "vehiculeId": "ve-24",
+      "secoursId": "ps-24"
+    },
+    {
+      "numero": "25",
+      "page": 11,
+      "type": "VI",
+      "verification": "Couleur du témoin de freinage",
+      "securite": "Frein de parking mal desserré",
+      "secours": "Placement du triangle",
+      "renvoi": null,
+      "vehiculeId": "vi-25",
+      "secoursId": "ps-13"
+    },
+    {
+      "numero": "26",
+      "page": 11,
+      "type": "VE",
+      "verification": "Feux de croisement",
+      "securite": "Orientation incorrecte",
+      "secours": "Déplacement exceptionnel",
+      "renvoi": null,
+      "vehiculeId": "ve-26",
+      "secoursId": "ps-18"
+    },
+    {
+      "numero": "27",
+      "page": 12,
+      "type": "VI",
+      "verification": "Témoin de surchauffe",
+      "securite": "Température excessive",
+      "secours": "Importance de rester en ligne",
+      "renvoi": null,
+      "vehiculeId": "vi-27",
+      "secoursId": "ps-27"
+    },
+    {
+      "numero": "28",
+      "page": 12,
+      "type": "VE",
+      "verification": "Catadioptres",
+      "securite": "Rôle des réflecteurs",
+      "secours": "Fin de l’appel",
+      "renvoi": null,
+      "vehiculeId": "ve-28",
+      "secoursId": "ps-28"
+    },
+    {
+      "numero": "29",
+      "page": 12,
+      "type": "VI",
+      "verification": "Témoin de porte ouverte",
+      "securite": "Protection des enfants à l’arrière",
+      "secours": "État de conscience",
+      "renvoi": null,
+      "vehiculeId": "vi-29",
+      "secoursId": "ps-29"
+    },
+    {
+      "numero": "30",
+      "page": 13,
+      "type": "VE",
+      "verification": "Feux de position",
+      "securite": "Portée par temps clair",
+      "secours": "Inconscience sur le dos",
+      "renvoi": null,
+      "vehiculeId": "ve-30",
+      "secoursId": "ps-30"
+    },
+    {
+      "numero": "31",
+      "page": 13,
+      "type": "VI",
+      "verification": "Commande des feux de détresse",
+      "securite": "Situations d’emploi",
+      "secours": "Réaction à l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "vi-31",
+      "secoursId": "ps-02"
+    },
+    {
+      "numero": "32",
+      "page": 13,
+      "type": "VE",
+      "verification": "Indicateur d’usure du pneu",
+      "securite": "Aquaplanage",
+      "secours": "Destination d’un dégagement",
+      "renvoi": null,
+      "vehiculeId": "ve-32",
+      "secoursId": "ps-07"
+    },
+    {
+      "numero": "33",
+      "page": 14,
+      "type": "VI",
+      "verification": "Régulateur de vitesse",
+      "securite": "Interruption du régulateur",
+      "secours": "Localisation sur autoroute",
+      "renvoi": null,
+      "vehiculeId": "vi-33",
+      "secoursId": "ps-04"
+    },
+    {
+      "numero": "34",
+      "page": 14,
+      "type": "VE",
+      "verification": "Trappe et bouchon du réservoir",
+      "securite": "Précautions à la pompe",
+      "secours": "Qualité de l’alerte",
+      "renvoi": null,
+      "vehiculeId": "ve-34",
+      "secoursId": "ps-09"
+    },
+    {
+      "numero": "35",
+      "page": 15,
+      "type": "VI",
+      "verification": "Repérage du klaxon",
+      "securite": "Usage en ville",
+      "secours": "Inconscience et étouffement",
+      "renvoi": null,
+      "vehiculeId": "vi-35",
+      "secoursId": "ps-35"
+    },
+    {
+      "numero": "36",
+      "page": 15,
+      "type": "VE",
+      "verification": "Bouchon d’huile",
+      "securite": "Manque de lubrification",
+      "secours": "Sécurité du défibrillateur",
+      "renvoi": null,
+      "vehiculeId": "ve-36",
+      "secoursId": "ps-36"
+    },
+    {
+      "numero": "37",
+      "page": 15,
+      "type": "VI",
+      "verification": "Neutralisation de l’airbag passager",
+      "securite": "Cas de désactivation",
+      "secours": "Conditions du dégagement",
+      "renvoi": null,
+      "vehiculeId": "vi-37",
+      "secoursId": "ps-14"
+    },
+    {
+      "numero": "38",
+      "page": 16,
+      "type": "VE",
+      "verification": "Pression arrière en charge",
+      "securite": "Rythme des contrôles",
+      "secours": "Protection du lieu d’accident",
+      "renvoi": null,
+      "vehiculeId": "ve-38",
+      "secoursId": "ps-01"
+    },
+    {
+      "numero": "39",
+      "page": 16,
+      "type": "VI",
+      "verification": "Témoin de ceinture conducteur",
+      "securite": "Enfant à l’avant",
+      "secours": "Codes sonores des sirènes",
+      "renvoi": null,
+      "vehiculeId": "vi-39",
+      "secoursId": "ps-03"
+    },
+    {
+      "numero": "40",
+      "page": 17,
+      "type": "VE",
+      "verification": "Éclairage de plaque arrière",
+      "securite": "Incidence au contrôle technique",
+      "secours": "Informations à transmettre",
+      "renvoi": null,
+      "vehiculeId": "ve-40",
+      "secoursId": "ps-15"
+    },
+    {
+      "numero": "41",
+      "page": 17,
+      "type": "VI",
+      "verification": "Commande des antibrouillards arrière",
+      "securite": "Utilisation sous forte pluie",
+      "secours": "Définition de l’hémorragie",
+      "renvoi": {
+        "verification": "43",
+        "securite": "43"
+      },
+      "vehiculeId": "vi-41",
+      "secoursId": "ps-41"
+    },
+    {
+      "numero": "42",
+      "page": 17,
+      "type": "VE",
+      "verification": "Verrouillage enfant",
+      "securite": "Ouverture depuis l’extérieur",
+      "secours": "Risques de l’hémorragie",
+      "renvoi": null,
+      "vehiculeId": "ve-42",
+      "secoursId": "ps-42"
+    },
+    {
+      "numero": "43",
+      "page": 18,
+      "type": "VI",
+      "verification": "Commande des antibrouillards arrière",
+      "securite": "Utilisation sous forte pluie",
+      "secours": "Signes d’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-41",
+      "secoursId": "ps-43"
+    },
+    {
+      "numero": "44",
+      "page": 18,
+      "type": "VE",
+      "verification": "Feux de recul",
+      "securite": "Fonctions de ces feux",
+      "secours": "Rôle du défibrillateur",
+      "renvoi": null,
+      "vehiculeId": "ve-44",
+      "secoursId": "ps-44"
+    },
+    {
+      "numero": "45",
+      "page": 18,
+      "type": "VI",
+      "verification": "Hauteur de l’appuie-tête",
+      "securite": "Fonction protectrice",
+      "secours": "Moyens d’alerte",
+      "renvoi": null,
+      "vehiculeId": "vi-45",
+      "secoursId": "ps-16"
+    },
+    {
+      "numero": "46",
+      "page": 19,
+      "type": "VE",
+      "verification": "Feux de freinage",
+      "securite": "Défaillance des feux stop",
+      "secours": "Importance de rester en ligne",
+      "renvoi": null,
+      "vehiculeId": "ve-46",
+      "secoursId": "ps-27"
+    },
+    {
+      "numero": "47",
+      "page": 19,
+      "type": "VI",
+      "verification": "Témoin d’antibrouillard arrière",
+      "securite": "Couleurs des témoins",
+      "secours": "Définition de l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-47",
+      "secoursId": "ps-47"
+    },
+    {
+      "numero": "48",
+      "page": 20,
+      "type": "VE",
+      "verification": "Fermeture du capot",
+      "securite": "Capot mal verrouillé",
+      "secours": "Arrêt cardiaque sans intervention",
+      "renvoi": null,
+      "vehiculeId": "ve-48",
+      "secoursId": "ps-48"
+    },
+    {
+      "numero": "49",
+      "page": 20,
+      "type": "VI",
+      "verification": "Recyclage de l’air",
+      "securite": "Utilisation prolongée",
+      "secours": "Inconscience sur le dos",
+      "renvoi": null,
+      "vehiculeId": "vi-49",
+      "secoursId": "ps-30"
+    },
+    {
+      "numero": "50",
+      "page": 20,
+      "type": "VE",
+      "verification": "Réservoir de lave-glace",
+      "securite": "Réservoir vide",
+      "secours": "Urgence de la réanimation",
+      "renvoi": null,
+      "vehiculeId": "ve-50",
+      "secoursId": "ps-24"
+    },
+    {
+      "numero": "51",
+      "page": 21,
+      "type": "VI",
+      "verification": "Commande des pleins phares",
+      "securite": "Croisement en pleins phares",
+      "secours": "Rôle de l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "vi-51",
+      "secoursId": "ps-21"
+    },
+    {
+      "numero": "52",
+      "page": 21,
+      "type": "VE",
+      "verification": "Éclairage diurne",
+      "securite": "Visibilité de jour",
+      "secours": "Fin de l’appel",
+      "renvoi": null,
+      "vehiculeId": "ve-52",
+      "secoursId": "ps-28"
+    },
+    {
+      "numero": "53",
+      "page": 21,
+      "type": "VI",
+      "verification": "Constat amiable",
+      "securite": "Délai de déclaration",
+      "secours": "Arrêt cardiaque sans intervention",
+      "renvoi": null,
+      "vehiculeId": "vi-53",
+      "secoursId": "ps-48"
+    },
+    {
+      "numero": "54",
+      "page": 22,
+      "type": "VE",
+      "verification": "Présence du triangle",
+      "securite": "Contexte autoroutier",
+      "secours": "Réaction à l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "ve-54",
+      "secoursId": "ps-17"
+    },
+    {
+      "numero": "55",
+      "page": 22,
+      "type": "VI",
+      "verification": "Couleur du témoin de freinage",
+      "securite": "Frein de parking mal desserré",
+      "secours": "Contrôle d’une hémorragie",
+      "renvoi": null,
+      "vehiculeId": "vi-25",
+      "secoursId": "ps-11"
+    },
+    {
+      "numero": "56",
+      "page": 22,
+      "type": "VE",
+      "verification": "Emplacement de l’ampoule avant",
+      "securite": "Défaillance d’un feu de croisement",
+      "secours": "État de conscience",
+      "renvoi": null,
+      "vehiculeId": "ve-56",
+      "secoursId": "ps-29"
+    },
+    {
+      "numero": "57",
+      "page": 23,
+      "type": "VI",
+      "verification": "Limiteur de vitesse",
+      "securite": "Fonction du limiteur",
+      "secours": "Numéros d’urgence",
+      "renvoi": null,
+      "vehiculeId": "vi-57",
+      "secoursId": "ps-10"
+    },
+    {
+      "numero": "58",
+      "page": 23,
+      "type": "VE",
+      "verification": "Emplacement de l’ampoule arrière",
+      "securite": "Feu de position défaillant",
+      "secours": "Canaux d’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "ve-58",
+      "secoursId": "ps-22"
+    },
+    {
+      "numero": "59",
+      "page": 24,
+      "type": "VI",
+      "verification": "Essuie-glace arrière",
+      "securite": "Visibilité arrière sous la pluie",
+      "secours": "Sécurité du défibrillateur",
+      "renvoi": {
+        "secours": "60"
+      },
+      "vehiculeId": "vi-59",
+      "secoursId": "ps-36"
+    },
+    {
+      "numero": "60",
+      "page": 24,
+      "type": "VE",
+      "verification": "Fermeture du coffre",
+      "securite": "Effets du chargement",
+      "secours": "Sécurité du défibrillateur",
+      "renvoi": null,
+      "vehiculeId": "ve-60",
+      "secoursId": "ps-36"
+    },
+    {
+      "numero": "61",
+      "page": 24,
+      "type": "VI",
+      "verification": "Ancrages Isofix",
+      "securite": "Compatibilité des sièges",
+      "secours": "Contrôle de la respiration",
+      "renvoi": null,
+      "vehiculeId": "vi-61",
+      "secoursId": "ps-05"
+    },
+    {
+      "numero": "62",
+      "page": 25,
+      "type": "VE",
+      "verification": "Fermeture du coffre",
+      "securite": "Objets sur la plage arrière",
+      "secours": "Définition de l’hémorragie",
+      "renvoi": null,
+      "vehiculeId": "ve-62",
+      "secoursId": "ps-41"
+    },
+    {
+      "numero": "63",
+      "page": 25,
+      "type": "VI",
+      "verification": "Témoin de sous-gonflage",
+      "securite": "Fréquence de contrôle des pneus",
+      "secours": "Définition de l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-63",
+      "secoursId": "ps-47"
+    },
+    {
+      "numero": "64",
+      "page": 25,
+      "type": "VE",
+      "verification": "Verrouillage du capot",
+      "securite": "Sécurité secondaire du capot",
+      "secours": "Risques de l’hémorragie",
+      "renvoi": null,
+      "vehiculeId": "ve-64",
+      "secoursId": "ps-42"
+    },
+    {
+      "numero": "65",
+      "page": 26,
+      "type": "VI",
+      "verification": "Inclinaison des phares",
+      "securite": "Éblouissement des autres usagers",
+      "secours": "Protection du lieu d’accident",
+      "renvoi": null,
+      "vehiculeId": "vi-01",
+      "secoursId": "ps-01"
+    },
+    {
+      "numero": "66",
+      "page": 26,
+      "type": "VE",
+      "verification": "Gicleurs avant",
+      "securite": "Panne du lave-glace",
+      "secours": "Rôle du défibrillateur",
+      "renvoi": null,
+      "vehiculeId": "ve-66",
+      "secoursId": "ps-44"
+    },
+    {
+      "numero": "67",
+      "page": 26,
+      "type": "VI",
+      "verification": "Rétroviseur en mode nuit",
+      "securite": "Éblouissement par l’arrière",
+      "secours": "Codes sonores des sirènes",
+      "renvoi": null,
+      "vehiculeId": "vi-03",
+      "secoursId": "ps-03"
+    },
+    {
+      "numero": "68",
+      "page": 27,
+      "type": "VE",
+      "verification": "Flanc du pneu",
+      "securite": "Source des pressions recommandées",
+      "secours": "Localisation sur autoroute",
+      "renvoi": null,
+      "vehiculeId": "ve-04",
+      "secoursId": "ps-04"
+    },
+    {
+      "numero": "69",
+      "page": 27,
+      "type": "VI",
+      "verification": "Essuyage avant rapide",
+      "securite": "Repérage de balais usés",
+      "secours": "Contrôle de la respiration",
+      "renvoi": null,
+      "vehiculeId": "vi-05",
+      "secoursId": "ps-05"
+    },
+    {
+      "numero": "70",
+      "page": 28,
+      "type": "VE",
+      "verification": "Niveau du fluide de freinage",
+      "securite": "Effet d’un niveau bas",
+      "secours": "Protection avant de sortir",
+      "renvoi": null,
+      "vehiculeId": "ve-08",
+      "secoursId": "ps-08"
+    },
+    {
+      "numero": "71",
+      "page": 28,
+      "type": "VI",
+      "verification": "Emplacement du gilet",
+      "securite": "Autre équipement de panne",
+      "secours": "Destination d’un dégagement",
+      "renvoi": null,
+      "vehiculeId": "vi-07",
+      "secoursId": "ps-07"
+    },
+    {
+      "numero": "72",
+      "page": 28,
+      "type": "VE",
+      "verification": "Vase d’expansion",
+      "securite": "Intervention à chaud",
+      "secours": "Contrôle d’une hémorragie",
+      "renvoi": null,
+      "vehiculeId": "ve-12",
+      "secoursId": "ps-11"
+    },
+    {
+      "numero": "73",
+      "page": 29,
+      "type": "VI",
+      "verification": "Dégivrage arrière",
+      "securite": "Effet d’une panne",
+      "secours": "Placement du triangle",
+      "renvoi": null,
+      "vehiculeId": "vi-13",
+      "secoursId": "ps-13"
+    },
+    {
+      "numero": "74",
+      "page": 29,
+      "type": "VE",
+      "verification": "Clignotants côté trottoir",
+      "securite": "Rythme anormal",
+      "secours": "Conditions du dégagement",
+      "renvoi": null,
+      "vehiculeId": "ve-14",
+      "secoursId": "ps-14"
+    },
+    {
+      "numero": "75",
+      "page": 30,
+      "type": "VI",
+      "verification": "Témoin de pression d’huile",
+      "securite": "Conditions de l’appoint d’huile",
+      "secours": "Informations à transmettre",
+      "renvoi": null,
+      "vehiculeId": "vi-75",
+      "secoursId": "ps-15"
+    },
+    {
+      "numero": "76",
+      "page": 30,
+      "type": "VE",
+      "verification": "Feux de détresse extérieurs",
+      "securite": "Situations d’emploi",
+      "secours": "Réaction à l’arrêt cardiaque",
+      "renvoi": {
+        "secours": "77"
+      },
+      "vehiculeId": "ve-18",
+      "secoursId": "ps-17"
+    },
+    {
+      "numero": "77",
+      "page": 30,
+      "type": "VI",
+      "verification": "Éthylotest à bord",
+      "securite": "Alcool et permis probatoire",
+      "secours": "Réaction à l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-17",
+      "secoursId": "ps-17"
+    },
+    {
+      "numero": "78",
+      "page": 31,
+      "type": "VE",
+      "verification": "Contrôle des pleins phares",
+      "securite": "Appel de phares",
+      "secours": "Protection avant de sortir",
+      "renvoi": null,
+      "vehiculeId": "ve-20",
+      "secoursId": "ps-08"
+    },
+    {
+      "numero": "79",
+      "page": 31,
+      "type": "VI",
+      "verification": "Ventilation du pare-brise",
+      "securite": "Aides au désembuage",
+      "secours": "Rôle de l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "vi-21",
+      "secoursId": "ps-21"
+    },
+    {
+      "numero": "80",
+      "page": 31,
+      "type": "VE",
+      "verification": "Jauge d’huile",
+      "securite": "Manque de lubrification",
+      "secours": "Canaux d’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "ve-22",
+      "secoursId": "ps-22"
+    },
+    {
+      "numero": "81",
+      "page": 32,
+      "type": "VI",
+      "verification": "Couleur du témoin de freinage",
+      "securite": "Frein de parking mal desserré",
+      "secours": "Placement du triangle",
+      "renvoi": null,
+      "vehiculeId": "vi-25",
+      "secoursId": "ps-13"
+    },
+    {
+      "numero": "82",
+      "page": 32,
+      "type": "VE",
+      "verification": "Feux de croisement",
+      "securite": "Orientation incorrecte",
+      "secours": "Déplacement exceptionnel",
+      "renvoi": null,
+      "vehiculeId": "ve-26",
+      "secoursId": "ps-18"
+    },
+    {
+      "numero": "83",
+      "page": 32,
+      "type": "VI",
+      "verification": "Témoin de surchauffe",
+      "securite": "Température excessive",
+      "secours": "Importance de rester en ligne",
+      "renvoi": null,
+      "vehiculeId": "vi-27",
+      "secoursId": "ps-27"
+    },
+    {
+      "numero": "84",
+      "page": 33,
+      "type": "VE",
+      "verification": "Indicateur d’usure du pneu",
+      "securite": "Aquaplanage",
+      "secours": "Destination d’un dégagement",
+      "renvoi": null,
+      "vehiculeId": "ve-32",
+      "secoursId": "ps-07"
+    },
+    {
+      "numero": "85",
+      "page": 33,
+      "type": "VI",
+      "verification": "Commande des feux de détresse",
+      "securite": "Situations d’emploi",
+      "secours": "Réaction à l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "vi-31",
+      "secoursId": "ps-02"
+    },
+    {
+      "numero": "86",
+      "page": 34,
+      "type": "VE",
+      "verification": "Pression arrière en charge",
+      "securite": "Rythme des contrôles",
+      "secours": "Protection du lieu d’accident",
+      "renvoi": null,
+      "vehiculeId": "ve-38",
+      "secoursId": "ps-01"
+    },
+    {
+      "numero": "87",
+      "page": 34,
+      "type": "VI",
+      "verification": "Neutralisation de l’airbag passager",
+      "securite": "Cas de désactivation",
+      "secours": "Conditions du dégagement",
+      "renvoi": null,
+      "vehiculeId": "vi-37",
+      "secoursId": "ps-14"
+    },
+    {
+      "numero": "88",
+      "page": 34,
+      "type": "VE",
+      "verification": "Verrouillage enfant",
+      "securite": "Ouverture depuis l’extérieur",
+      "secours": "Risques de l’hémorragie",
+      "renvoi": null,
+      "vehiculeId": "ve-42",
+      "secoursId": "ps-42"
+    },
+    {
+      "numero": "89",
+      "page": 35,
+      "type": "VI",
+      "verification": "Témoin de ceinture conducteur",
+      "securite": "Enfant à l’avant",
+      "secours": "Codes sonores des sirènes",
+      "renvoi": null,
+      "vehiculeId": "vi-39",
+      "secoursId": "ps-03"
+    },
+    {
+      "numero": "90",
+      "page": 35,
+      "type": "VE",
+      "verification": "Feux de freinage",
+      "securite": "Défaillance des feux stop",
+      "secours": "Importance de rester en ligne",
+      "renvoi": null,
+      "vehiculeId": "ve-46",
+      "secoursId": "ps-27"
+    },
+    {
+      "numero": "91",
+      "page": 36,
+      "type": "VI",
+      "verification": "Commande des antibrouillards arrière",
+      "securite": "Utilisation sous forte pluie",
+      "secours": "Signes d’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-41",
+      "secoursId": "ps-43"
+    },
+    {
+      "numero": "92",
+      "page": 36,
+      "type": "VE",
+      "verification": "Éclairage diurne",
+      "securite": "Visibilité de jour",
+      "secours": "Fin de l’appel",
+      "renvoi": null,
+      "vehiculeId": "ve-52",
+      "secoursId": "ps-28"
+    },
+    {
+      "numero": "93",
+      "page": 36,
+      "type": "VI",
+      "verification": "Recyclage de l’air",
+      "securite": "Utilisation prolongée",
+      "secours": "Inconscience sur le dos",
+      "renvoi": null,
+      "vehiculeId": "vi-49",
+      "secoursId": "ps-30"
+    },
+    {
+      "numero": "94",
+      "page": 37,
+      "type": "VE",
+      "verification": "Présence du triangle",
+      "securite": "Contexte autoroutier",
+      "secours": "Réaction à l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "ve-54",
+      "secoursId": "ps-17"
+    },
+    {
+      "numero": "95",
+      "page": 37,
+      "type": "VI",
+      "verification": "Commande des pleins phares",
+      "securite": "Croisement en pleins phares",
+      "secours": "Rôle de l’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "vi-51",
+      "secoursId": "ps-21"
+    },
+    {
+      "numero": "96",
+      "page": 37,
+      "type": "VE",
+      "verification": "Emplacement de l’ampoule avant",
+      "securite": "Défaillance d’un feu de croisement",
+      "secours": "État de conscience",
+      "renvoi": null,
+      "vehiculeId": "ve-56",
+      "secoursId": "ps-29"
+    },
+    {
+      "numero": "97",
+      "page": 38,
+      "type": "VI",
+      "verification": "Essuie-glace arrière",
+      "securite": "Visibilité arrière sous la pluie",
+      "secours": "Canaux d’alerte publique",
+      "renvoi": {
+        "secours": "98"
+      },
+      "vehiculeId": "vi-59",
+      "secoursId": "ps-22"
+    },
+    {
+      "numero": "98",
+      "page": 38,
+      "type": "VE",
+      "verification": "Emplacement de l’ampoule arrière",
+      "securite": "Feu de position défaillant",
+      "secours": "Canaux d’alerte publique",
+      "renvoi": null,
+      "vehiculeId": "ve-58",
+      "secoursId": "ps-22"
+    },
+    {
+      "numero": "99",
+      "page": 39,
+      "type": "VI",
+      "verification": "Témoin de sous-gonflage",
+      "securite": "Fréquence de contrôle des pneus",
+      "secours": "Définition de l’arrêt cardiaque",
+      "renvoi": null,
+      "vehiculeId": "vi-63",
+      "secoursId": "ps-47"
+    },
+    {
+      "numero": "00",
+      "page": 39,
+      "type": "VE",
+      "verification": "Gicleurs avant",
+      "securite": "Panne du lave-glace",
+      "secours": "Rôle du défibrillateur",
+      "renvoi": null,
+      "vehiculeId": "ve-66",
+      "secoursId": "ps-44"
+    }
+  ],
+  "vehicule": [
+    {
+      "numeros": [
+        "01",
+        "65"
+      ],
+      "verification": "Le coffre est chargé. Depuis ton siège, repère le réglage de portée des phares.",
+      "repere": "Identifie la molette ou le menu de correction de hauteur. En cas de réglage automatique, vérifie cette particularité dans la notice.",
+      "question": "Pourquoi l’orientation du faisceau compte-t-elle pour ceux qui te croisent ?",
+      "attendus": [
+        "Une charge à l’arrière peut relever le faisceau. L’ajuster évite d’éblouir les autres."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-01",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-4-e-tech-electric/faites-connaissance-avec-votre-vehicule-1/eclairages-et/reglage"
+      ]
+    },
+    {
+      "numeros": [
+        "03",
+        "67"
+      ],
+      "verification": "Tu prépares un trajet de nuit. Passe le miroir central en mode nocturne ou explique son fonctionnement automatique.",
+      "repere": "Repère la languette du miroir ou le dispositif automatique. Si le miroir du moniteur empêche le geste, décris-le sans forcer.",
+      "question": "Un véhicule te suit avec des phares puissants. À quoi sert ce mode ?",
+      "attendus": [
+        "Il atténue la lumière réfléchie vers tes yeux et réduit l’éblouissement."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-03",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-trafic/getting-know-your-vehicle/retroviseurs"
+      ]
+    },
+    {
+      "numeros": [
+        "05",
+        "69"
+      ],
+      "verification": "Sur pare-brise mouillé, sélectionne la cadence de balayage avant la plus élevée.",
+      "repere": "Distingue le balayage continu rapide de l’intermittence, puis remets la commande au repos.",
+      "question": "Sous une averse, quel indice visuel te fait penser que les balais fatiguent ?",
+      "attendus": [
+        "Des bandes d’eau ou des traînées persistent après le passage des balais."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-05",
+      "sources": [
+        "https://www.michelin.fr/auto/conseils/guide-essuie-glaces/quand-changer-essuie-glaces"
+      ]
+    },
+    {
+      "numeros": [
+        "07",
+        "71"
+      ],
+      "verification": "Imagine que tu doives sortir après une panne. Montre où tu peux attraper le gilet réfléchissant.",
+      "repere": "Localise réellement le gilet dans la voiture, à portée de main avant de sortir.",
+      "question": "Quel autre équipement de signalisation doit se trouver dans ta voiture particulière ?",
+      "attendus": [
+        "Le triangle de présignalisation. Sa présence à bord se distingue de sa pose, qui ne doit pas te mettre en danger."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-07",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F19459"
+      ]
+    },
+    {
+      "numeros": [
+        "09",
+        "11"
+      ],
+      "verification": "Sur une voiture thermique, retrouve l’indication de carburant disponible.",
+      "repere": "Désigne la jauge ou les barres de niveau. Le chiffre de l’autonomie restante est une autre information.",
+      "question": "Tu arrives à une pompe à carburant. Quelles précautions prends-tu avant de faire le plein ?",
+      "attendus": [
+        "Couper le moteur et le contact, y compris avec le Stop & Start.",
+        "Ne pas fumer.",
+        "Ranger le téléphone et ne pas l’utiliser à la pompe."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-09",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000022099072/2026-06-16"
+      ]
+    },
+    {
+      "numeros": [
+        "13",
+        "73"
+      ],
+      "verification": "Mets en marche le chauffage de la vitre arrière puis montre comment tu sais qu’il fonctionne.",
+      "repere": "Repère le symbole de la lunette et son indicateur d’activation. Distingue-le de celui du pare-brise.",
+      "question": "Un matin froid et humide, qu’est-ce qui peut devenir difficile si cette fonction est en panne ?",
+      "attendus": [
+        "La buée ou le givre peuvent masquer une partie ou la totalité de la vue vers l’arrière."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-13",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_HJBPH2_1466_4_0_LHD-RHD_PRNT-fr-FR.pdf#page=341"
+      ]
+    },
+    {
+      "numeros": [
+        "15"
+      ],
+      "verification": "Retrouve sur le combiné l’alerte de pression d’huile moteur.",
+      "repere": "Identifie la burette d’huile sur le tableau de bord ou dans le test des témoins, en t’aidant de la notice. Distingue pression et niveau.",
+      "question": "Pour lire correctement le niveau d’huile avant le départ, quelles conditions recherches-tu ?",
+      "attendus": [
+        "Un stationnement sur sol horizontal.",
+        "Un moteur arrêté et froid, selon les indications du constructeur."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-15",
+      "sources": [
+        "https://services.totalenergies.fr/faq/q/verifier-niveau-huile-moteur"
+      ]
+    },
+    {
+      "numeros": [
+        "17",
+        "77"
+      ],
+      "verification": "Avec ton moniteur, cherche si un éthylotest est disponible à bord.",
+      "repere": "S’il est présent, indique son emplacement. S’il manque, constate-le sans inventer d’obligation.",
+      "question": "Pendant le permis probatoire, à partir de quelle concentration d’alcool dans le sang la conduite est-elle interdite ?",
+      "attendus": [
+        "Dès 0,2 g d’alcool par litre de sang, seuil inclus. Le repère prudent est zéro verre."
+      ],
+      "vigilance": "À faire relire avant publication. La présence d’un éthylotest personnel dans une voiture ordinaire n’est plus obligatoire. Voir aussi https://www.service-public.gouv.fr/particuliers/vosdroits/F19459.",
+      "type": "VI",
+      "id": "vi-17",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F36485/0",
+        "https://www.legifrance.gouv.fr/eli/decret/2020/5/18/2020-605/jo/texte"
+      ]
+    },
+    {
+      "numeros": [
+        "19"
+      ],
+      "verification": "Sans toucher à ta position de conduite, indique comment on déverrouille le réglage du volant.",
+      "repere": "Montre la commande propre au véhicule sans la manipuler.",
+      "question": "Ton moniteur te demande deux bénéfices concrets d’un volant bien positionné. Que réponds-tu ?",
+      "attendus": [
+        "Deux exemples au choix parmi le confort, l’accès aux commandes, la lecture des instruments et la bonne position par rapport à l’airbag."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-19",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_HJF_1563_3_0_LHD_PRNT-fr-FR.pdf#page=109"
+      ]
+    },
+    {
+      "numeros": [
+        "21",
+        "79"
+      ],
+      "verification": "Le pare-brise est embué. Oriente la ventilation vers cette vitre.",
+      "repere": "Sélectionne le pictogramme du pare-brise ou le programme automatique dédié.",
+      "question": "Une fois l’air dirigé au bon endroit, sur quels deux autres réglages peux-tu agir pour gagner en visibilité ?",
+      "attendus": [
+        "Deux possibilités au choix parmi le débit de ventilation, le chauffage de l’air et la climatisation qui aide à le sécher."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-21",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-megane-1/votre-confort/aerateurs-chauffage-et-climatisation/air-conditionne"
+      ]
+    },
+    {
+      "numeros": [
+        "23"
+      ],
+      "verification": "Identifie le témoin qui alerte sur le circuit de charge de la batterie.",
+      "repere": "Retrouve le pictogramme de batterie avec les signes plus et moins, à l’aide du test des témoins si disponible.",
+      "question": "La voiture reste garée, moteur coupé. Qu’est-ce qui pourrait vider la batterie ?",
+      "attendus": [
+        "Des consommateurs électriques laissés en marche, par exemple les feux ou des appareils branchés."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-23",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_RKM_PR310_1620_1_0_LHD_PRNT-fr-FR.pdf#page=262"
+      ]
+    },
+    {
+      "numeros": [
+        "25",
+        "55",
+        "81"
+      ],
+      "verification": "Indique la couleur de l’alerte de défaillance du circuit de freinage.",
+      "repere": "Le voyant recherché est rouge. Vérifie le pictogramme dans la notice pour le distinguer de l’ABS.",
+      "question": "Que risques-tu si le frein de stationnement reste partiellement serré en roulant ?",
+      "attendus": [
+        "Les freins peuvent chauffer et s’abîmer."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-25",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_HJBPH2_1466_5_0_LHD-RHD_PRNT-fr-FR.pdf#page=172"
+      ]
+    },
+    {
+      "numeros": [
+        "27",
+        "83"
+      ],
+      "verification": "Désigne l’alerte qui indique que le circuit de refroidissement du moteur devient trop chaud.",
+      "repere": "Repère le symbole du thermomètre au-dessus de vagues ou l’alerte prévue par le constructeur.",
+      "question": "Que risque le moteur si cette température continue à monter ?",
+      "attendus": [
+        "Une surchauffe susceptible de provoquer des dommages graves, jusqu’à la casse du moteur."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-27",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/notice/indicator/112317"
+      ]
+    },
+    {
+      "numeros": [
+        "29"
+      ],
+      "verification": "Montre comment le tableau de bord te prévient qu’une porte est restée entrouverte.",
+      "repere": "Repère le dessin de porte ouverte ou le message correspondant sur l’afficheur.",
+      "question": "Deux enfants prennent place derrière toi. Comment empêcher l’ouverture des portes depuis leurs sièges ?",
+      "attendus": [
+        "Activer la sécurité enfants pour les deux portes arrière et vérifier qu’elle est enclenchée."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-29",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/documents/2026-02/HHN_1424_5_fr-FR_compressed_0.pdf#page=47"
+      ]
+    },
+    {
+      "numeros": [
+        "31",
+        "85"
+      ],
+      "verification": "Fais clignoter les quatre indicateurs de direction ensemble, puis arrête-les.",
+      "repere": "Trouve le bouton au triangle et observe les deux flèches du tableau de bord clignoter de concert.",
+      "question": "Quelles situations peuvent justifier d’avertir les usagers de cette façon ?",
+      "attendus": [
+        "Une immobilisation dangereuse après une panne ou un accident.",
+        "Un fort ralentissement susceptible de surprendre ceux qui arrivent derrière, notamment en queue de file."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-31",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842278/2026-09-11"
+      ]
+    },
+    {
+      "numeros": [
+        "33"
+      ],
+      "verification": "Localise la commande qui permet de maintenir une vitesse choisie.",
+      "repere": "Distingue le régulateur du limiteur grâce au symbole ou au libellé de la commande.",
+      "question": "Si le régulateur est actif, comment reprendre rapidement la main sans utiliser ses boutons ?",
+      "attendus": [
+        "Appuyer sur la pédale de frein le met en veille. Selon le modèle à boîte manuelle, débrayer peut aussi le suspendre."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-33",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/chapitre2-la-conduite/regulateur-de-vitesse-5"
+      ]
+    },
+    {
+      "numeros": [
+        "35"
+      ],
+      "verification": "Désigne la partie du véhicule qui déclenche le klaxon, en la montrant du doigt uniquement.",
+      "repere": "Repère le symbole de l’avertisseur sonore sans appuyer.",
+      "question": "De jour, dans une rue en agglomération, qu’est-ce qui peut justifier un coup de klaxon ?",
+      "attendus": [
+        "La nécessité de signaler un danger immédiat. L’impatience ne le justifie pas."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-35",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842256/2026-06-18"
+      ]
+    },
+    {
+      "numeros": [
+        "37",
+        "87"
+      ],
+      "verification": "À l’arrêt, indique où se trouve la commande de neutralisation du coussin gonflable frontal du passager.",
+      "repere": "Localise le sélecteur ou la commande décrite dans la notice. Laisse le réglage intact pour cet exercice.",
+      "question": "Si un siège enfant est installé dos à la route sur la place avant, que faut-il impérativement vérifier ?",
+      "attendus": [
+        "L’airbag frontal du passager doit être désactivé. S’il reste actif, cette installation est à exclure."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-37",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F628"
+      ]
+    },
+    {
+      "numeros": [
+        "39",
+        "89"
+      ],
+      "verification": "Retrouve l’alerte qui rappelle au conducteur d’attacher sa ceinture.",
+      "repere": "Repère le dessin de l’occupant traversé par la sangle ou l’indication correspondante sur l’écran.",
+      "question": "Hors dérogations, à partir de quel âge un enfant peut-il voyager sur le siège passager avant ?",
+      "attendus": [
+        "À partir de 10 ans, avec un dispositif de retenue adapté à sa situation."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-39",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F628"
+      ]
+    },
+    {
+      "numeros": [
+        "41",
+        "43",
+        "91"
+      ],
+      "verification": "Avec l’accord du moniteur, active brièvement l’antibrouillard arrière puis désigne son témoin.",
+      "repere": "Vérifie que le témoin correspond bien à l’arrière et remets ensuite l’éclairage dans son état initial.",
+      "question": "Une forte averse, sans neige ni brouillard, autorise-t-elle à utiliser cet éclairage arrière ?",
+      "attendus": [
+        "Non. L’antibrouillard arrière est réservé au brouillard et aux chutes de neige."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-41",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842263/2026-09-04"
+      ]
+    },
+    {
+      "numeros": [
+        "45"
+      ],
+      "verification": "Montre le réglage vertical de l’appuie-tête du conducteur.",
+      "repere": "Si le modèle est réglable, repère le déverrouillage, démontre l’ajustement puis vérifie son maintien à la bonne hauteur.",
+      "question": "Lors d’un choc arrière, qu’apporte cet appui correctement ajusté ?",
+      "attendus": [
+        "Il freine le basculement de la tête vers l’arrière et limite le risque de lésion au cou."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-45",
+      "sources": [
+        "https://www.volvocars.com/static/support-content/pdfs/fr_fr-FR_ec40_2026_UM_d5c9941b57e9ed164b2dc325d5f71f14.pdf#page=118"
+      ]
+    },
+    {
+      "numeros": [
+        "47"
+      ],
+      "verification": "Quelle teinte prend l’indicateur de l’antibrouillard arrière en service ?",
+      "repere": "Identifie le témoin orange, parfois décrit comme jaune ambré, et distingue-le du témoin avant.",
+      "question": "Comment distinguer en général l’importance d’un témoin rouge de celle d’un témoin orange ?",
+      "attendus": [
+        "Le rouge peut avertir d’un danger ou d’un dysfonctionnement grave.",
+        "L’orange attire l’attention sur une information importante ou une alerte. Le pictogramme indique sa signification précise."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-47",
+      "sources": [
+        "https://www.renault.fr/faq/apres-vente/voyant-rouge-stop.html"
+      ]
+    },
+    {
+      "numeros": [
+        "49",
+        "93"
+      ],
+      "verification": "Repère le bouton qui permet de réutiliser l’air de l’habitacle.",
+      "repere": "Cherche la voiture avec une flèche qui revient vers l’intérieur ou le symbole équivalent sur l’écran.",
+      "question": "Quel souci de visibilité risque d’apparaître si l’air intérieur tourne en circuit fermé trop longtemps ?",
+      "attendus": [
+        "L’humidité peut former de la buée sur les vitres et gêner la vue."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-49",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/megane-e-tech-electric/votre-confort/aerateurs-chauffage-et-climatisation/air-conditionne"
+      ]
+    },
+    {
+      "numeros": [
+        "51",
+        "95"
+      ],
+      "verification": "Sur une aire adaptée, passe en pleins phares puis repère le témoin avant de revenir au réglage initial.",
+      "repere": "Vérifie le pictogramme bleu aux rayons horizontaux sans diriger les phares vers quelqu’un.",
+      "question": "Que risque le conducteur qui vient en face si tu conserves cet éclairage ?",
+      "attendus": [
+        "Il peut être ébloui et perdre momentanément sa capacité à bien voir la route."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-51",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842262/2026-07-22"
+      ]
+    },
+    {
+      "numeros": [
+        "53"
+      ],
+      "verification": "Cherche à bord le formulaire papier qui permet de décrire un accident avec l’autre conducteur.",
+      "repere": "Montre où le constat est rangé s’il est disponible, sans montrer de données personnelles.",
+      "question": "Après un accident, quel délai habituel faut-il retenir pour faire parvenir le constat à l’assurance ?",
+      "attendus": [
+        "Le repère usuel est de cinq jours ouvrés. Déclare rapidement l’accident en respectant le délai de ton contrat."
+      ],
+      "vigilance": "À relire avec l’article L113-2 du Code des assurances. Distinguer le repère de la banque et le délai contractuel, qui peut être plus long.",
+      "type": "VI",
+      "id": "vi-53",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F2152",
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F2149"
+      ]
+    },
+    {
+      "numeros": [
+        "57"
+      ],
+      "verification": "Si ta voiture dispose d’une fonction de limitation de vitesse, montre comment tu la sélectionnes.",
+      "repere": "Repère la commande ou le menu du limiteur, distinct du régulateur.",
+      "question": "Tu programmes une vitesse sur le limiteur. Quel est le rôle de cette aide ?",
+      "attendus": [
+        "Elle t’aide à ne pas dépasser la vitesse réglée. La surveillance de l’allure reste nécessaire."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-57",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_HJF_1563_4_0_LHD_PRNT-fr-FR.pdf#page=177"
+      ]
+    },
+    {
+      "numeros": [
+        "59",
+        "97"
+      ],
+      "verification": "Sur vitre mouillée, déclenche puis coupe le balayage de la lunette arrière.",
+      "repere": "Vérifie que c’est le balai arrière qui se déplace.",
+      "question": "La pluie est essuyée mais la vitre reste embuée à l’intérieur. Quelle fonction peut encore améliorer la vue ?",
+      "attendus": [
+        "Le chauffage de la lunette arrière, aussi appelé dégivrage ou désembuage arrière."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-59",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_HJBPH2_1466_4_0_LHD-RHD_PRNT-fr-FR.pdf#page=341"
+      ]
+    },
+    {
+      "numeros": [
+        "61"
+      ],
+      "verification": "Repère les ancrages ISOFIX sur une place arrière équipée.",
+      "repere": "Montre les points d’attache indiqués entre le dossier et l’assise, à l’aide des repères du siège.",
+      "question": "Peut-on installer n’importe quel siège enfant sur ces ancrages ?",
+      "attendus": [
+        "Non. Vérifie que le siège est prévu pour ISOFIX et qu’il convient à la place du véhicule choisie."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-61",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/chapitre-1-faites-connaissance-avec-votre-v%C3%A9hicule/sieges-enfant-fixation-par-systeme-isofix-1"
+      ]
+    },
+    {
+      "numeros": [
+        "63",
+        "99"
+      ],
+      "verification": "Repère le témoin qui avertit d’un manque de pression dans un pneu.",
+      "repere": "Identifie le dessin en coupe d’un pneu avec un point d’exclamation ou l’alerte équivalente.",
+      "question": "Même lorsque ce témoin reste éteint, à quel rythme penses-tu à contrôler la pression ?",
+      "attendus": [
+        "Une fois par mois est le repère recommandé. Prévois aussi un contrôle avant un long trajet."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-63",
+      "sources": [
+        "https://www.michelin.fr/auto/conseils/conseils-conduite/securite-routiere"
+      ]
+    },
+    {
+      "numeros": [
+        "75"
+      ],
+      "verification": "Repère le pictogramme qui signale une pression d’huile moteur trop basse.",
+      "repere": "Montre la burette d’huile et distingue cette alerte d’une simple information de niveau.",
+      "question": "Si un complément d’huile est nécessaire, quelles conditions faut-il réunir avant l’appoint ?",
+      "attendus": [
+        "Une voiture sur une surface plane.",
+        "Un moteur coupé et froid, en suivant les consignes de sa notice."
+      ],
+      "vigilance": null,
+      "type": "VI",
+      "id": "vi-75",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/chapitre4-entretien/niveau-huile-moteur-appoint-remplissage-4"
+      ]
+    },
+    {
+      "numeros": [
+        "02"
+      ],
+      "verification": "Avec le moniteur, ouvre le capot et indique où tu verserais le lave-glace.",
+      "repere": "Cherche le pictogramme du pare-brise avec ses jets. La couleur du bouchon peut varier.",
+      "question": "Le gel est annoncé cette nuit. À quoi sert une formule hiver ?",
+      "attendus": [
+        "Elle évite que le produit gèle et rende le circuit inutilisable."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-02",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_DHN_1537_4_0_LHD-RHD_PRNT-fr-FR.pdf#page=373"
+      ]
+    },
+    {
+      "numeros": [
+        "04",
+        "68"
+      ],
+      "verification": "Choisis une roue accessible à l’écart du trafic et examine le côté visible du pneu.",
+      "repere": "Inspecte le caoutchouc sur tout le flanc visible. Signale toute bosse, coupure ou craquelure.",
+      "question": "Peux-tu citer un endroit où trouver la pression recommandée pour cette voiture ?",
+      "attendus": [
+        "Un seul exemple suffit parmi la notice du véhicule, l’étiquette de portière ou celle de la trappe à carburant."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-04",
+      "sources": [
+        "https://www.michelin.fr/auto/conseils/pression-pneus/renault"
+      ]
+    },
+    {
+      "numeros": [
+        "06"
+      ],
+      "verification": "Fais le tour de la voiture et lis les deux plaques. Que constates-tu ?",
+      "repere": "Vérifie à l’avant comme à l’arrière la lisibilité, la propreté et l’état de la plaque. Décris toute anomalie.",
+      "question": "Une fois les vélos chargés à l’arrière, que doit encore distinguer le conducteur qui te suit ?",
+      "attendus": [
+        "Le numéro d’immatriculation doit rester lisible.",
+        "L’ensemble des feux arrière doit rester visible."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-06",
+      "sources": [
+        "https://www.economie.gouv.fr/files/files/directions_services/cnc/Avis_CSC/2012_AVIS_PORTE_VELOS.pdf#page=12"
+      ]
+    },
+    {
+      "numeros": [
+        "08",
+        "70"
+      ],
+      "verification": "Sous le capot, désigne le réservoir du circuit de freinage et situe le niveau à travers la paroi.",
+      "repere": "Compare la hauteur du liquide aux deux marques de la réserve, sans ouvrir le bouchon. Signale tout écart.",
+      "question": "Le liquide est sous le repère bas. Quelle fonction de sécurité peut se dégrader ?",
+      "attendus": [
+        "La voiture risque de freiner moins efficacement."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-08",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_HHN_1424_7_0_LHD-RHD_PRNT-fr-FR.pdf#page=363"
+      ]
+    },
+    {
+      "numeros": [
+        "10"
+      ],
+      "verification": "Contact coupé et essuie-glaces à l’arrêt, examine les balais avant et celui de l’arrière si la voiture en possède un.",
+      "repere": "Regarde si les lames en caoutchouc sont fendues, déformées ou décollées et signale les défauts.",
+      "question": "Sous une averse, pourquoi un balai qui laisse des traces devient-il gênant ?",
+      "attendus": [
+        "Il évacue mal l’eau et rend la scène plus difficile à voir."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-10",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/conseils-pratiques/balais-dessuie-vitre-remplacement"
+      ]
+    },
+    {
+      "numeros": [
+        "12",
+        "72"
+      ],
+      "verification": "Moteur froid, repère avec ton moniteur le vase prévu pour le liquide de refroidissement. Laisse-le fermé.",
+      "repere": "Montre l’emplacement du remplissage à partir de la notice du véhicule, sans dévisser le bouchon.",
+      "question": "Juste après un trajet, quel danger présente l’ouverture de ce circuit ?",
+      "attendus": [
+        "Du liquide brûlant ou de la vapeur sous pression peuvent provoquer des brûlures."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-12",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/GUI_NU_REN_DJB_1539_4_0_LHD-RHD_PRNT-fr-FR.pdf#page=370"
+      ]
+    },
+    {
+      "numeros": [
+        "14",
+        "74"
+      ],
+      "verification": "Demande au moniteur d’activer le clignotant du côté du trottoir. Inspecte ce côté sur toute la longueur.",
+      "repere": "Regarde les feux avant, arrière et le répétiteur s’il existe. Décris leur propreté, leur état et leur rythme. Signale tout dysfonctionnement.",
+      "question": "Le témoin clignote soudain beaucoup plus vite. Que soupçonnes-tu ?",
+      "attendus": [
+        "Un des indicateurs de direction peut être en panne, par exemple à cause d’une ampoule grillée."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-14",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-trafic/practical-advice/anomalies-de-fonctionnement"
+      ]
+    },
+    {
+      "numeros": [
+        "16"
+      ],
+      "verification": "Avec le moniteur, teste l’antibrouillard arrière puis remets la commande en position normale.",
+      "repere": "Selon le modèle, un ou deux feux sont prévus. Vérifie que chaque feu prévu est propre, intact et s’allume. Signale toute anomalie.",
+      "question": "Parmi la pluie intense, les chutes de neige et le brouillard, quand peux-tu allumer ce feu arrière ?",
+      "attendus": [
+        "Le brouillard et les chutes de neige sont les deux situations autorisées. La pluie seule ne suffit pas."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-16",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842263/2026-09-04"
+      ]
+    },
+    {
+      "numeros": [
+        "18",
+        "76"
+      ],
+      "verification": "Déclenche les feux de détresse et observe les deux extrémités de la voiture avant de les éteindre.",
+      "repere": "Vérifie les deux côtés, à l’avant et à l’arrière. Inspecte les optiques et signale toute saleté, casse ou absence de clignotement.",
+      "question": "Dans quelles situations ce signal peut-il alerter les usagers qui arrivent derrière toi ?",
+      "attendus": [
+        "Une panne ou un accident créant un danger.",
+        "Une baisse importante de l’allure qui risque de surprendre ceux qui suivent."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-18",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842278/2026-07-15"
+      ]
+    },
+    {
+      "numeros": [
+        "20",
+        "78"
+      ],
+      "verification": "Dans une zone dégagée, fais activer les feux de route par le moniteur et observe les deux projecteurs sans regarder le faisceau en face.",
+      "repere": "Vérifie l’état des optiques, leur propreté et l’allumage de chaque côté. Signale les défauts et fais éteindre les feux.",
+      "question": "Dans quelle situation pourrais-tu faire un appel de phares de nuit ?",
+      "attendus": [
+        "Un exemple possible est de prévenir brièvement un autre usager d’un danger, en évitant de l’éblouir."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-20",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006842258/2026-06-30"
+      ]
+    },
+    {
+      "numeros": [
+        "22",
+        "80"
+      ],
+      "verification": "Moteur arrêté, désigne l’élément qui permet de mesurer la quantité d’huile moteur.",
+      "repere": "Identifie la jauge sans la retirer. Sur un modèle sans jauge accessible, consulte le dispositif indiqué dans la notice.",
+      "question": "Que risques-tu en laissant tourner longtemps un moteur avec trop peu d’huile ?",
+      "attendus": [
+        "Les pièces insuffisamment lubrifiées peuvent s’endommager, jusqu’à la casse du moteur."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-22",
+      "sources": [
+        "https://services.totalenergies.fr/faq/q/centre-entretien-un-manque-dhuile-peut-il-faire-claquer-le-moteur"
+      ]
+    },
+    {
+      "numeros": [
+        "24"
+      ],
+      "verification": "À l’aide de la notice, indique où se trouve la batterie de démarrage de 12 V. Ne touche à aucune borne.",
+      "repere": "Repère la batterie ou son logement sur ce véhicule. Une batterie de traction est un équipement différent.",
+      "question": "Si cette batterie est déchargée, quelle solution de dépannage sur place peux-tu citer ?",
+      "attendus": [
+        "Un professionnel peut utiliser une seconde batterie compatible en parallèle selon la notice, ou remplacer la batterie défaillante."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-24",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-master-4/practical-advice/breakdown-recovery/batterie-depannage"
+      ]
+    },
+    {
+      "numeros": [
+        "26",
+        "82"
+      ],
+      "verification": "Fais allumer les feux de croisement. Examine chacun des deux côtés avant à distance du faisceau.",
+      "repere": "Vérifie la propreté et l’état des projecteurs puis leur allumage effectif. Signale toute différence anormale.",
+      "question": "Que change pour toi et pour les autres un faisceau réglé trop haut ou trop bas ?",
+      "attendus": [
+        "Trop bas, il éclaire une distance insuffisante devant toi.",
+        "Trop haut, il peut éblouir les conducteurs en face."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-26",
+      "sources": [
+        "https://www.hella.com/techworld/fr/technique/eclairage/correction-de-portee-lumineuse/"
+      ]
+    },
+    {
+      "numeros": [
+        "28"
+      ],
+      "verification": "À l’arrière, indique les surfaces qui renvoient la lumière des phares d’une autre voiture.",
+      "repere": "Repère les catadioptres, parfois intégrés aux blocs de feux. Vérifie qu’ils restent propres et intacts et signale les défauts.",
+      "question": "Pourquoi ces éléments sont-ils utiles la nuit, même lorsque la voiture est stationnée ?",
+      "attendus": [
+        "Ils réfléchissent la lumière reçue et rendent la voiture plus facile à repérer."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-28",
+      "sources": [
+        "https://www.ornikar.com/code/cours/mecanique-vehicule/feux/catadioptre"
+      ]
+    },
+    {
+      "numeros": [
+        "30"
+      ],
+      "verification": "Sélectionne les feux de position et vérifie-les aux deux extrémités de la voiture.",
+      "repere": "Inspecte chaque optique avant et arrière. Signale les défauts de propreté, d’état ou d’allumage.",
+      "question": "Par nuit claire, à quelle distance doit-on pouvoir distinguer ces feux ?",
+      "attendus": [
+        "Par nuit et temps clair, ils doivent être visibles à au moins 150 mètres."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-30",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006074228/LEGISCTA000006177087/2026-05-11"
+      ]
+    },
+    {
+      "numeros": [
+        "32",
+        "84"
+      ],
+      "verification": "Choisis un pneu et cherche sur son flanc le signe qui permet de localiser une barrette d’usure.",
+      "repere": "Montre le petit symbole ou le marquage latéral qui indique où chercher la barrette dans les rainures.",
+      "question": "Quand un pneu fait de l’aquaplanage, qu’y a-t-il sous la roue et que risque le conducteur ?",
+      "attendus": [
+        "Une couche d’eau s’interpose entre le pneu et la route.",
+        "La perte d’adhérence peut faire perdre le contrôle de la voiture."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-32",
+      "sources": [
+        "https://www.michelin.fr/auto/conseils/conseils-conduite/aquaplaning"
+      ]
+    },
+    {
+      "numeros": [
+        "34"
+      ],
+      "verification": "Montre l’accès au réservoir de carburant puis assure-toi que le bouchon, s’il existe, et la trappe sont bien fermés.",
+      "repere": "Identifie le système de fermeture du modèle et contrôle son verrouillage sans faire le plein.",
+      "question": "À la pompe, quelles précautions prends-tu concernant le moteur, la cigarette et le téléphone ?",
+      "attendus": [
+        "Couper le moteur.",
+        "S’abstenir de fumer.",
+        "Laisser le téléphone de côté pendant le remplissage."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-34",
+      "sources": [
+        "https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000022097837"
+      ]
+    },
+    {
+      "numeros": [
+        "36"
+      ],
+      "verification": "Moteur arrêté et froid, désigne le bouchon qui permet d’ajouter de l’huile moteur, sans l’ouvrir.",
+      "repere": "Repère le symbole de la burette d’huile. Distingue l’orifice de remplissage de la jauge lorsqu’ils sont séparés.",
+      "question": "Si la quantité d’huile devient insuffisante, qu’est-ce qui peut arriver au moteur ?",
+      "attendus": [
+        "Un manque de lubrification peut provoquer de graves dégâts mécaniques et même la casse."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-36",
+      "sources": [
+        "https://services.totalenergies.fr/faq/q/centre-entretien-un-manque-dhuile-peut-il-faire-claquer-le-moteur"
+      ]
+    },
+    {
+      "numeros": [
+        "38",
+        "86"
+      ],
+      "verification": "Trouve l’étiquette des pressions. Lis la valeur demandée pour l’essieu arrière, avec les passagers et le coffre chargés.",
+      "repere": "Identifie la ligne correspondant à la dimension des pneus, la charge et la colonne arrière. Donne le chiffre avec son unité.",
+      "question": "À quels moments planifies-tu un contrôle de pression en usage courant et pour un départ en vacances ?",
+      "attendus": [
+        "Une fois par mois en utilisation habituelle.",
+        "Avant de prendre la route pour un long trajet."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-38",
+      "sources": [
+        "https://www.michelin.fr/auto/conseils/conseils-conduite/securite-routiere"
+      ]
+    },
+    {
+      "numeros": [
+        "40"
+      ],
+      "verification": "Feux de position allumés, va observer l’éclairage du numéro d’immatriculation au dos de la voiture.",
+      "repere": "Vérifie que la plaque reçoit bien la lumière des éclairages prévus. Signale toute lampe défaillante.",
+      "question": "Si la plaque arrière reste entièrement dans le noir, quelle conséquence cela a-t-il au contrôle technique ?",
+      "attendus": [
+        "L’absence totale d’éclairage entraîne une défaillance majeure et impose une contre-visite."
+      ],
+      "vigilance": "Distinguer une panne totale d’une anomalie partielle. Recontrôler le point 4.7.1 de l’instruction UTAC en vigueur avant publication.",
+      "type": "VE",
+      "id": "ve-40",
+      "sources": [
+        "https://www.utac-otc.com/METHODES%20DE%20CONTROLE/Instructions%20Techniques%20applicables/IT%20VL%20F4F-ECLAIRAGE-20220117.pdf#page=15"
+      ]
+    },
+    {
+      "numeros": [
+        "42",
+        "88"
+      ],
+      "verification": "Repère le dispositif qui empêche un enfant d’ouvrir l’une des portes arrière de l’intérieur.",
+      "repere": "Sur ce modèle, montre le petit mécanisme de la porte ou la commande électrique indiquée dans la notice.",
+      "question": "La voiture est déverrouillée et la sécurité enfant est active. Un adulte peut-il encore ouvrir la porte depuis le trottoir ?",
+      "attendus": [
+        "Oui, ce dispositif bloque l’ouverture depuis l’habitacle. La poignée extérieure reste utilisable."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-42",
+      "sources": [
+        "https://www.user-manual.renault.com/sites/renault/files/documents/2026-02/HHN_1424_5_fr-FR_compressed_0.pdf#page=47"
+      ]
+    },
+    {
+      "numeros": [
+        "44"
+      ],
+      "verification": "Sur une aire sécurisée, demande au moniteur de garder la voiture immobilisée et de commander les feux de recul. Observe-les de côté, hors de la trajectoire.",
+      "repere": "Vérifie combien de feux blancs sont prévus sur cette voiture. Signale toute saleté, détérioration ou absence d’allumage.",
+      "question": "De nuit, quel service ces feux rendent-ils au conducteur et quel message transmettent-ils autour de lui ?",
+      "attendus": [
+        "Ils éclairent l’espace derrière la voiture.",
+        "Ils annoncent aux autres usagers la manœuvre de marche arrière."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-44",
+      "sources": [
+        "https://www.ornikar.com/code/cours/mecanique-vehicule/feux/recul"
+      ]
+    },
+    {
+      "numeros": [
+        "46",
+        "90"
+      ],
+      "verification": "À l’arrêt, demande au moniteur d’appuyer sur la pédale de frein et de la relâcher. Compare les feux arrière avant et pendant l’appui.",
+      "repere": "Contrôle les feux de chaque côté et le troisième feu s’il existe. Décris leur état, leur propreté et leur réaction au freinage.",
+      "question": "Un conducteur te suit dans une file. Que peut provoquer une panne des feux stop ?",
+      "attendus": [
+        "Il risque de percevoir ton freinage trop tard.",
+        "Il peut heurter l’arrière de ta voiture."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-46",
+      "sources": [
+        "https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000050678264/2026-01-02"
+      ]
+    },
+    {
+      "numeros": [
+        "48"
+      ],
+      "verification": "Moteur arrêté, ouvre le capot avec le moniteur puis referme-le selon la notice de la voiture.",
+      "repere": "Vérifie que le verrouillage principal a bien pris avant de repartir. Signale tout jeu ou défaut de fermeture.",
+      "question": "Si le capot mal fermé se soulève pendant le trajet, quel est le danger immédiat ?",
+      "attendus": [
+        "Il peut masquer la route au conducteur et provoquer un accident."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-48",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-espace/maintenance/accessing-engine-levels/capot-moteur"
+      ]
+    },
+    {
+      "numeros": [
+        "50"
+      ],
+      "verification": "Ouvre le capot avec ton moniteur et indique par où ajouter du produit pour nettoyer le pare-brise.",
+      "repere": "Montre l’entrée du réservoir portant le pictogramme du jet sur la vitre. Garde le bouchon fermé.",
+      "question": "Des projections boueuses couvrent le pare-brise et le réservoir est vide. En quoi cela gêne-t-il ta conduite ?",
+      "attendus": [
+        "Tu ne peux plus laver correctement la vitre et tu distingues moins bien la route."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-50",
+      "sources": [
+        "https://www.ornikar.com/code/cours/mecanique-vehicule/vitres/liquide-lave-vitre"
+      ]
+    },
+    {
+      "numeros": [
+        "52",
+        "92"
+      ],
+      "verification": "Avec ton moniteur et la voiture immobilisée, observe les feux de jour dans les conditions d’allumage prévues sur ce modèle.",
+      "repere": "Examine les deux côtés à l’avant. Signale les optiques sales ou abîmées et tout défaut de fonctionnement.",
+      "question": "En plein jour, quel avantage apportent ces feux aux personnes en face de toi ?",
+      "attendus": [
+        "Ils les aident à remarquer plus tôt la présence de ta voiture."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-52",
+      "sources": [
+        "https://www.ornikar.com/permis/examen/passer-epreuve/verification-technique/nouvelles-questions-permis"
+      ]
+    },
+    {
+      "numeros": [
+        "54",
+        "94"
+      ],
+      "verification": "La voiture est garée sur une aire sûre. Retrouve le triangle de présignalisation dans son rangement.",
+      "repere": "Montre le triangle ou son étui et assure-toi que le matériel est bien présent. Laisse-le dans la voiture.",
+      "question": "En panne sur l’autoroute, dois-tu marcher sur la bande d’arrêt d’urgence pour aller poser ce triangle ?",
+      "attendus": [
+        "Non. Ne t’expose pas à la circulation pour le déposer sur autoroute."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-54",
+      "sources": [
+        "https://www.autoroutes.fr/fr/que-faire-en-cas-d-accident.htm"
+      ]
+    },
+    {
+      "numeros": [
+        "56",
+        "96"
+      ],
+      "verification": "Contact coupé, désigne l’accès prévu pour remplacer une lampe avant, sans rien démonter.",
+      "repere": "Sur un bloc à ampoule amovible, repère l’accès décrit dans la notice. Pour un bloc intégré, demande au moniteur de confirmer la particularité du modèle.",
+      "question": "La nuit, une seule des deux lampes de croisement fonctionne. Quel problème cela te pose-t-il et avec quel type de véhicule peut-on te confondre ?",
+      "attendus": [
+        "Une partie de la route est moins bien éclairée.",
+        "Un conducteur peut prendre la voiture pour un deux-roues."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-56",
+      "sources": [
+        "https://www.auto-ecole-cpermis.fr/app/download/30549117/banque-verifications-10_04_2024%2B%281%29.pdf"
+      ]
+    },
+    {
+      "numeros": [
+        "58",
+        "98"
+      ],
+      "verification": "Indique où se situe l’accès à une ampoule arrière de cette voiture. Ne retire aucun élément.",
+      "repere": "Aide-toi de la notice pour montrer la trappe ou le bloc correspondant. Certaines optiques intégrées nécessitent une intervention en atelier.",
+      "question": "Si un seul feu de position arrière reste allumé la nuit, quel risque y a-t-il pour celui qui te suit ?",
+      "attendus": [
+        "Il distingue moins bien la voiture et son gabarit.",
+        "Cela augmente le risque de collision."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-58",
+      "sources": [
+        "https://www.ornikar.com/code/cours/mecanique-vehicule/feux/position"
+      ]
+    },
+    {
+      "numeros": [
+        "60"
+      ],
+      "verification": "Ouvre le coffre en prévoyant la place pour le hayon, referme-le et vérifie que le verrou a pris.",
+      "repere": "Vérifie que rien ne gêne la fermeture et que le coffre est bien verrouillé.",
+      "question": "Le coffre est très chargé. Quels réglages des pneus et des projecteurs faut-il vérifier avant le départ ?",
+      "attendus": [
+        "Ajuster la pression aux valeurs prévues pour la voiture chargée, souvent supérieures.",
+        "Adapter la hauteur des feux avant à la charge si la correction est manuelle."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-60",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/xdd/getting-know-your-vehicle/lighting-and-signals/reglage-des-faisceaux-lumineux"
+      ]
+    },
+    {
+      "numeros": [
+        "62"
+      ],
+      "verification": "Ouvre le coffre, vérifie que les bagages laissent le passage libre et referme-le complètement.",
+      "repere": "Assure-toi que le hayon ou le couvercle est bien verrouillé.",
+      "question": "Un sac repose sur la plage arrière. Quels problèmes peut-il poser en roulant ou lors d’un freinage brusque ?",
+      "attendus": [
+        "Il peut masquer une partie de la vue vers l’arrière.",
+        "Il peut être projeté dans l’habitacle si la voiture freine brutalement ou subit un choc."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-62",
+      "sources": [
+        "https://www.securite-routiere.gouv.fr/sites/default/files/2024-09/dsr_guide_bon_conducteur.pdf#page=10"
+      ]
+    },
+    {
+      "numeros": [
+        "64"
+      ],
+      "verification": "Avec le moniteur, ouvre le capot par l’avant puis referme-le en vérifiant que le verrou principal est enclenché.",
+      "repere": "Repère le crochet de sécurité au moment de l’ouverture. Après fermeture, contrôle que le capot est réellement verrouillé.",
+      "question": "Sur ce modèle, pourquoi y a-t-il une deuxième retenue sous le bord du capot ?",
+      "attendus": [
+        "Le crochet retient le capot si le verrou principal se libère et limite le risque qu’il se soulève en roulant."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-64",
+      "sources": [
+        "https://www.user-manual.renault.com/fr/content/renault-espace/maintenance/accessing-engine-levels/capot-moteur"
+      ]
+    },
+    {
+      "numeros": [
+        "66",
+        "00"
+      ],
+      "verification": "À l’arrêt, indique les sorties qui projettent le produit nettoyant sur le pare-brise.",
+      "repere": "Montre les buses de cette voiture. Leur emplacement varie et elles sont parfois intégrées aux bras des essuie-glaces.",
+      "question": "Le réservoir est plein mais les jets ne fonctionnent plus. Quel danger apparaît quand les véhicules projettent de la boue ?",
+      "attendus": [
+        "Les salissures restent sur le pare-brise et diminuent la visibilité."
+      ],
+      "vigilance": null,
+      "type": "VE",
+      "id": "ve-66",
+      "sources": [
+        "https://www.ornikar.com/code/cours/mecanique-vehicule/vitres/liquide-lave-vitre"
+      ]
+    }
+  ],
+  "secours": [
+    {
+      "id": "ps-01",
+      "numeros": [
+        "01",
+        "38",
+        "65",
+        "86"
+      ],
+      "question": "Après un premier choc, quel deuxième risque veux-tu éviter et à quoi sert la protection des lieux ?",
+      "attendus": [
+        "Éviter qu’un autre usager soit impliqué et protéger victimes et témoins.",
+        "Faire repérer la zone dangereuse assez tôt, sans s’exposer soi-même ni s’avancer sur les voies."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours",
+        "https://www.vinci-autoroutes.com/fr/conseils/securite/que-faire-en-cas-daccident-sur-autoroute/"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-02",
+      "numeros": [
+        "02",
+        "31",
+        "85"
+      ],
+      "question": "Une alerte de la préfecture te concerne. Comment réagis-tu et où vérifies-tu les informations ?",
+      "attendus": [
+        "Se mettre en sécurité au plus vite.",
+        "Suivre les canaux officiels et les médias publics, puis appliquer les consignes des autorités."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des",
+        "https://fr-alert.gouv.fr/"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-03",
+      "numeros": [
+        "03",
+        "39",
+        "67",
+        "89"
+      ],
+      "question": "Tu entends la sirène nationale. Comment distingues-tu le début de l’alerte de la fin ?",
+      "attendus": [
+        "Début du signal national ordinaire, trois cycles modulés de 1 min 41 s avec deux pauses de 5 s.",
+        "Fin, un son continu de 30 s."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des",
+        "https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000006557512"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-04",
+      "numeros": [
+        "04",
+        "33",
+        "68"
+      ],
+      "question": "Depuis ton portable, comment permettre au secours de trouver le bon côté de l’autoroute ?",
+      "attendus": [
+        "Donner le nom ou le numéro de l’autoroute et la direction suivie.",
+        "Préciser le repère kilométrique si visible ou un repère fiable. Ne pas aller chercher une borne à pied sur la chaussée."
+      ],
+      "sources": [
+        "https://www.vinci-autoroutes.com/fr/conseils/securite/que-faire-en-cas-daccident-sur-autoroute/",
+        "https://www.interieur.gouv.fr/archive/les-services-de-secours"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-05",
+      "numeros": [
+        "05",
+        "61",
+        "69"
+      ],
+      "question": "Dans un exercice de secourisme, quels indices recherches-tu pour reconnaître une respiration normale ?",
+      "attendus": [
+        "Observer si le thorax ou le ventre se soulève régulièrement.",
+        "Écouter la respiration et sentir le souffle expiré. Des gasps isolés ne sont pas une respiration normale."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/inconscience",
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-06",
+      "numeros": [
+        "06"
+      ],
+      "question": "Quel constat distingue la perte de connaissance avec respiration normale d’un arrêt cardiaque suspecté ?",
+      "attendus": [
+        "La personne ne répond pas et ne réagit pas aux sollicitations.",
+        "Elle respire encore normalement. Toute respiration absente ou anormale change la situation."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours",
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/inconscience"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-07",
+      "numeros": [
+        "07",
+        "32",
+        "71",
+        "84"
+      ],
+      "question": "Dans le cas exceptionnel où il faut soustraire une personne à une menace immédiate, comment choisis-tu la zone de refuge ?",
+      "attendus": [
+        "Choisir un lieu hors d’atteinte du danger et de ses effets.",
+        "Ne pas créer de risque supplémentaire pour soi ou pour la personne."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/medias/documents/2026-09/Logigrammes%20PSE.pdf#page=4",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-08",
+      "numeros": [
+        "08",
+        "20",
+        "70",
+        "78"
+      ],
+      "question": "En cas d’immobilisation dangereuse, quel équipement du conducteur doit rester à portée de main et à quel moment le mettre ?",
+      "attendus": [
+        "Le gilet de haute visibilité.",
+        "L’enfiler avant de sortir, depuis l’habitacle."
+      ],
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F19459"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-09",
+      "numeros": [
+        "09",
+        "34"
+      ],
+      "question": "Pourquoi les premières minutes et la précision du message comptent-elles pour les secours ?",
+      "attendus": [
+        "Les équipes peuvent partir rapidement vers le bon endroit.",
+        "Les renseignements permettent d’envoyer des moyens adaptés à la situation."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours",
+        "https://www.interieur.gouv.fr/archive/les-services-de-secours"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-10",
+      "numeros": [
+        "10",
+        "57"
+      ],
+      "question": "En France, quels numéros associes-tu à l’urgence médicale, aux pompiers et à l’urgence européenne ?",
+      "attendus": [
+        "15 pour le SAMU.",
+        "18 pour les sapeurs-pompiers.",
+        "112 pour le numéro d’urgence européen."
+      ],
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F33953",
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-11",
+      "numeros": [
+        "11",
+        "12",
+        "55",
+        "72"
+      ],
+      "question": "Pendant une formation, comment freiner une perte de sang externe abondante sur une plaie accessible sans objet planté ?",
+      "attendus": [
+        "Faire comprimer directement et fortement la zone par la victime si possible, sinon la comprimer en protégeant sa main.",
+        "Faire alerter les secours et maintenir la compression en suivant leurs consignes."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/hemorragie",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-13",
+      "numeros": [
+        "13",
+        "25",
+        "73",
+        "81"
+      ],
+      "question": "Hors autoroute, ton véhicule immobilisé constitue un danger. Quel emplacement choisir pour le triangle et dans quel cas renoncer ?",
+      "attendus": [
+        "En amont, visible des conducteurs qui arrivent, à 30 m ou plus. Anticiper si un virage ou un sommet masque la voiture.",
+        "Ne pas le poser si cette action te met en danger. Garder les feux de détresse."
+      ],
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F19459",
+        "https://www.vinci-autoroutes.com/fr/conseils/securite/que-faire-en-cas-daccident-sur-autoroute/"
+      ],
+      "vigilance": "Le contexte exclut l’autoroute. La sécurité de la personne prime sur toute distance."
+    },
+    {
+      "id": "ps-14",
+      "numeros": [
+        "14",
+        "37",
+        "74",
+        "87"
+      ],
+      "question": "Un danger immédiat ne peut être écarté. Quelles conditions de faisabilité vérifier avant d’envisager un dégagement exceptionnel ?",
+      "attendus": [
+        "Victime visible, accessible et passage dégagé.",
+        "Pouvoir la soustraire à la menace sans se mettre soi-même en danger. Sinon alerter et préciser la difficulté."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/medias/documents/2026-09/Logigrammes%20PSE.pdf#page=4",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-15",
+      "numeros": [
+        "15",
+        "40",
+        "75"
+      ],
+      "question": "Tu prépares le premier message aux secours. Quelles trois informations leur permettront de te rappeler et d’intervenir ?",
+      "attendus": [
+        "Numéro où te rappeler.",
+        "Localisation précise.",
+        "Nature de l’événement. Compléter selon les questions, notamment les dangers et le nombre de personnes concernées."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours",
+        "https://www.interieur.gouv.fr/archive/les-services-de-secours"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-16",
+      "numeros": [
+        "16",
+        "45"
+      ],
+      "question": "Tu dois prévenir les secours. Quel autre moyen peux-tu utiliser si ton portable est indisponible ?",
+      "attendus": [
+        "Un téléphone fixe ou le téléphone d’un témoin.",
+        "Une borne d’appel d’urgence si elle est accessible sans risque."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours",
+        "https://www.interieur.gouv.fr/archive/les-services-de-secours",
+        "https://www.vinci-autoroutes.com/fr/conseils/securite/que-faire-en-cas-daccident-sur-autoroute/"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-17",
+      "numeros": [
+        "17",
+        "54",
+        "76",
+        "77",
+        "94"
+      ],
+      "question": "Face à un arrêt cardiaque suspecté chez un adulte, quelles actions prioritaires dois-tu savoir citer ?",
+      "attendus": [
+        "Alerter immédiatement le 15 ou le 112, ou faire appeler.",
+        "Commencer sans attendre le massage cardiaque.",
+        "Faire apporter et utiliser un défibrillateur dès que possible, en suivant ses indications et celles des secours."
+      ],
+      "sources": [
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-18",
+      "numeros": [
+        "18",
+        "19",
+        "26",
+        "82"
+      ],
+      "question": "Un témoin propose de déplacer un blessé de la route. Quelle condition exceptionnelle peut justifier ce geste ?",
+      "attendus": [
+        "Une menace réelle, immédiate et impossible à maîtriser impose de le mettre à l’abri.",
+        "Seulement si le dégagement est réalisable sans se mettre en danger. Sinon ne pas déplacer et prévenir les secours."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/sites/securitecivile/files/medias/documents/2026-09/Logigrammes%20PSE.pdf#page=4",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-21",
+      "numeros": [
+        "21",
+        "51",
+        "79",
+        "95"
+      ],
+      "question": "Pourquoi les autorités peuvent-elles alerter très vite tout un quartier à la fois ?",
+      "attendus": [
+        "Signaler un péril imminent ou un événement grave en cours.",
+        "Permettre aux personnes exposées d’adopter les mesures de protection indiquées."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des",
+        "https://fr-alert.gouv.fr/"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-22",
+      "numeros": [
+        "22",
+        "58",
+        "80",
+        "97",
+        "98"
+      ],
+      "question": "Si un risque majeur menace ta commune, par quels canaux peux-tu recevoir l’alerte et les consignes ?",
+      "attendus": [
+        "Sirènes et relais des médias publics, notamment radio et télévision.",
+        "FR-Alert complète ces canaux sur les téléphones compatibles situés dans la zone, sans application à installer."
+      ],
+      "sources": [
+        "https://www.securite-civile.interieur.gouv.fr/reagir/comment-se-preparer-face-aux-risques/systeme-dalerte-des",
+        "https://fr-alert.gouv.fr/",
+        "https://www.interieur.gouv.fr/fr/Archives/Archives-des-actualites/2018-Actualites/Fin-de-l-application-SAIP"
+      ],
+      "vigilance": "Actualisation. L’ancienne application SAIP a été arrêtée. Distinguer les sirènes SAIP du dispositif mobile FR-Alert."
+    },
+    {
+      "id": "ps-23",
+      "numeros": [
+        "23"
+      ],
+      "question": "À partir de quel âge peut-on suivre en France la formation Premiers secours citoyen, dite PSC ?",
+      "attendus": [
+        "Dès 10 ans pour le PSC."
+      ],
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/JORFTEXT000049908096/"
+      ],
+      "vigilance": "Le nom de la formation compte. Ne pas généraliser à toutes les initiations aux gestes de secours."
+    },
+    {
+      "id": "ps-24",
+      "numeros": [
+        "24",
+        "50"
+      ],
+      "question": "Pourquoi le massage cardiaque ne peut-il pas attendre l’arrivée de l’ambulance ?",
+      "attendus": [
+        "Il maintient une circulation minimale et apporte de l’oxygène, notamment au cerveau.",
+        "Les lésions dues au manque d’oxygène apparaissent vite et les chances de survie diminuent."
+      ],
+      "sources": [
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir",
+        "https://albaron.croix-rouge.fr/wp-content/uploads/2019/02/201811_guide_technique_psc1.pdf#page=42"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-27",
+      "numeros": [
+        "27",
+        "46",
+        "83",
+        "90"
+      ],
+      "question": "Tu as donné l’adresse. Pourquoi garder le contact avec la personne qui reçoit ton appel ?",
+      "attendus": [
+        "Elle peut avoir besoin de précisions pour adapter les secours.",
+        "Elle peut guider les premières actions en attendant leur arrivée."
+      ],
+      "sources": [
+        "https://www.interieur.gouv.fr/archive/les-services-de-secours",
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-28",
+      "numeros": [
+        "28",
+        "52",
+        "92"
+      ],
+      "question": "Après avoir décrit les faits, qui te dit que tu peux terminer la communication ?",
+      "attendus": [
+        "Attendre que le service de secours indique que l’on peut raccrocher."
+      ],
+      "sources": [
+        "https://www.interieur.gouv.fr/archive/les-services-de-secours"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-29",
+      "numeros": [
+        "29",
+        "56",
+        "96"
+      ],
+      "question": "Pendant une initiation, quelles sollicitations simples te servent à repérer une réaction consciente ?",
+      "attendus": [
+        "Parler à la personne et poser une question courte.",
+        "Solliciter doucement ses épaules, sans geste brusque.",
+        "Lui demander un geste simple, par exemple de serrer la main."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/inconscience",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-30",
+      "numeros": [
+        "30",
+        "49",
+        "93"
+      ],
+      "question": "Si une personne inconsciente reste sur le dos et que ses voies aériennes se bouchent, quelle aggravation redoutes-tu ?",
+      "attendus": [
+        "Sa respiration peut s’arrêter.",
+        "Le manque d’oxygène peut conduire à un arrêt cardiaque."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/inconscience",
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir"
+      ],
+      "vigilance": "Cette question porte sur le risque. Ne pas en déduire une consigne automatique de déplacement après un choc."
+    },
+    {
+      "id": "ps-35",
+      "numeros": [
+        "35"
+      ],
+      "question": "Chez une personne inconsciente sur le dos, qu’est-ce qui risque de gêner le passage de l’air ?",
+      "attendus": [
+        "Le relâchement des muscles peut laisser la langue obstruer les voies respiratoires.",
+        "Des liquides, par exemple des vomissements, peuvent aussi gêner la respiration."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/inconscience",
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/4-etapes-pour-porter-secours"
+      ],
+      "vigilance": "Ne pas enseigner une mise sur le côté systématique en contexte traumatique."
+    },
+    {
+      "id": "ps-36",
+      "numeros": [
+        "36",
+        "59",
+        "60"
+      ],
+      "question": "Un défibrillateur peut-il décider de ne pas proposer de choc ? Explique pourquoi.",
+      "attendus": [
+        "Oui. Il examine l’activité électrique cardiaque et ne propose ou ne délivre un choc que pour un rythme qui le justifie.",
+        "Respecter les indications du dispositif et ne pas toucher la personne pendant l’analyse ou le choc."
+      ],
+      "sources": [
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS",
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-41",
+      "numeros": [
+        "41",
+        "62"
+      ],
+      "question": "Dans un exercice de premiers secours, comment distingues-tu une hémorragie externe d’une petite éraflure ?",
+      "attendus": [
+        "Une perte de sang abondante ou persistante qui ne cesse pas spontanément."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/hemorragie"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-42",
+      "numeros": [
+        "42",
+        "64",
+        "88"
+      ],
+      "question": "Quels dangers une perte de sang importante fait-elle courir à la victime ?",
+      "attendus": [
+        "La circulation peut devenir insuffisante et provoquer une détresse vitale.",
+        "Sans intervention, un arrêt cardiaque et le décès sont possibles."
+      ],
+      "sources": [
+        "https://www.croix-rouge.fr/les-gestes-de-premiers-secours/hemorragie",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-43",
+      "numeros": [
+        "43",
+        "91"
+      ],
+      "question": "Une personne vient de s’effondrer. Quels signes font suspecter un arrêt cardiaque ?",
+      "attendus": [
+        "Aucune réponse et aucune réaction.",
+        "Pas de respiration normale. Des inspirations rares et irrégulières ne rassurent pas."
+      ],
+      "sources": [
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-44",
+      "numeros": [
+        "44",
+        "66",
+        "00"
+      ],
+      "question": "À quoi sert le boîtier signalé par les lettres DAE dans un lieu public ?",
+      "attendus": [
+        "Un défibrillateur automatisé externe analyse le rythme du cœur.",
+        "Il guide le témoin et permet un choc électrique si celui-ci est indiqué."
+      ],
+      "sources": [
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir",
+        "https://mobile.interieur.gouv.fr/content/download/105174/832517/file/2024%20GQS"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-47",
+      "numeros": [
+        "47",
+        "63",
+        "99"
+      ],
+      "question": "Quand on parle d’arrêt cardiaque, quelle fonction le cœur n’assure-t-il plus correctement ?",
+      "attendus": [
+        "Il ne pompe plus efficacement le sang. La circulation nécessaire aux organes n’est plus assurée."
+      ],
+      "sources": [
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir",
+        "https://albaron.croix-rouge.fr/wp-content/uploads/2019/02/201811_guide_technique_psc1.pdf#page=42"
+      ],
+      "vigilance": null
+    },
+    {
+      "id": "ps-48",
+      "numeros": [
+        "48",
+        "53"
+      ],
+      "question": "Que risque une personne en arrêt cardiaque si personne n’intervient rapidement ?",
+      "attendus": [
+        "Le cerveau peut subir des lésions irréversibles par manque d’oxygène.",
+        "Le risque majeur est la mort en quelques minutes."
+      ],
+      "sources": [
+        "https://www.ameli.fr/assure/sante/urgence/pathologies/infarctus-myocarde-reagir",
+        "https://albaron.croix-rouge.fr/wp-content/uploads/2019/02/201811_guide_technique_psc1.pdf#page=42"
+      ],
+      "vigilance": null
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 ## Installation et mise à niveau
 
-Le [Studio Paco](studio-paco.md) ajoute une troisième migration, `20261216000100_studio.sql`, dans un schéma privé distinct. Les comptes élèves utilisent les deux premières migrations indépendamment du Studio. Le schéma `studio` doit rester exclu de la Data API.
+Le [Studio Paco](studio-paco.md) ajoute une troisième migration, `20261216000100_studio.sql`, dans un schéma privé distinct. Les deux premières migrations créent les comptes et les droits historiques. Le parcours actuel requiert aussi les [migrations de Paco et leur procédure de repli](paco-migrations.md). Le schéma `studio` doit rester exclu de la Data API.
 
 Suivre [Supabase local](local.md) pour démarrer la pile de développement et créer un fichier `.env.local` privé. La migration initiale `supabase/migrations/20260702000100_coach.sql` cible PostgreSQL 17 avec les rôles et le schéma Auth de Supabase. La migration suivante `supabase/migrations/20260702000200_billing_sync.sql` ajoute la synchronisation atomique du paiement, même si Stripe reste désactivé. Ces migrations ne contiennent aucun compte. Le catalogue pédagogique est versionné dans `lib/catalog.ts`. Sur une instance locale déjà initialisée, appliquer uniquement les migrations manquantes, dans l’ordre des préfixes numériques.
 

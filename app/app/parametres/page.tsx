@@ -5,10 +5,14 @@ import Link from "next/link";
 import { Download, LogOut, ShieldCheck } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { ProfileFields } from "@/components/ProfileFields";
+import { PacoChoice } from "@/components/PacoConsent";
+import { refreshJournalTabs } from "@/components/useJournal";
+import { VoicePrivacy } from "./VoicePrivacy";
+import PacoPreferences from "./PacoPreferences";
 import { Memory } from "@/components/Memory";
 import { skillList } from "@/lib/catalog";
 function Account() {
-  const { userId } = useStudent();
+  const { userId, setReplyAudio } = useStudent();
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
   async function submit(action: "delete" | "forget", fields?: FormData) {
@@ -24,10 +28,12 @@ function Account() {
         }),
       });
       if (res.ok) {
+        setReplyAudio(null);
+        refreshJournalTabs(userId);
         if (action === "delete") location.replace("/");
         else
           setMessage(
-            "Échanges supprimés. Les éléments validés dans ton suivi sont conservés.",
+            "Échanges supprimés. Les bilans automatiques sont effacés. Les éléments validés dans ton suivi sont conservés.",
           );
       } else if (res.status === 403)
         setMessage("Mot de passe incorrect. Réessaie.");
@@ -60,7 +66,7 @@ function Account() {
         onClick={() => {
           if (
             confirm(
-              "Supprimer tout le fil de discussion avec Paco ? Les éléments validés dans ton suivi resteront disponibles.",
+              "Supprimer tout le fil de discussion et les bilans automatiques de Paco ? Les éléments validés dans ton suivi resteront disponibles.",
             )
           )
             submit("forget");
@@ -105,7 +111,18 @@ function Account() {
   );
 }
 export default function Settings() {
-  const { email, plan, billing, data, save, rights, busy } = useStudent();
+  const {
+    email,
+    plan,
+    billing,
+    data,
+    save,
+    rights,
+    busy,
+    userId,
+    setReplyAudio,
+    voiceEnabled,
+  } = useStudent();
   const [profile, set] = useState(data.profile);
   const [saved, notice] = useState(false);
   const status = useSearchParams().get("billing");
@@ -124,21 +141,32 @@ export default function Settings() {
         onChange={() => notice(false)}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (
+            data.profile.ai &&
+            !profile.ai &&
+            !window.confirm(
+              "Retirer ton accord IA et supprimer les bilans automatiques de Paco ? Tes échanges, tes notes et les leçons validées resteront disponibles.",
+            )
+          )
+            return;
           const theme =
             data.theme && skillList(profile.gearbox).includes(data.theme)
               ? data.theme
               : null;
-          notice(
-            await save({
-              ...data,
-              profile,
-              theme,
-              prepared:
-                profile.nextLesson !== data.profile.nextLesson
-                  ? undefined
-                  : data.prepared,
-            }),
-          );
+          const ok = await save({
+            ...data,
+            profile,
+            theme,
+            prepared:
+              profile.nextLesson !== data.profile.nextLesson
+                ? undefined
+                : data.prepared,
+          });
+          if (ok && !profile.ai) {
+            setReplyAudio(null);
+            refreshJournalTabs(userId);
+          }
+          notice(ok);
         }}
       >
         <h2>Mon profil</h2>
@@ -149,19 +177,10 @@ export default function Settings() {
           depuis.
         </small>
         <h2>Mes préférences</h2>
-        <label>
-          <input
-            type="checkbox"
-            checked={profile.ai}
-            onChange={(e) => set({ ...profile, ai: e.target.checked })}
-          />{" "}
-          Autoriser l’IA pour mes questions et l’analyse de mes leçons
-        </label>
-        <p className="muted">
-          Si le service est disponible, un extrait du suivi et des échanges
-          récents est transmis via Vercel AI Gateway. La voix, sur demande, est
-          transcrite par OpenAI. Le bilan manuel reste disponible.
-        </p>
+        <PacoChoice
+          accepted={profile.ai}
+          onChange={(ai) => set({ ...profile, ai })}
+        />
         <label>
           <input
             type="checkbox"
@@ -182,7 +201,9 @@ export default function Settings() {
         </button>
         {saved && <p role="status">Préférences enregistrées.</p>}
       </form>
-      <section className="panel stack">
+      <PacoPreferences key={String(data.profile.ai)} />
+      {voiceEnabled && <VoicePrivacy userId={userId} />}
+      <section className="panel stack" id="mon-abonnement">
         <h2>
           Offre{" "}
           {{ free: "gratuite", pilot: "pilote", premium: "Premium" }[plan]}
@@ -214,6 +235,26 @@ export default function Settings() {
             <button className="secondary">Gérer mon abonnement test</button>
           </form>
         )}
+      </section>
+      <section className="panel stack" id="aide">
+        <h2>Aide</h2>
+        <details>
+          <summary>Comment modifier mon bilan de conduite ?</summary>
+          <p>
+            Dans <Link href="/app/progression">Progression</Link>, ouvre le jour
+            concerné puis « Origine et corrections ». Tes heures et tes leçons
+            validées se gèrent séparément.
+          </p>
+        </details>
+        <details>
+          <summary>Le micro ne fonctionne pas</summary>
+          <p>
+            À l’arrêt, vérifie que ton navigateur autorise le micro pour Mon
+            Mono. Tu peux continuer à écrire à Paco.
+          </p>
+        </details>
+        <Link href="/app/suivi">Mes leçons et heures de conduite</Link>
+        <Link href="/app/entrainement">Mes exercices</Link>
       </section>
       <Memory />
       <Account />

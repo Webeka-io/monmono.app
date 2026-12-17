@@ -12,10 +12,15 @@ export function daily(date = today()) {
   );
   return list[Math.floor(Date.parse(date) / 86400000) % list.length];
 }
-export function available(x: Exercise, plan: Plan, profile: Profile) {
+export function available(
+  x: Pick<Exercise, "status" | "id" | "gearbox">,
+  plan: Plan,
+  profile: Profile,
+  date = today(),
+) {
   return (
     x.status === "published" &&
     (x.gearbox === "all" || profile.gearbox === x.gearbox) &&
-    canPractice(plan, x.id, daily().id, publicIds)
+    canPractice(plan, x.id, daily(date).id, publicIds)
   );
 }

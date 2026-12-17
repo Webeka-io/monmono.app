@@ -1,0 +1,146 @@
+.home {
+  width: min(100%, 820px);
+  margin: clamp(24px, 8dvh, 85px) auto 0;
+  display: grid;
+  gap: clamp(32px, 6dvh, 66px);
+}
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5%;
+}
+.portrait {
+  grid-area: 1 / 2;
+  position: relative;
+  aspect-ratio: 1/1;
+  background:
+    url(/monmono/ciel.svg) 55% center / cover,
+    linear-gradient(160deg, #40d7fd, #c0f6ff);
+  border-radius: 50%;
+  overflow: hidden;
+}
+.portrait img {
+  position: absolute;
+  width: 166%;
+  max-width: none;
+  height: auto;
+  left: -33%;
+  top: 5%;
+}
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.action h1 {
+  font-size: clamp(1.75rem, 4.2vw, 2.52rem);
+  margin-bottom: 1.15rem;
+  text-wrap: balance;
+}
+.action a {
+  text-align: center;
+}
+.action .hello {
+  font-size: clamp(1.1rem, 3vw, 1.32rem);
+  font-weight: bold;
+}
+.appointment {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #48566f;
+}
+.last {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: white;
+  border: 1px solid #09143625;
+  border-radius: 22px;
+  padding: 1.2rem 1.5rem;
+  box-shadow: 0 3px #0914360e;
+}
+.last .icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 15px;
+  background: #d7f7ff;
+}
+.last h2 {
+  font:
+    700 1rem/1.35 DM,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.01em;
+  margin-bottom: 0.25rem;
+}
+.last p {
+  color: #424e65;
+}
+.last a {
+  flex: none;
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .home {
+    width: min(94%, 450px);
+    margin-top: clamp(0px, 3dvh, 24px);
+    gap: clamp(16px, 3dvh, 24px);
+  }
+  .intro {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    gap: clamp(1rem, 3dvh, 1.8rem);
+  }
+  .portrait {
+    width: min(50vw, 23dvh, 195px);
+  }
+  .action {
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .action h1 {
+    font-size: clamp(1.5rem, 6.85vw, 2rem);
+    margin-bottom: 0.85rem;
+  }
+  .action .hello {
+    font-size: 1rem;
+  }
+  .action a:first-of-type {
+    font-size: clamp(0.86rem, 3.8vw, 1rem);
+    padding-inline: 0.85rem;
+    width: min(100%, 340px);
+  }
+  .last {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 1rem 1.15rem 0.65rem;
+    align-items: flex-start;
+  }
+  .last .icon {
+    display: none;
+  }
+  .last a {
+    margin-left: 0;
+  }
+}
+@media (max-height: 640px) and (max-width: 700px) {
+  .home {
+    margin-top: 0;
+  }
+  .portrait {
+    width: min(35vw, 17dvh);
+  }
+  .intro {
+    gap: 0.8rem;
+  }
+  .action h1 {
+    margin-bottom: 0.4rem;
+  }
+}

@@ -149,17 +149,41 @@ test("Synchronisation de webhooks signés simulés et réservations dans Supabas
 
   process.env.PACO_FREE_CHAT_LIMIT = "1";
   process.env.PACO_RATE_PER_MINUTE = "5";
-  const first = await reserveUsage(user_id, "free", "chat");
-  await assert.rejects(reserveUsage(user_id, "free", "chat"), { status: 429 });
+  // The SQL quota check now prevents mismatched plans. Keep the existing
+  // free-credit checks on an actual free account.
+  await assert.rejects(reserveUsage(user_id, "free", "chat"), { status: 403 });
+  const paidTurn = await reserveUsage(user_id, "premium", "chat");
+  assert.equal(paidTurn.tier, "premium");
+  await paidTurn.release();
+  const free = await db.auth.admin.createUser({
+    email: randomUUID() + "@example.test",
+    email_confirm: true,
+  });
+  assert.ifError(free.error);
+  const freeId = free.data.user!.id;
+  t.after(async () =>
+    assert.ifError((await db.auth.admin.deleteUser(freeId)).error),
+  );
+  const first = await reserveUsage(freeId, "free", "chat");
+  await assert.rejects(reserveUsage(freeId, "free", "chat"), { status: 429 });
   await first.release();
-  const next = await reserveUsage(user_id, "free", "chat");
+  const next = await reserveUsage(freeId, "free", "chat");
   await next.commit(68);
   await next.release();
-  await assert.rejects(reserveUsage(user_id, "free", "chat"), { status: 429 });
+  await assert.rejects(reserveUsage(freeId, "free", "chat"), { status: 429 });
   const quota = await db
     .from("quotas")
     .select("units")
-    .eq("user_id", user_id)
+    .eq("user_id", freeId)
     .eq("success", true);
   assert.deepEqual(quota.data, [{ units: 68 }]);
+  // The monthly allowance is still available. The stricter daily analysis
+  // limit must be applied atomically even for two different request IDs.
+  process.env.PACO_ANALYSIS_LIMIT = "1";
+  const analysis = await reserveUsage(freeId, "free", "analysis", randomUUID());
+  await assert.rejects(reserveUsage(freeId, "free", "analysis", randomUUID()), {
+    status: 429,
+    code: "quota",
+  });
+  await analysis.release();
 });

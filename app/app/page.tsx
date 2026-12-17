@@ -1,181 +1,153 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import {
-  CalendarDays,
-  ChevronRight,
-  Flag,
-  MessageCirclePlus,
-  Pencil,
-  Timer,
-} from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, BookOpen, CalendarDays, ChevronRight } from "lucide-react";
 import { useStudent } from "@/components/Student";
-import { ExerciseCard, ThemePicker } from "@/components/ExerciseCard";
-import { activeGoal, priority } from "@/lib/coach";
+import { useJournal } from "@/components/useJournal";
+import { studentGoal } from "@/lib/journal/priority";
+import { summary } from "@/lib/journal/presentation";
 import { frenchDate, today } from "@/lib/model";
-import { daily } from "@/lib/practice";
-function NextLessonCard() {
-  const { data, save, busy } = useStudent();
-  const [edit, setEdit] = useState(false);
-  const { nextLesson } = data.profile;
-  const past = !!nextLesson && nextLesson < today();
-  return (
-    <section className="panel stack">
-      <div className="row spread">
-        <h2>
-          <CalendarDays /> {past ? "Leçon prévue" : "Prochaine leçon"}
-        </h2>
-        {!edit && (
-          <button
-            className="link"
-            aria-label="Modifier ma prochaine leçon"
-            onClick={() => setEdit(true)}
-          >
-            <Pencil size={17} /> {nextLesson ? "Modifier" : "Ajouter"}
-          </button>
-        )}
-      </div>
-      {edit ? (
-        <form
-          className="stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const date = String(new FormData(e.currentTarget).get("date"));
-            if (
-              await save({
-                ...data,
-                profile: { ...data.profile, nextLesson: date },
-                prepared: undefined,
-              })
-            )
-              setEdit(false);
-          }}
-        >
-          <label>
-            Prochaine leçon
-            <input type="date" name="date" defaultValue={nextLesson} />
-          </label>
-          <div className="row">
-            <button className="secondary" disabled={busy}>
-              Enregistrer
-            </button>
-            <button
-              type="button"
-              className="link"
-              onClick={() => setEdit(false)}
-            >
-              Annuler
-            </button>
-          </div>
-        </form>
-      ) : (
-        <p>
-          {nextLesson ? frenchDate(nextLesson) : "Aucune date renseignée."}{" "}
-          {past &&
-            "Elle a eu lieu ? Tu peux faire ton débrief ou modifier la date."}
-        </p>
-      )}
-      <Link className="link" href="/app/paco#preparation">
-        Préparer ma leçon <ChevronRight size={17} />
-      </Link>
-    </section>
-  );
+import ui from "./home.module.css";
+
+function concise(text: string) {
+  if (text.length <= 110) return text;
+  const first = text.trim().split(/(?<=[.!?])\s+/)[0];
+  return first.length <= 110
+    ? first
+    : first.slice(0, 107).replace(/\s+\S*$/, "") + "…";
 }
+
 export default function Home() {
-  const { data, attempts, rights } = useStudent();
-  const { name, exam, stage } = data.profile;
-  const next = priority(data, attempts, today());
-  const current = activeGoal(data);
-  const lesson = data.lessons.at(-1);
-  const recommended = rights.personalized ? next.exercise : daily();
+  const { data, userId } = useStudent();
+  const { days, error, pending, loading, refresh } = useJournal(userId);
+  const { nextLesson } = data.profile;
+  const last = days[0];
+  const entry = last && summary(last);
+  const goal = studentGoal(data, last);
+  const lesson = [...data.lessons]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .at(-1);
+  const canPrepare = !!goal;
+  const hasPractice = !!(lesson || last);
+  const scheduled = nextLesson && nextLesson >= today();
+  if (loading && !last && !error)
+    return <p role="status">Ouverture de ton espace…</p>;
   return (
-    <>
-      <section className="hero-card">
-        <div className="stack">
-          <h1>Salut{name ? " " + name : ""} !</h1>
-          <p>
-            {data.draft
-              ? "Ton débrief t’attend."
-              : current
-                ? "On reprend ton objectif ensemble ?"
-                : lesson?.followUp?.result === "alone"
-                  ? "Bravo pour cette étape franchie en autonomie !"
-                  : stage === "beginner" && !lesson
-                    ? "On prépare ta première leçon ensemble ?"
-                    : "Qu’est-ce qu’on travaille aujourd’hui ?"}
-          </p>
-          <Link className="primary" href="/app/debrief">
-            <MessageCirclePlus size={21} />
-            {data.draft
-              ? "Reprendre mon débrief"
-              : "Je viens de finir ma leçon"}
-          </Link>
+    <div className={ui.home}>
+      <section className={ui.intro}>
+        <div className={ui.portrait}>
+          <Image
+            unoptimized
+            src="/monmono/paco-conseil.webp"
+            alt="Paco"
+            width={540}
+            height={360}
+            priority
+          />
         </div>
-        <Image
-          unoptimized
-          src="/monmono/paco-conseil.webp"
-          alt="Paco"
-          width={540}
-          height={360}
-          priority
-        />
-      </section>
-      <div className="dashboard">
-        <section className="panel stack">
-          <div className="row spread">
-            <span className="eyebrow">
-              <Flag size={16} />{" "}
-              {rights.personalized && data.theme
-                ? "Ton thème"
-                : current
-                  ? "Ton objectif"
-                  : "Suggestion de Paco"}
-            </span>
-            {rights.personalized && <ThemePicker />}
-          </div>
-          <h2>
-            {rights.personalized
-              ? next.goal
-              : current?.goal || "Un défi par jour"}
-          </h2>
-          {rights.personalized && (
+        <div className={ui.action}>
+          {scheduled && (
+            <p className={ui.appointment}>
+              <CalendarDays size={17} aria-hidden /> Leçon du{" "}
+              {frenchDate(nextLesson)}
+            </p>
+          )}
+          {goal?.confirmed ? (
             <>
-              <details>
-                <summary>
-                  {recommended
-                    ? "Pourquoi cet exercice ?"
-                    : "Pourquoi cette question ?"}
-                </summary>
-                <p>{next.reason}</p>
-              </details>
-              <div className="quote">
-                <b>À demander à ton moniteur</b>
-                <p>{next.question}</p>
-              </div>
+              <p className={ui.hello}>À ta prochaine leçon</p>
+              <h1>{concise(goal.goal)}</h1>
+            </>
+          ) : goal ? (
+            <h1>À ta prochaine leçon, travaille {goal.goal}.</h1>
+          ) : (
+            <>
+              {!hasPractice && (
+                <p className={ui.hello}>Salut, moi c’est Paco, ton coach IA.</p>
+              )}
+              <h1>Comment s’est passée ta dernière leçon&nbsp;?</h1>
             </>
           )}
-          {recommended && <ExerciseCard exercise={recommended} />}
+          <Link
+            className="primary"
+            href={
+              canPrepare
+                ? "/app/paco?intent=preparer"
+                : "/app/paco?intent=raconter"
+            }
+          >
+            {canPrepare ? "Préparer ma leçon avec Paco" : "Raconter ma leçon"}{" "}
+            <ArrowRight aria-hidden size={19} />
+          </Link>
+          <Link
+            className="link"
+            href={
+              canPrepare
+                ? "/app/paco?intent=raconter"
+                : hasPractice
+                  ? "/app/paco?intent=preparer"
+                  : "/app/paco?intent=commencer"
+            }
+          >
+            {canPrepare
+              ? "Raconter ma dernière leçon"
+              : hasPractice
+                ? "Préparer ma leçon avec Paco"
+                : "Je n’ai pas encore commencé"}
+          </Link>
+        </div>
+      </section>
+      {entry && (
+        <section className={ui.last}>
+          <span className={ui.icon}>
+            <BookOpen size={22} aria-hidden />
+          </span>
+          <div>
+            <h2>
+              {entry.title} ·{" "}
+              <time dateTime={last.date}>{frenchDate(last.date)}</time>
+            </h2>
+            <p>
+              {entry.success ||
+                entry.difficulty ||
+                entry.next ||
+                concise(last.facts[0].excerpt)}
+            </p>
+          </div>
+          <Link className="link" href={`/app/progression?date=${last.date}`}>
+            Voir mon bilan <ChevronRight size={17} aria-hidden />
+          </Link>
         </section>
-        <aside className="stack">
-          <NextLessonCard />
-          {rights.exam && (stage === "exam" || stage === "retry" || exam) && (
-            <section className="panel stack">
-              <h2>
-                <Timer /> L’examen
-              </h2>
-              <p>
-                {exam
-                  ? frenchDate(exam)
-                  : "Prends le temps de préparer tes questions."}
-              </p>
-              <Link className="link" href="/app/entrainement#examen">
-                Préparer mon passage <ChevronRight size={17} />
-              </Link>
-            </section>
-          )}
-        </aside>
-      </div>
-    </>
+      )}
+      {!entry && lesson && (
+        <section className={ui.last}>
+          <span className={ui.icon}>
+            <BookOpen size={22} aria-hidden />
+          </span>
+          <div>
+            <h2>
+              Leçon du{" "}
+              <time dateTime={lesson.date}>{frenchDate(lesson.date)}</time>
+            </h2>
+            <p>{concise(lesson.success || lesson.difficulty || lesson.work)}</p>
+          </div>
+          <Link className="link" href="/app/suivi#lecons">
+            Voir mes leçons <ChevronRight size={17} aria-hidden />
+          </Link>
+        </section>
+      )}
+      {pending && (
+        <p className="muted" role="status">
+          Mise à jour du bilan en attente.
+        </p>
+      )}
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          <button type="button" className="link" onClick={refresh}>
+            Réessayer
+          </button>
+        </p>
+      )}
+    </div>
   );
 }

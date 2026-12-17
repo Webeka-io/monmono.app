@@ -6,12 +6,22 @@ import {
   type Exercise,
   type Skill,
 } from "./catalog";
+import {
+  factSchema,
+  factsMatch,
+  objectiveIdSchema,
+  objectiveFor,
+  matchesObjective,
+  withFacts,
+} from "./v2/coaching";
+import { objectives } from "./v2/objectives";
 import type { Attempt, Data, Profile } from "./model";
 
 const text = z.string().max(2000);
 const followUpSchema = z.object({
   id: z.uuid(),
   skill: z.enum(skillsKeys()),
+  objectiveId: objectiveIdSchema.nullable().optional(),
   result: z.enum(["alone", "help", "hard", "skipped", "other"]),
   text,
 });
@@ -20,27 +30,30 @@ function skillsKeys() {
   return Object.keys(skills) as Skill[];
 }
 
-export const lessonSchema = z.object({
-  id: z.uuid(),
-  date: z.iso.date(),
-  minutes: z.number().int().min(1).max(1440).nullable(),
-  work: text,
-  precision: text.optional(),
-  success: text,
-  difficulty: text,
-  feedback: text,
-  feeling: text,
-  skill: z.enum(skillsKeys()).nullable(),
-  goal: text,
-  question: text,
-  exerciseId: z
-    .string()
-    .refine((id) =>
-      exercises.some((ex) => ex.id === id && ex.status === "published"),
-    )
-    .nullable(),
-  followUp: followUpSchema.nullable(),
-});
+export const lessonSchema = z
+  .object({
+    id: z.uuid(),
+    date: z.iso.date(),
+    minutes: z.number().int().min(1).max(1440).nullable(),
+    work: text,
+    precision: text.optional(),
+    success: text,
+    difficulty: text,
+    feedback: text,
+    feeling: text,
+    skill: z.enum(skillsKeys()).nullable(),
+    goal: text,
+    question: text,
+    // Publication can end long after a lesson. Keep its original reference readable.
+    exerciseId: z.string().min(1).max(128).nullable(),
+    exerciseVersion: z
+      .union([z.int().positive(), z.string().min(1).max(32)])
+      .optional(),
+    objectiveId: objectiveIdSchema.nullable().optional(),
+    observations: z.array(factSchema).max(32).optional(),
+    followUp: followUpSchema.nullable(),
+  })
+  .refine((value) => factsMatch(value));
 
 export type Lesson = z.infer<typeof lessonSchema>;
 
@@ -76,6 +89,16 @@ export function emptyLesson(id: string, date: string): Lesson {
 
 /** One owner-scoped compare-and-swap persists the entire result, never the raw story. */
 export function mergeLesson(data: Data, lesson: Lesson): Data {
+  if (
+    lesson.objectiveId &&
+    lesson.skill &&
+    !matchesTopic(lesson.skill, lesson.objectiveId)
+  ) {
+    lesson = {
+      ...lesson,
+      objectiveId: objectiveFor(lesson.skill, lesson.goal),
+    };
+  }
   const replacing = data.lessons.some((previous) => previous.id === lesson.id);
   const lessons = replacing
     ? data.lessons.map((previous) =>
@@ -88,18 +111,28 @@ export function mergeLesson(data: Data, lesson: Lesson): Data {
     (lesson.goal.trim() ||
       (lesson.followUp?.result === "alone" &&
         lesson.followUp.skill === data.theme));
-  return {
+  return cleanFollowUps({
     ...data,
+    lessonReminder:
+      nextLesson === lesson.date ? undefined : data.lessonReminder,
     profile: {
       ...data.profile,
       nextLesson: nextLesson?.slice(0, 10) === lesson.date ? "" : nextLesson,
     },
     draft: data.draft?.lesson.id === lesson.id ? null : data.draft,
     theme: clearTheme ? null : data.theme,
+    themeDate: clearTheme ? undefined : data.themeDate,
     lessons,
-  };
+  });
 }
 
+function matchesTopic(skill: Skill, id: string) {
+  return objectives.some(
+    (o) =>
+      o.id === id &&
+      (o.skillV1 === skill || (id === "C1.6" && skill === "embrayage")),
+  );
+}
 function simplify(value: string) {
   return value
     .toLowerCase()
@@ -138,7 +171,12 @@ export function detectSkill(value: string, gearbox: Gearbox): Skill | null {
   );
 }
 
-type DatedSkill = { id: string; skill: Skill; date: string };
+type DatedSkill = {
+  id: string;
+  skill: Skill;
+  date: string;
+  objectiveId?: string | null;
+};
 type Goal = DatedSkill & {
   goal: string;
   question: string;
@@ -151,6 +189,7 @@ type Priority = {
   skill: Skill;
   question: string;
   exercise: Exercise | null;
+  objectiveId: string | null;
 };
 
 function timeline(data: Data) {
@@ -174,14 +213,26 @@ function evidence(data: Data) {
     if ("followUp" in item && item.followUp) {
       const follow = item.followUp;
       const previous = goals.get(follow.id);
-      if (previous?.skill === follow.skill) {
+      if (
+        previous?.skill === follow.skill &&
+        (!follow.objectiveId || previous.objectiveId === follow.objectiveId)
+      ) {
         if (follow.result === "alone") {
           resolved.add(follow.skill);
           for (const [key, other] of goals) {
-            if (other.skill === follow.skill) goals.delete(key);
+            if (
+              other.skill === follow.skill &&
+              (!follow.objectiveId || follow.objectiveId === other.objectiveId)
+            )
+              goals.delete(key);
           }
           for (let i = obstacles.length - 1; i >= 0; i--) {
-            if (obstacles[i].skill === follow.skill) obstacles.splice(i, 1);
+            if (
+              obstacles[i].skill === follow.skill &&
+              (!follow.objectiveId ||
+                follow.objectiveId === obstacles[i].objectiveId)
+            )
+              obstacles.splice(i, 1);
           }
         } else if (follow.result === "hard" || follow.result === "help") {
           if (!obstacles.some((o) => o.id === id)) {
@@ -190,6 +241,7 @@ function evidence(data: Data) {
               id,
               date,
               skill: follow.skill,
+              objectiveId: previous.objectiveId,
               detail: match?.detail || previous.goal,
               confirmed: true,
             });
@@ -200,6 +252,25 @@ function evidence(data: Data) {
     const topic =
       skill ||
       ("kind" in item ? detectSkill(item.text, data.profile.gearbox) : null);
+    const linked =
+      "observations" in item
+        ? (item.observations?.filter((f) => f.kind === "difficulty") ?? [])
+        : [];
+    for (const fact of linked) {
+      const linkedSkill = objectives.find(
+        (o) => o.id === fact.objectiveId,
+      )?.skillV1;
+      if (!linkedSkill || !visible.includes(linkedSkill)) continue;
+      resolved.delete(linkedSkill);
+      obstacles.push({
+        id,
+        date,
+        skill: linkedSkill,
+        objectiveId: fact.objectiveId,
+        detail: fact.text,
+        confirmed: true,
+      });
+    }
     if (!topic || !visible.includes(topic)) continue;
     const goal =
       "kind" in item ? (item.kind === "goal" ? item.text : "") : item.goal;
@@ -209,6 +280,10 @@ function evidence(data: Data) {
         id,
         date,
         goal,
+        objectiveId:
+          item.objectiveId === undefined
+            ? objectiveFor(topic, goal)
+            : item.objectiveId,
         skill: topic,
         question: "question" in item ? item.question : "",
         exerciseId: "exerciseId" in item ? item.exerciseId : null,
@@ -220,12 +295,16 @@ function evidence(data: Data) {
           ? item.text
           : ""
         : item.difficulty;
-    if (difficulty.trim()) {
+    if (difficulty.trim() && !linked.length) {
       resolved.delete(topic);
       obstacles.push({
         id,
         date,
         skill: topic,
+        objectiveId:
+          item.objectiveId === undefined
+            ? objectiveFor(topic, difficulty)
+            : item.objectiveId,
         detail: difficulty,
         confirmed: !("kind" in item),
       });
@@ -238,15 +317,42 @@ export function activeGoal(data: Data): Goal | null {
   return evidence(data).goal;
 }
 
+export type PracticeState = "resolved" | "active" | "unknown";
+
+/** Reuse the same pass as activeGoal and openDifficulties, without quiz results or drafts. */
+export function practiceProgress(
+  data: Data,
+): ReadonlyMap<Skill, PracticeState> {
+  const { goal, obstacles, resolved } = evidence(cleanFollowUps(data));
+  const active = new Set(obstacles.map(({ skill }) => skill));
+  if (goal) active.add(goal.skill);
+
+  const states = new Map<Skill, PracticeState>();
+  for (const skill of skillList(data.profile.gearbox)) {
+    if (skill === "stress" || skill === "examen") continue;
+    states.set(
+      skill,
+      active.has(skill)
+        ? "active"
+        : resolved.has(skill)
+          ? "resolved"
+          : "unknown",
+    );
+  }
+  return states;
+}
+
 export function exerciseFor(
   skill: Skill,
   gearbox: Gearbox,
   attempts: Attempt[],
   preferred?: string | null,
+  objectiveId?: string | null,
 ): Exercise | null {
   const matches = exercises.filter(
     (ex) =>
       ex.skill === skill &&
+      matchesObjective(ex.id, objectiveId) &&
       ex.status === "published" &&
       (ex.gearbox === "all" || ex.gearbox === gearbox),
   );
@@ -265,6 +371,8 @@ const giratoireQuestion =
   "Quels indices t’aident à décider si tu peux t’engager dans ce giratoire ?";
 export function monitorQuestion(skill: Skill) {
   if (skill === "giratoires") return giratoireQuestion;
+  if (skill === "anticipation")
+    return "Quels indices pourrais-je repérer plus tôt pour anticiper un danger ?";
   if (skill === "examen")
     return "Quel point concret pourrais-je retravailler avant l’examen ?";
   if (skill === "installation")
@@ -312,12 +420,14 @@ export function priority(
     title?: string,
     question?: string,
     preferred?: string | null,
+    objectiveId: string | null = objectiveFor(skill, title || ""),
   ) => ({
     skill,
+    objectiveId,
     reason,
     goal: title || skills[skill],
     question: question || monitorQuestion(skill),
-    exercise: exerciseFor(skill, gearbox, attempts, preferred),
+    exercise: exerciseFor(skill, gearbox, attempts, preferred, objectiveId),
   });
   const date = (iso: string) =>
     new Date(iso).toLocaleDateString("fr-FR", {
@@ -327,7 +437,12 @@ export function priority(
       year: "numeric",
     });
   if (data.theme && skillList(gearbox).includes(data.theme)) {
-    return pick(data.theme, "Tu as choisi ce thème pour ton entraînement.");
+    return pick(
+      data.theme,
+      data.themeDate
+        ? "Tu as choisi ce thème le " + date(data.themeDate) + "."
+        : "Tu as choisi ce thème pour ton entraînement.",
+    );
   }
   if (goal) {
     return pick(
@@ -336,6 +451,7 @@ export function priority(
       goal.goal,
       goal.question,
       goal.exerciseId,
+      goal.objectiveId,
     );
   }
   const recurring = recurrence(obstacles, today);
@@ -345,6 +461,9 @@ export function priority(
       latest.skill,
       `Difficulté récurrente sur plusieurs leçons, signalée le ${date(latest.date)}.`,
       latest.detail,
+      undefined,
+      null,
+      latest.objectiveId,
     );
   const recent = obstacles.at(-1);
   if (recent)
@@ -352,6 +471,9 @@ export function priority(
       recent.skill,
       `Point à reprendre signalé le ${date(recent.date)}.`,
       recent.detail,
+      undefined,
+      null,
+      recent.objectiveId,
     );
   if (
     stage === "beginner" &&
@@ -362,6 +484,31 @@ export function priority(
       "installation",
       "Tu prépares ta première leçon.",
       "Préparer ta première leçon",
+    );
+  }
+  const feeling = timeline(data).findLast((item) => {
+    const report =
+      "feeling" in item
+        ? item.feeling
+        : item.kind === "feeling"
+          ? item.text
+          : "";
+    return (
+      /stress|peur|angoiss|manque de confiance|pression/.test(
+        simplify(report),
+      ) && !/pas (?:de )?stress|plus (?:de )?stress/.test(simplify(report))
+    );
+  });
+  if (
+    feeling &&
+    !resolved.has("stress") &&
+    dayDistance(today, feeling.date) <= 30 &&
+    today >= feeling.date
+  ) {
+    return pick(
+      "stress",
+      "Tu as parlé de ton ressenti le " + date(feeling.date) + ".",
+      "Repérer ce qui te met sous pression",
     );
   }
   if (
@@ -391,11 +538,14 @@ export function priority(
   return pick(
     topic.find((skill) => !resolved.has(skill)) ?? "autonomie",
     "Suggestion de Paco pour démarrer un entraînement libre.",
-    "",
+    undefined,
+    undefined,
     "anticiper-ballon",
   );
 }
 
+export const decisionPrompt =
+  "Tu vois les véhicules. À quel moment hésites-tu à décider de t’engager ?";
 export const giratoirePrompt =
   "Quand tu arrives au giratoire, tu repères les voitures trop tard ou tu les vois mais tu hésites à t’engager ?";
 export const decision = "Je les vois mais je n’arrive pas à décider";
@@ -444,7 +594,14 @@ function proposals(
     skill,
     goal,
     question,
-    exerciseId: exerciseFor(skill, gearbox, attempts, preferred)?.id ?? null,
+    exerciseId:
+      exerciseFor(
+        skill,
+        gearbox,
+        attempts,
+        preferred,
+        objectiveFor(skill, detail),
+      )?.id ?? null,
   };
 }
 
@@ -456,7 +613,9 @@ export function localReview(
   attempts: Attempt[],
 ) {
   const pieces = story
-    .split(/(?<=[.!?])\s+|[\n;]+|,?\s+mais\s+(?=mon moniteur|ma monitrice)/i)
+    .split(
+      /(?<=[.!?])\s+|[\n;]+|,?\s+mais\s+(?=mon moniteur|ma monitrice|mon enseignant|mon instructeur)/i,
+    )
     .map((piece) => piece.trim())
     .filter((piece) => piece && !piece.endsWith("?"));
   const direct: string[] = [];
@@ -464,7 +623,7 @@ export function localReview(
   for (const piece of pieces) {
     if (/moniteur|monitrice|enseignant|instructeur/.test(simplify(piece)))
       reports.push(piece);
-    else direct.push(piece);
+    else direct.push(...piece.split(/,?\s+mais\s+/i));
   }
   const quote = (predicate: RegExp) =>
     direct
@@ -498,15 +657,20 @@ export function localReview(
   const unclear =
     giratoire &&
     !/decid|hesit|engag|reper|pas vu/.test(simplify(updated.difficulty));
+  const reviewed =
+    skill && !updated.goal
+      ? {
+          ...updated,
+          ...proposals(skill, gearbox, attempts, updated.difficulty),
+        }
+      : updated;
+  const hesitation =
+    giratoire &&
+    /hesit/.test(simplify(updated.difficulty)) &&
+    /vois|repere|vu /.test(simplify(updated.difficulty));
   return {
-    lesson:
-      skill && !updated.goal
-        ? {
-            ...updated,
-            ...proposals(skill, gearbox, attempts, updated.difficulty),
-          }
-        : updated,
-    prompt: unclear ? giratoirePrompt : "",
+    lesson: withFacts(reviewed, gearbox),
+    prompt: hesitation ? decisionPrompt : unclear ? giratoirePrompt : "",
   };
 }
 
@@ -523,11 +687,15 @@ export function clarify(
   // Never infer its category from the question or create a goal from that reply.
   if (prompt !== giratoirePrompt) return { ...lesson, precision: answer };
   const skill = "giratoires";
-  return {
-    ...lesson,
-    difficulty: answer,
-    ...proposals(skill, gearbox, attempts, answer),
-  };
+  return withFacts(
+    {
+      ...lesson,
+      difficulty: answer,
+      objectiveId: "C2.6",
+      ...proposals(skill, gearbox, attempts, answer),
+    },
+    gearbox,
+  );
 }
 
 /** Only display unresolved observations in the current summary. Keep confirmed history intact. */
@@ -555,7 +723,14 @@ export function cleanFollowUps(data: Data): Data {
     return origin &&
       origin.id !== lesson.id &&
       origin.date <= lesson.date &&
-      origin.skill === link.skill
+      origin.skill === link.skill &&
+      (!link.objectiveId ||
+        (origin.objectiveId === undefined
+          ? objectiveFor(
+              origin.skill,
+              "goal" in origin ? origin.goal : origin.text,
+            )
+          : origin.objectiveId) === link.objectiveId)
       ? lesson
       : { ...lesson, followUp: null };
   }
@@ -566,7 +741,7 @@ export function cleanFollowUps(data: Data): Data {
       ? {
           ...data.draft,
           lesson: clean(data.draft.lesson),
-          initial: data.draft.initial ? clean(data.draft.initial) : undefined,
+          ...(data.draft.initial ? { initial: clean(data.draft.initial) } : {}),
         }
       : null,
   };
@@ -575,6 +750,10 @@ export function cleanFollowUps(data: Data): Data {
 export function forgetItem(data: Data, id: string): Data {
   return cleanFollowUps({
     ...data,
+    draft:
+      data.draft?.lesson.id === id || data.draft?.initial?.id === id
+        ? null
+        : data.draft,
     notes: data.notes.filter((item) => item.id !== id),
     lessons: data.lessons.filter((item) => item.id !== id),
   });

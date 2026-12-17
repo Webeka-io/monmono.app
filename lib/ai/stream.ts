@@ -1,3 +1,4 @@
+import { ProviderIssue } from "./issues";
 import { type ChatEvent, sentences } from "./safety";
 
 type StreamCallbacks = {
@@ -74,9 +75,12 @@ export function replyStream({
         finishing = true;
         await complete(reply);
         emit({ done: true });
-      } catch {
+      } catch (error) {
         await interrupt();
-        emit({ error: "Réponse interrompue. Ta question reste disponible." });
+        emit({
+          ...(error instanceof ProviderIssue && { code: error.code }),
+          error: "Réponse interrompue. Ta question reste disponible.",
+        });
       } finally {
         signal.removeEventListener("abort", abort);
         if (!cancelled) controller.close();

@@ -116,3 +116,54 @@ export function canPractice(
     publicIds.includes(exerciseId)
   );
 }
+
+type Env = Record<string, string | undefined>;
+const canonical = "https://www.monmono.app";
+const prodDb = "https://rnlcflixvukjyrkcpqof.supabase.co";
+function originOf(raw?: string) {
+  if (!raw || !URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  return raw === url.origin || raw === url.origin + "/" ? url.origin : null;
+}
+// The database scope is independent of Stripe availability and the sales switch.
+// A misconfigured API key must not remove access to an already paid period.
+export function billingScope(env: Env = process.env): "test" | "live" | null {
+  const db = originOf(env.NEXT_PUBLIC_SUPABASE_URL);
+  const origin = originOf(env.APP_URL);
+  if (!db) return null;
+  if (
+    env.SUPABASE_ENV === "production" &&
+    db === prodDb &&
+    env.VERCEL_ENV === "production"
+  )
+    return "live";
+  if (
+    env.SUPABASE_ENV === "local" &&
+    !env.VERCEL &&
+    (!env.VERCEL_ENV || env.VERCEL_ENV === "development") &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(db)
+  )
+    return "test";
+  if (
+    env.SUPABASE_ENV === "preview" &&
+    env.VERCEL_ENV === "preview" &&
+    db !== prodDb &&
+    /^[a-z0-9]+$/.test(env.SUPABASE_PREVIEW_PROJECT_REF ?? "") &&
+    db === "https://" + env.SUPABASE_PREVIEW_PROJECT_REF + ".supabase.co" &&
+    origin !== canonical &&
+    origin !== "https://monmono.app"
+  )
+    return "test";
+  return null;
+}
+// Temporary read compatibility for the 17-migration installation. It is
+// independent of the sales switch, which must not stop paid account management.
+export function legacySchema(env: Env = process.env) {
+  return env.MONMONO_BILLING_SCHEMA === "20261216";
+}
+
+// Existing launch-2 counters remain readable on the compatibility build.
+// The historical credit flag cannot authorize any new inference.
+export function quotasOffline() {
+  return legacySchema() && process.env.PACO_TEXT_GRANT !== "true";
+}

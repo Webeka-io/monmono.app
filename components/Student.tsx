@@ -2,7 +2,8 @@
 import { useEffect, createContext, useState, useContext, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { House, MessagesSquare, Flag, Route, UserRound } from "lucide-react";
+import { House, MessagesSquare, BookOpen, UserRound } from "lucide-react";
+import ui from "./Student.module.css";
 import { Brand } from "./Brand";
 import type { bootstrap } from "@/lib/student-server";
 import {
@@ -14,7 +15,10 @@ import {
 } from "@/lib/model";
 import { exercises } from "@/lib/catalog";
 type Current = Awaited<ReturnType<typeof bootstrap>>;
+type ReplyAudio = { id: string; clip: Blob } | null;
 type State = Current & {
+  replyAudio: ReplyAudio;
+  setReplyAudio: React.Dispatch<React.SetStateAction<ReplyAudio>>;
   save: (
     data: Data,
     event?: "preparation" | "debrief",
@@ -32,23 +36,23 @@ export function useStudent() {
 const tabs = [
   ["/app", "Accueil", House],
   ["/app/paco", "Paco", MessagesSquare],
-  ["/app/entrainement", "Entraînement", Flag],
-  ["/app/progression", "Ma progression", Route],
+  ["/app/progression", "Progression", BookOpen],
 ] as const;
 function Navigation() {
   const path = usePathname();
   const { data } = useStudent();
   return (
-    <header className="top">
+    <header className={`top ${ui.header}`}>
       <div className="bar">
-        <Brand />
+        <Brand home="/app" />
         <nav aria-label="Espace élève">
           {tabs.map(([url, label, Icon]) => (
             <Link
               key={url}
               href={url}
               aria-current={
-                path === url || (url !== "/app" && path.startsWith(url + "/"))
+                path === url ||
+                (url === "/app/progression" && path === "/app/suivi")
                   ? "page"
                   : undefined
               }
@@ -60,6 +64,7 @@ function Navigation() {
         </nav>
         <Link
           aria-label="Paramètres"
+          aria-current={path === "/app/parametres" ? "page" : undefined}
           className="profile"
           href="/app/parametres"
         >
@@ -165,7 +170,10 @@ export function StudentProvider({
   children: React.ReactNode;
   welcome?: boolean;
 }) {
+  const path = usePathname();
+  const inChat = path === "/app/paco";
   const [current, set] = useState(initial);
+  const [replyAudio, setReplyAudio] = useState<ReplyAudio>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -247,8 +255,10 @@ export function StudentProvider({
     }
   }
   return (
-    <Context.Provider value={{ ...current, save, busy, attempt }}>
-      <div className="student">
+    <Context.Provider
+      value={{ ...current, save, busy, attempt, replyAudio, setReplyAudio }}
+    >
+      <div className={inChat ? `student paco-shell ${ui.shell}` : "student"}>
         {welcome ? (
           <div className="bar">
             <Brand />
@@ -259,14 +269,21 @@ export function StudentProvider({
         ) : (
           <Navigation />
         )}
-        <main className={welcome ? "welcome stack" : "workspace stack"}>
+        <main
+          className={
+            inChat ? undefined : welcome ? "welcome stack" : "workspace stack"
+          }
+        >
           {error && (
-            <p className="panel" role="alert">
+            <p className={inChat ? ui.chatAlert : "panel"} role="alert">
               {error}
             </p>
           )}
-          <Invitation />
+          {welcome && <Invitation />}
           {children}
+          {!welcome && (path === "/app" || path === "/app/suivi") && (
+            <Invitation />
+          )}
         </main>
       </div>
     </Context.Provider>

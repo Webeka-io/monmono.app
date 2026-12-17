@@ -36,47 +36,31 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
       (await page.request.post("/api/attempt", { headers, data: guest })).ok(),
     ).toBeTruthy();
     expect((await report()).exercise_attempts).toHaveLength(1);
-    const next = () => button("Continuer").click();
     await page.getByLabel("Prénom ou pseudo").fill("Lucas");
-    await next();
-    await click("Je prends des leçons");
-    await next();
-    await click("Boîte manuelle");
-    await next();
+    await page.getByLabel("Où en es-tu ?").selectOption("learning");
+    await page.getByLabel("Type de boîte").selectOption("manual");
+    await button("Accéder à mon espace").click();
+    await expect(page).toHaveURL(/\/app$/);
+    await page.getByLabel("Paramètres", { exact: true }).click();
     await page.getByLabel("Heures déjà réalisées").fill("12");
-    await next();
-    await expect(
-      page.getByRole("heading", { name: /déjà réussi/ }),
-    ).toBeVisible();
-    await page.reload();
-    for (const prompt of [
-      /déjà réussi/,
-      /besoin d’aide/,
-      /Comment te sens/,
-      /Que t’a dit/,
-    ]) {
-      await expect(page.locator("h1")).toHaveText(prompt);
-      await button("Passer").click();
-    }
     const friday = new Date(today() + "T12:00Z");
     friday.setUTCDate(friday.getUTCDate() + ((5 - friday.getUTCDay() + 7) % 7));
     await page
       .getByLabel("Prochaine leçon")
       .fill(friday.toISOString().slice(0, 10));
-    await next();
-    await expect(page.locator("h1")).toContainText("examen");
-    await button("Passer").click();
+    await button("Enregistrer mes préférences").click();
+    await expect(page.getByText("Préférences enregistrées.")).toBeVisible();
+    await page.reload();
     await expect(page.getByLabel("Heures déjà réalisées")).toHaveValue("12");
-    await page.getByRole("checkbox").check();
-    await button("Valider mon bilan").click();
-    await expect(page).toHaveURL(/\/app$/);
-    await click("Je viens de finir ma leçon");
+    await page.goto("/app/debrief");
     const story =
       "J’ai fait deux heures. J’ai réussi mon créneau tout seul. Mon moniteur m’a dit que je regardais trop tard dans les giratoires.";
     await page
       .getByRole("textbox", { name: "Mon récit", exact: true })
       .fill(story);
     await button("Enregistrer le brouillon").click();
+    await expect(page).toHaveURL(/\/app$/);
+    await page.goto("/app/suivi");
     await click("Reprendre mon débrief");
     await expect(
       page.getByRole("textbox", { name: "Mon récit", exact: true }),
@@ -120,9 +104,10 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
     await expect(page.getByText(/prise de décision/)).toBeVisible();
     if (process.env.CAPTURE)
       await page.screenshot({ path: process.env.CAPTURE, fullPage: true });
+    await page.goto("/app/entrainement");
     await click("Pourquoi cet exercice ?");
     await expect(page.getByText(/Objectif que tu as validé/)).toBeVisible();
-    await page.getByText("Repérer ou décider ?").click();
+    await page.getByText("Repérer ou décider ?").first().click();
     await page.getByText("Interpréter ce que je vois pour décider").click();
     await expect(page.getByText(/Résultat théorique enregistré/)).toBeVisible();
     const state = await report();
@@ -141,7 +126,7 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
       if (outcome === "On ne l’a pas travaillé")
         await expect(page.getByText(/prise de décision/)).toBeVisible();
       else await expect(page.getByText(/prise de décision/)).toHaveCount(0);
-      await click("Ma progression");
+      await page.goto("/app/suivi");
     }
     expect((await report()).profiles[0].data.lessons).toHaveLength(3);
     await page

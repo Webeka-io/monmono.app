@@ -88,8 +88,24 @@ export function sameOrigin(request: Request) {
 
 export function internalPath(next: unknown) {
   if (next === "/admin/studio-paco") return next;
+  if (
+    typeof next === "string" &&
+    (/^\/app\/paco\?intent=(?:preparer|raconter|commencer|revoir&date=\d{4}-\d{2}-\d{2})$/.test(
+      next,
+    ) ||
+      /^\/app\/progression\?date=\d{4}-\d{2}-\d{2}$/.test(next) ||
+      /^\/app\/rappel\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(
+        next,
+      ) ||
+      /^\/app\/videos(?:\?id=[A-Za-z0-9_-]{1,80})?$/.test(next) ||
+      /^\/app\/entrainement\/programme\/C[1-4]\.\d$/.test(next) ||
+      next === "/app/progression/route" ||
+      next === "/app/parametres#mon-abonnement" ||
+      next === "/app/paco#preparation")
+  )
+    return next;
   return typeof next === "string" &&
-    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|parametres|entrainement(?:\/[a-zA-Z0-9_-]+)?))?)$/.test(
+    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|preparation|progression|suivi|parametres|entrainement(?:\/[a-zA-Z0-9_-]+)?))?)$/.test(
       next,
     )
     ? next

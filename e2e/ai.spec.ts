@@ -21,6 +21,7 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
   try {
     const data = emptyData();
     data.profile.ready = true;
+    data.prepared = today();
     data.profile.ai = true;
     data.profile.gearbox = "manual";
     expect(
@@ -62,10 +63,9 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await page.getByLabel("Adresse e-mail").fill(email);
     await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Me connecter" }).click();
-    await expect(
-      page.getByText("La conversation IA est indisponible.", { exact: false }),
-    ).toBeVisible();
-    await page.getByText("Ajouter à mon suivi").click();
+    await expect(page.getByText("Coach IA · Mode limité")).toBeVisible();
+    await expect(page.getByText("Réponse du test local")).toBeVisible();
+    await page.getByRole("button", { name: "Ajouter à mon suivi" }).click();
     await page
       .getByLabel("Ce que je veux retenir")
       .fill("J’appréhende le giratoire.");
@@ -74,10 +74,11 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     await expect(
       page.getByText("Élément ajouté à", { exact: false }),
     ).toBeVisible();
-    await page.getByRole("button", { name: /préparé ma leçon/ }).click();
-    await expect(page.getByText(/Préparation notée/)).toBeVisible();
-    await page.reload();
-    await expect(page.getByText(/Préparation notée/)).toBeVisible();
+    await page.goto("/app/paco#preparation");
+    await expect(
+      page.getByRole("textbox", { name: "Message", exact: true }),
+    ).toBeEditable();
+    await expect(page.getByText("Réponse du test local")).toBeVisible();
     const result = await snapshot();
     expect(result.notes).toHaveLength(1);
     expect(result.notes[0]).toMatchObject({
@@ -86,7 +87,7 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
       origin: "chat",
     });
     expect(result.prepared).toEqual(today());
-    await page.getByRole("link", { name: "Faire mon débrief" }).click();
+    await page.goto("/app/debrief");
     await page.getByLabel("Mon récit").fill("J’ai réussi à me garer.");
     await page.getByRole("button", { name: "Analyser ma leçon" }).click();
     await expect(page.getByText(/L’analyse IA est indisponible/)).toBeVisible();

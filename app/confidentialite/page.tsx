@@ -61,17 +61,38 @@ export default function PrivacyPage() {
           Paco peut se tromper. Relis ses suggestions avant de les ajouter. Les
           échanges restent dans ton fil même si tu désactives l’IA.
         </p>
-        <h2>Si tu utilises le micro</h2>
+        <h2>Les bilans de Paco</h2>
         <p>
-          À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
-          l’effacer avant l’envoi. Quand tu choisis « Transcrire avec OpenAI »,
-          Mon Mono transmet le son à OpenAI pour obtenir le texte. Tu peux
-          ensuite le corriger.
+          Si tu les actives, les nouveaux récits que tu envoies à Paco servent à
+          préparer un bilan par jour de conduite. Il contient des extraits de
+          tes messages et des repères sur tes gestes. Il ne valide aucune
+          compétence et n’ajoute aucune heure.
         </p>
         <p>
-          Mon Mono ne conserve pas le fichier audio. Le texte peut rester dans
-          ton brouillon ou ton bilan. Les délais de conservation chez les
-          prestataires restent à confirmer pour ce pilote.
+          Dans <Link href="/app/progression">Progression</Link>, tu peux
+          vérifier les extraits, corriger la date ou le contenu et supprimer un
+          bilan. Effacer le fil, désactiver les bilans ou retirer ton accord IA
+          efface le journal de Paco. Les leçons et notes que tu as validées
+          restent accessibles.
+        </p>
+        <h2 id="paco-vocal">Si tu utilises le micro</h2>
+        <p>
+          À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
+          l’effacer avant l’envoi. À ta demande, Mon Mono transmet le son à
+          OpenAI via Vercel AI Gateway pour obtenir le texte. Tu peux le
+          corriger. Seul le texte que tu envoies sert au journal.
+        </p>
+        <p>
+          Si tu choisis d’écouter une réponse de Paco, son texte est envoyé à
+          ElevenLabs via Vercel AI Gateway. Dans tes paramètres, tu peux choisir
+          des réponses écrites uniquement et continuer à dicter tes messages.
+          Les appels, quand ils sont disponibles, demandent un accord séparé.
+        </p>
+        <p>
+          Mon Mono ne stocke pas les enregistrements. Le son reste
+          temporairement en mémoire sur ton appareil pour la réécoute. Les
+          délais de conservation chez les prestataires restent à confirmer pour
+          ce pilote.
         </p>
       </section>
       <section className="panel stack">
@@ -80,6 +101,11 @@ export default function PrivacyPage() {
           Dans tes <Link href="/app/parametres">paramètres</Link>, tu peux
           modifier ton suivi, désactiver l’IA et effacer le fil. Les éléments
           déjà ajoutés à ton suivi se retirent séparément.
+        </p>
+        <p>
+          Pour empêcher un ancien appareil de rétablir tes messages effacés,
+          nous gardons une empreinte de leurs identifiants jusqu’à la fermeture
+          de ton compte. Cette empreinte ne contient ni texte ni son.
         </p>
         <p>
           Tu peux aussi choisir de partager les étapes franchies pour aider à
