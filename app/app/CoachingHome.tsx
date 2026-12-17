@@ -1,4 +1,5 @@
 "use client";
+import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CalendarDays, ChevronRight } from "lucide-react";
@@ -22,10 +23,11 @@ function concise(text: string) {
 export default function CoachingHome() {
   const reads = useNavigationReads();
   const { data, userId, rights, home } = useStudent();
+  const initialDay = home ? use(home) : undefined;
   const { days, error, pending, loading, refresh } = useJournal(
     userId,
     undefined,
-    home,
+    initialDay,
   );
   const { nextLesson } = data.profile;
   const last = days[0];

@@ -28,10 +28,10 @@ export default async function Layout({
 }: {
   children: React.ReactNode;
 }) {
-  const [initial, home] = await Promise.all([
-    bootstrap(),
-    homeJournal().catch(() => undefined),
-  ]);
+  // Redirects, rights and identity still gate the whole layout. The optional
+  // day can stream after the verified header without extending that gate.
+  const home = homeJournal().catch(() => undefined);
+  const initial = await bootstrap();
   return (
     <StudentProvider
       key={initial.userId}

@@ -31,7 +31,7 @@ type HomeJournal = {
   preferences: { journal: boolean; written_only: boolean };
 };
 type State = Current & {
-  home?: HomeJournal;
+  home?: Promise<HomeJournal | undefined>;
   firstLessonId?: string;
   replyAudio: ReplyAudio;
   setReplyAudio: React.Dispatch<React.SetStateAction<ReplyAudio>>;
@@ -198,7 +198,7 @@ export function StudentProvider({
   analyticsEnabled = false,
 }: {
   initial: Current;
-  initialHome?: HomeJournal;
+  initialHome?: Promise<HomeJournal | undefined>;
   children: React.ReactNode;
   welcome?: boolean;
   analyticsEnabled?: boolean;
