@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { contentSchema } from "./content";
+import { contentSchema, editorialText } from "./content";
 import type { Command } from "./types";
 const id = z.uuid();
 const versionId = id,
@@ -7,7 +7,42 @@ const versionId = id,
   approvalId = id,
   deliveryId = id;
 const paused = z.boolean();
+const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
 export const commandSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("reconcileStudio") }),
+  z.strictObject({
+    action: z.literal("automation"),
+    preparation: z.boolean(),
+    notifications: z.boolean(),
+    prepare_at: time,
+    remind_at: time,
+  }),
+  z.strictObject({
+    action: z.literal("attest"),
+    versionId,
+    assetId,
+    sources: z.literal(true),
+    rights: z.literal(true),
+    youtube: z.literal(true),
+  }),
+  z.strictObject({
+    action: z.literal("correct"),
+    versionId,
+    assetId,
+    instruction: editorialText(1200).trim().min(1),
+  }),
+  z.strictObject({ action: z.literal("replace"), versionId, assetId }),
+  z.strictObject({
+    action: z.literal("program"),
+    items: z
+      .array(z.strictObject({ versionId, reviewId: id, day: z.iso.date() }))
+      .min(1)
+      .max(7)
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.versionId)).size === items.length,
+      ),
+  }),
   z.strictObject({
     action: z.literal("create"),
     topic: z.string().trim().min(1).max(300),

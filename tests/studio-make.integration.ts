@@ -12,7 +12,7 @@ import { transaction } from "@/lib/studio/db";
 import { createStudioDatabase } from "./studio-database";
 import { makeFixture, fixtureContent } from "./studio-make-fixture";
 
-const base = "https://monmono.app/api/studio-paco/make/v1/";
+const base = "https://www.monmono.app/api/studio-paco/make/v1/";
 const fakeKey = randomBytes(32).toString("base64url");
 const channels = ["instagram", "facebook", "youtube"] as const;
 type Platform = (typeof channels)[number];
@@ -105,10 +105,34 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
     await t.test(
       "Précontrôle authentifié et aucun envoi via le handler local",
       async () => {
-        const check = await body(
-          await claim(request(form(day, { mode: "preflight" }))),
+        // Freeze the IDs in the observed Make 9240027 contract independently
+        // of the app constants used to assemble and verify requests.
+        assert.deepEqual(accounts, {
+          instagram: "17841453492455891", // @monmono.app
+          facebook: "1431622363375808", // Mon Mono
+          youtube: "UC25SIZ3ubsw0XqgJvDI9Kcw", // @mon-mono-app
+        });
+        const fields = form(day, { mode: "preflight" });
+        const unconfigured = request(fields);
+        unconfigured.headers.delete("X-Paco-Key");
+        await body(await claim(unconfigured), 401);
+        assert.equal(
+          (await db.query("select * from studio.paco_checks")).rowCount,
+          0,
         );
+        const check = await body(await claim(request(fields)));
+        assert.equal(check.contract, "paco.make.v1");
+        assert.equal(check.run_id, fields.run_id);
+        assert.equal(check.day, fields.day);
         assert.equal(check.action, "preflight");
+        for (const key of [
+          ...channels,
+          "tiktok",
+          "approval",
+          "receipt_token",
+        ]) {
+          assert.equal(key in check, false);
+        }
         assert.equal(check.checks.accounts, true);
         assert.equal(check.checks.schema, true);
         assert.equal(check.checks.write_performed, false);
@@ -310,8 +334,12 @@ test("Make · vraie base éphémère, routes et réservation simulée sans accè
             [winner.youtube.delivery_id],
           ),
         );
+        const tooLate = await simulate(form(day), {
+          now: () => new Date("2030-01-15T17:30:00Z"),
+        });
+        assert.equal(tooLate.reason, "outside_schedule");
         const retry = await simulate(form(day), {
-          now: () => new Date("2030-01-15T19:00:00Z"),
+          now: () => new Date("2030-01-15T17:20:00Z"),
         });
         assert.equal(retry.youtube.action, "send");
         assert.equal(retry.instagram.action, "skip");

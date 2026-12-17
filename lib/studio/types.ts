@@ -6,6 +6,9 @@ export const accounts = {
 export type Platform = keyof typeof accounts | "tiktok";
 export type Rubric = "defi" | "examen" | "chiffre";
 export type Source = {
+  nature?: "advice" | "law" | "sanction" | "exam";
+  statement?: string;
+  figure?: { year: number; unit: string; scope: string; value: string };
   url: string;
   article: string;
   excerpt: string;
@@ -17,6 +20,16 @@ export type Source = {
   status: "pending" | "verified" | "disputed";
 };
 export type Content = {
+  direction?: {
+    competency: "C1" | "C2" | "C3" | "C4";
+    hook: string;
+    cue: string;
+    beats: {
+      kind: "question" | "reaction" | "answer" | "advice" | "close";
+      gesture: string;
+      text: string;
+    }[];
+  };
   topic: string;
   objective: string;
   level: string;
@@ -62,7 +75,7 @@ export type Version = {
   revision: number;
   content: Content;
   fingerprint: string;
-  created_by: string;
+  created_by: string | null;
   created_at: string;
 };
 export type Episode = {
@@ -132,7 +145,41 @@ export type Delivery = {
   link: string | null;
   error: string | null;
 };
+export type Proposal = {
+  id: string;
+  monday: string;
+  day: string;
+  rubric: Rubric;
+  state:
+    | "queued"
+    | "writing"
+    | "rendering"
+    | "ready"
+    | "blocked"
+    | "scheduled"
+    | "occupied";
+  episode_id: string | null;
+  version_id: string | null;
+  job_id: string | null;
+  asset_id: string | null;
+  instruction: string;
+  attempts: number;
+  next_try: string;
+  reason: string;
+  model: string;
+};
 export type Snapshot = {
+  now: string;
+  weeks: { monday: string }[];
+  proposals: Proposal[];
+  reminders: {
+    monday: string;
+    ready: number;
+    blocked: number;
+    message: string;
+    email_state: string;
+    created_at: string;
+  }[];
   userId: string;
   role: Role;
   today: string;
@@ -152,6 +199,7 @@ export type Snapshot = {
     external_id: string | null;
   }[];
   reviews: {
+    attested?: boolean;
     id: string;
     version_id: string;
     asset_id: string;
@@ -166,6 +214,43 @@ export type Snapshot = {
     delivery_id: string | null;
   }[];
   settings: {
+    makePairing?: "ready" | "paired";
+    makeConnectUrl?: string;
+    worker_login: boolean;
+    usage: {
+      label: string;
+      calls: number;
+      tokens: number;
+      usd: number;
+      voiceEUR: number;
+      pendingUSD: number;
+      confirmed: number;
+      byok: number;
+      uncertain: number;
+    }[];
+    preparation: boolean;
+    notifications: boolean;
+    prepare_at: string;
+    remind_at: string;
+    health: {
+      component: string;
+      checked_at: string;
+      success_at: string | null;
+      validatedAt?: string | null;
+      ok: boolean | null;
+      detail: string;
+      remedy: string;
+    }[];
+    costs: {
+      provider: string;
+      day: number;
+      month: number;
+      actual: number | null;
+      uncertain: number;
+      dailyLimit: number | null;
+      monthlyLimit: number | null;
+      weekEstimate: number | null;
+    }[];
     enabled: boolean;
     paused: boolean;
     live: boolean;
@@ -179,10 +264,37 @@ export type Snapshot = {
   };
 };
 export type Command =
+  | {
+      action: "automation";
+      preparation: boolean;
+      notifications: boolean;
+      prepare_at: string;
+      remind_at: string;
+    }
+  | {
+      action: "attest";
+      versionId: string;
+      assetId: string;
+      sources: true;
+      rights: true;
+      youtube: true;
+    }
+  | {
+      action: "program";
+      items: { versionId: string; reviewId: string; day: string }[];
+    }
+  | {
+      action: "correct";
+      versionId: string;
+      assetId: string;
+      instruction: string;
+    }
+  | { action: "replace"; versionId: string; assetId: string }
   | { action: "create"; rubric: Rubric; topic: string }
   | { action: "plan"; count: 7 | 30 }
   | { action: "save"; versionId: string; content: Content }
   | { action: "restore" | "render"; versionId: string }
+  | { action: "reconcileStudio" }
   | { action: "generate"; versionId: string; part: "scene" | "phrase" | "all" }
   | { action: "upload"; versionId: string; size: number }
   | { action: "import"; assetId: string }
@@ -204,6 +316,13 @@ export type Command =
   | { action: "metrics"; csv: string }
   | { action: "member"; userId: string; role: Role | "remove" };
 export type Reply = {
+  results?: {
+    versionId: string;
+    day: string;
+    ok: boolean;
+    error?: string;
+    suggestion?: string;
+  }[];
   snapshot: Snapshot;
   episodeId?: string;
   url?: string;

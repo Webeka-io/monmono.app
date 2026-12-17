@@ -1,5 +1,9 @@
+import { withUsageBudget } from "@/lib/ai/coach-budget";
 import { context } from "@/lib/ai/context";
-import { analyze, gatewaySettings } from "@/lib/ai/provider";
+import { suggestions } from "@/lib/ai/catalogue";
+import { proofHeaders } from "@/lib/ai/issues";
+import { resolveGateway } from "@/lib/ai/config";
+import { analyze } from "@/lib/ai/provider";
 import { readJson, InvalidInput } from "@/lib/ai/request";
 import { guard } from "@/lib/ai/safety";
 import { analysisInput } from "@/lib/ai/schema";
@@ -17,21 +21,36 @@ export async function POST(req: Request) {
       return failure("Vérifie ton compte et tes préférences IA.", 403);
     const caution = guard(text + " " + (clarification || ""));
     if (caution?.stop || caution?.rejected) return failure(caution.text, 422);
-    if (!gatewaySettings("analysis"))
-      return failure(
-        "Analyse IA indisponible. Relis et complète ton bilan manuellement.",
-      );
-    const usage = await reserve(userId, "analysis");
+    const config = resolveGateway("analysis");
+    const usage = await reserve(
+      userId,
+      "analysis",
+      input.data.requestId,
+      JSON.stringify([input.data.lessonId, text, clarification ?? ""]),
+    );
     try {
-      const ctx = context(snapshot.data, snapshot.revision, []);
-      const { analysis, tokens } = await analyze(
-        ctx,
-        text,
-        clarification,
-        req.signal,
+      const ctx = context(
+        snapshot.data,
+        snapshot.revision,
+        [],
+        usage.plan !== "free",
       );
+      const catalogue = await suggestions(
+        account,
+        usage.plan,
+        snapshot.data,
+        text + " " + (clarification || ""),
+      );
+      if ((await consent(account))?.revision !== snapshot.revision)
+        throw new InvalidInput();
+      const { analysis, tokens } = await withUsageBudget(usage, () =>
+        analyze(ctx, text, clarification, req.signal, catalogue),
+      );
+      req.signal.throwIfAborted();
+      if ((await consent(account))?.revision !== snapshot.revision)
+        throw new InvalidInput();
       await usage.commit(tokens);
-      return json(analysis);
+      return json(analysis, 200, proofHeaders("analysis", config.model));
     } catch (error) {
       await usage.release();
       throw error;

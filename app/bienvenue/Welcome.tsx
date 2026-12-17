@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
+import { PacoChoice } from "@/components/PacoConsent";
 import { useStudent } from "@/components/Student";
 import {
   ProfileField,
@@ -32,7 +33,7 @@ const flow: (Field | Kind | "review")[] = [
   "review",
 ];
 const subscribe = () => () => {};
-export default function Welcome() {
+export default function Welcome({ premium = false }: { premium?: boolean }) {
   const readyToEdit = useSyncExternalStore(
     subscribe,
     () => true,
@@ -40,6 +41,7 @@ export default function Welcome() {
   );
   const { data, busy, save, plan } = useStudent();
   const [p, set] = useState(data.profile);
+  const [ai, chooseAI] = useState(data.profile.ai);
   const [notes, edit] = useState(data.notes);
   const beginner = p.stage === "beginner";
   const questions = {
@@ -96,7 +98,12 @@ export default function Welcome() {
   }
   async function advance(to: number, skip = false) {
     const ready = to >= list.length;
-    const profile = { ...p, step: ready ? index : to, ready };
+    const profile = {
+      ...p,
+      ai: ready ? ai : data.profile.ai,
+      step: ready ? index : to,
+      ready,
+    };
     if (skip && field in fields)
       Object.assign(profile, {
         [field]: field === "initialMinutes" ? null : "",
@@ -110,7 +117,7 @@ export default function Welcome() {
     if (profile.stage === "beginner") profile.initialMinutes = 0;
     if (await save({ ...data, profile, notes: clean })) {
       if (ready) {
-        location.replace("/app");
+        location.replace(premium ? "/premium" : "/app");
         return;
       }
       set(profile);
@@ -165,6 +172,7 @@ export default function Welcome() {
             {(Object.keys(observations) as Kind[])
               .filter((k) => list.includes(k))
               .map(note)}
+            <PacoChoice accepted={ai} onChange={chooseAI} />
             {plan === "pilot" && (
               <label>
                 <input

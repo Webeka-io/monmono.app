@@ -1,3 +1,5 @@
+import { PrivacyNotice } from "@/components/marketing/PrivacyNotice";
+import { CookieControls } from "@/components/marketing/CookieControls";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Brand } from "@/components/Brand";
@@ -13,6 +15,9 @@ export default function PrivacyPage() {
     <main className="student standalone stack">
       <Brand />
       <h1>Tes données et ta vie privée</h1>
+      <PrivacyNotice>
+        <CookieControls />
+      </PrivacyNotice>
       <p>
         Tu peux essayer le défi sans compte. Tu peux utiliser un pseudo à la
         place de ton prénom. Si tu as moins de 18 ans, lis cette page avec un
@@ -54,24 +59,132 @@ export default function PrivacyPage() {
         <p>
           Tu peux remplir ton bilan à la main. Si tu actives l’IA, ta question
           ou ton récit et quelques éléments utiles de ton suivi et de tes
-          échanges récents peuvent passer par Vercel AI Gateway vers le
-          fournisseur du modèle.
+          échanges récents sont transmis à OpenAI via Vercel AI Gateway pour
+          préparer sa réponse.
         </p>
         <p>
           Paco peut se tromper. Relis ses suggestions avant de les ajouter. Les
           échanges restent dans ton fil même si tu désactives l’IA.
         </p>
-        <h2>Si tu utilises le micro</h2>
+        <p>
+          Tu peux réviser les questions de l’examen et comparer tes réponses
+          toi-même. Si tu as autorisé l’IA et que tu demandes une correction, ta
+          réponse et les critères de cette question sont transmis à OpenAI via
+          Vercel AI Gateway. Un geste reste à vérifier en voiture, à l’arrêt
+          avec ton moniteur.
+        </p>
+        <p>
+          Pour reprendre une série, Mon Mono garde les étapes terminées, les
+          aides utilisées, les critères et les résultats. Ton texte libre à
+          l’oral et le son ne font pas partie de cet historique. Tu peux effacer
+          les entraînements et leurs rappels dans les paramètres.
+        </p>
+        <p>
+          Pour suivre les dépenses de Paco, les administrateurs autorisés
+          peuvent consulter par compte les dates, les types d’utilisation, les
+          quantités, les coûts et les références techniques. Ce registre ne
+          contient ni ton audio, ni tes textes, ni les réponses de Paco.
+        </p>
+        <h2>Si tu dictes un message</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
           l’effacer avant l’envoi. Quand tu choisis « Transcrire avec OpenAI »,
-          Mon Mono transmet le son à OpenAI pour obtenir le texte. Tu peux
-          ensuite le corriger.
+          Mon Mono transmet le son à OpenAI via Vercel AI Gateway pour obtenir
+          le texte. Tu peux le corriger ou l’effacer. La transcription seule ne
+          déclenche aucune analyse.
         </p>
         <p>
           Mon Mono ne conserve pas le fichier audio. Le texte peut rester dans
           ton brouillon ou ton bilan. Les délais de conservation chez les
           prestataires restent à confirmer pour ce pilote.
+        </p>
+      </section>
+      <section id="paco-vocal" className="panel stack">
+        <h2>Si tu appelles Paco</h2>
+        <p>
+          Paco est une IA. Utilise-le uniquement quand tu es stationné en
+          sécurité. Avant chaque appel, tu choisis si tu veux lui parler.
+          L’accord vocal est séparé des rappels et des statistiques. Tu peux
+          toujours écrire ton bilan toi-même.
+        </p>
+        <p>
+          Pendant un appel, Vercel AI Gateway fait suivre chaque prise de parole
+          à OpenAI pour la transcription. Si nécessaire, OpenAI prépare une
+          réponse à partir de ta question et de trois échanges récents au plus.
+          Via cette même passerelle, ElevenLabs reçoit seulement le texte de la
+          réponse pour le lire avec la voix de Paco. Évite les noms, lieux
+          précis et coordonnées. Selon ta demande, Paco peut utiliser ton type
+          de boîte, le thème de ton objectif actif, une correction déjà
+          affichée, un passage vidéo ou les fiches d’entraînement. Ton
+          historique complet reste dans Mon Mono. En simulation locale, aucun
+          son ne quitte ton appareil.
+        </p>
+        <p>
+          Mon Mono ne conserve ni enregistrement de l’appel ni transcription
+          intégrale. Tu choisis ce que tu reprends à l’écrit et ce que tu
+          valides dans ton suivi. Vercel, OpenAI et ElevenLabs peuvent conserver
+          des données techniques ou du contenu selon leurs paramètres de
+          sécurité et de confidentialité.
+        </p>
+        <p>
+          Tu peux{" "}
+          <Link href="/app/parametres#paco-vocal">
+            retirer ton accord vocal
+          </Link>{" "}
+          et interrompre l’appel en cours. Le retrait laisse tes bilans et les
+          compteurs d’utilisation en place. Ton export inclut l’accord et les
+          durées utilisées par formule.
+        </p>
+        <p>
+          Le nettoyage automatique retire les données de session vocale 30 jours
+          après le décompte définitif et les compteurs mensuels 90 jours après
+          la période concernée, une fois les appels réglés. L’accord et les
+          compteurs à vie restent liés à ton compte jusqu’à sa suppression. Les
+          totaux anonymes sont conservés 13 mois. Un montant en attente de
+          vérification reste réservé jusqu’à sa résolution.
+        </p>
+      </section>
+      <section className="panel stack">
+        <h2>Les rappels de Paco</h2>
+        <p>
+          Tu peux installer Mon Mono sans compte. Pour recevoir des rappels,
+          connecte-toi puis choisis les sujets, l’heure et l’appareil dans tes
+          <Link href="/app/parametres#rappels"> paramètres</Link>. Tu peux
+          laisser l’IA et les statistiques désactivées. Aucun message
+          commercial.
+        </p>
+        <p>
+          Mon Mono garde tes choix, ton fuseau, le moment de ta dernière
+          activité et un abonnement chiffré par appareil. Un cookie identifie
+          cette installation pendant un an au maximum. Selon le navigateur,
+          Apple, Google ou Mozilla transmettent le message chiffré. L’aperçu
+          reste discret. Si tu choisis d’afficher un thème, une autre personne
+          pourrait le lire sur ton écran verrouillé.
+        </p>
+        <p>
+          Tu peux tout arrêter ou retirer seulement cet appareil. La déconnexion
+          retire cet appareil. Un message déjà transmis peut encore s’afficher.
+          Les journaux d’envoi sont conservés 30 jours. Une empreinte permet
+          d’éviter un doublon ensuite. La suppression du compte efface aussi tes
+          choix et tes abonnements.
+        </p>
+      </section>
+      <section className="panel stack">
+        <h2>Ton abonnement</h2>
+        <p>
+          Si tu choisis Premium, Stripe gère le paiement et les factures sur sa
+          page sécurisée. Mon Mono conserve les références techniques de ton
+          abonnement, les périodes payées et tes demandes de résiliation. La
+          confirmation utilise ton adresse de compte. Les données de ta carte ne
+          transitent pas par Mon Mono.
+        </p>
+        <p>
+          Un cookie temporaire chiffré valable une heure facilite le retour à
+          ton activité. Il ne contient ni texte de bilan ni donnée bancaire. Si
+          tu acceptes les statistiques internes, elles distinguent les
+          consultations de l’offre, les clics, les débuts de paiement et les
+          activations. Tu peux toujours résilier depuis{" "}
+          <Link href="/app/parametres#mon-abonnement">tes paramètres</Link>.
         </p>
       </section>
       <section className="panel stack">

@@ -1,4 +1,5 @@
-import { z } from "zod";
+import { quotaRules } from "./quotas";
+import { codes, type OfferCode } from "./catalogue";
 
 export type Plan = "free" | "pilot" | "premium";
 export type Usage = "chat" | "analysis" | "transcribe" | "exercise";
@@ -12,92 +13,280 @@ export class AccessError extends Error {
   }
 }
 
-// Do not accept live keys, even if BILLING_ENABLED was turned on by mistake.
-export const testKey = z.string().regex(/^sk_test_[a-zA-Z0-9]+$/);
-const billingSchema = z.object({
-  BILLING_ENABLED: z.literal("true"),
-  STRIPE_SECRET_KEY: testKey,
-  STRIPE_WEBHOOK_SECRET: z.string().regex(/^whsec_[a-zA-Z0-9]+$/),
-  STRIPE_PRICE_ID: z.string().regex(/^price_[a-zA-Z0-9]+$/),
-});
-
-export function billingConfig(
-  env: Record<string, string | undefined> = process.env,
-) {
-  if (env.VERCEL_ENV === "production" || env.SUPABASE_ENV === "production")
-    return null;
-  const parsed = billingSchema.safeParse(env);
-  return parsed.success ? parsed.data : null;
+type Env = Record<string, string | undefined>;
+export type BillingConfig = {
+  mode: "test" | "live";
+  key: string;
+  price: string;
+  product: string;
+  secret: string;
+  origin: string;
+  previousPrices: string[];
+  sales: boolean;
+  account?: string;
+  portalConfigurationId?: string;
+  termsVersion?: string;
+  prices?: Partial<Record<OfferCode, string>>;
+};
+// Only an isolated sandbox may omit the ID and use its default portal.
+export function portalConfigured(mode: BillingConfig["mode"], id?: string) {
+  return id === undefined
+    ? mode === "test"
+    : /^bpc_[a-zA-Z0-9]{1,128}$/.test(id);
+}
+export function priceFor(cfg: BillingConfig, code: OfferCode) {
+  return code === "premium_1m" ? cfg.price : cfg.prices?.[code];
+}
+export function enabledOffers(cfg: BillingConfig) {
+  return codes.filter((code) => !!priceFor(cfg, code));
+}
+export function offerForPrice(
+  cfg: BillingConfig,
+  id: string,
+): OfferCode | null {
+  return (
+    codes.find((code) => priceFor(cfg, code) === id) ??
+    (cfg.previousPrices.includes(id) ? "premium_1m" : null)
+  );
 }
 
+const canonical = "https://www.monmono.app";
+const prodDb = "https://rnlcflixvukjyrkcpqof.supabase.co";
+function originOf(raw?: string) {
+  if (!raw || !URL.canParse(raw)) return null;
+  const url = new URL(raw);
+  return raw === url.origin || raw === url.origin + "/" ? url.origin : null;
+}
+export function commerceLinks(env: Env = process.env) {
+  function safe(raw?: string) {
+    if (!raw || !URL.canParse(raw)) return null;
+    const url = new URL(raw);
+    return url.protocol === "https:" && !url.username && !url.password
+      ? url.href
+      : null;
+  }
+  return {
+    cgv: safe(env.BILLING_CGV_URL),
+    support: safe(env.BILLING_SUPPORT_URL),
+    withdrawal: safe(env.BILLING_WITHDRAWAL_URL),
+  };
+}
+// The database scope is independent of Stripe availability and the sales switch.
+// A misconfigured API key must not remove access to an already paid period.
+export function billingScope(
+  env: Env = process.env,
+): BillingConfig["mode"] | null {
+  const db = originOf(env.NEXT_PUBLIC_SUPABASE_URL);
+  const origin = originOf(env.APP_URL);
+  if (!db) return null;
+  if (
+    env.SUPABASE_ENV === "production" &&
+    db === prodDb &&
+    env.VERCEL_ENV === "production"
+  )
+    return "live";
+  if (
+    env.SUPABASE_ENV === "local" &&
+    !env.VERCEL &&
+    (!env.VERCEL_ENV || env.VERCEL_ENV === "development") &&
+    /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(db)
+  )
+    return "test";
+  if (
+    env.SUPABASE_ENV === "preview" &&
+    env.VERCEL_ENV === "preview" &&
+    db !== prodDb &&
+    /^[a-z0-9]+$/.test(env.SUPABASE_PREVIEW_PROJECT_REF ?? "") &&
+    db === "https://" + env.SUPABASE_PREVIEW_PROJECT_REF + ".supabase.co" &&
+    origin !== canonical &&
+    origin !== "https://monmono.app"
+  )
+    return "test";
+  return null;
+}
+// Temporary read compatibility for the 17-migration installation. It is
+// independent of the sales switch, which must not stop paid account management.
+export function legacySchema(env: Env = process.env) {
+  return env.MONMONO_BILLING_SCHEMA === "20261216";
+}
+
+// Existing launch-2 counters remain readable on the compatibility build.
+// The historical credit flag cannot authorize any new inference.
+export function quotasOffline() {
+  return legacySchema() && process.env.PACO_TEXT_GRANT !== "true";
+}
+
+export function billingConfig(env: Env = process.env): BillingConfig | null {
+  if (legacySchema(env)) return null;
+  const mode = billingScope(env);
+  // Support the legacy pair only when no new switch has been supplied.
+  const explicit = env.STRIPE_MODE !== undefined;
+  if (
+    !mode ||
+    (explicit
+      ? env.STRIPE_MODE !== mode ||
+        (!!env.BILLING_MODE && env.BILLING_MODE !== mode) ||
+        (env.BILLING_ENABLED !== undefined && env.BILLING_ENABLED !== "true")
+      : env.BILLING_ENABLED !== "true" || env.BILLING_MODE !== mode)
+  )
+    return null;
+  const origin = originOf(env.APP_URL);
+  if (!origin) return null;
+  if (
+    mode === "live" &&
+    (env.BILLING_LIVE_AUTHORIZED !== "true" ||
+      env.VERCEL !== "1" ||
+      origin !== canonical)
+  )
+    return null;
+  if (
+    mode === "test" &&
+    (env.SUPABASE_ENV === "preview"
+      ? !origin.startsWith("https://") ||
+        origin === "https://monmonoapp.vercel.app"
+      : !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(origin))
+  )
+    return null;
+  const key = env.STRIPE_SECRET_KEY,
+    price = env.STRIPE_PRICE_PREMIUM_1M || env.STRIPE_PRICE_ID,
+    quarter = env.STRIPE_PRICE_PREMIUM_3M,
+    half = env.STRIPE_PRICE_PREMIUM_6M,
+    account = env.STRIPE_ACCOUNT_ID || undefined,
+    portalConfigurationId = env.STRIPE_PORTAL_CONFIGURATION_ID || undefined,
+    termsVersion = env.BILLING_CGV_VERSION || undefined,
+    product = env.STRIPE_PRODUCT_ID,
+    secret = env.STRIPE_WEBHOOK_SECRET;
+  const pricePattern = /^price_[a-zA-Z0-9]+$/;
+  const previousPrices = (env.STRIPE_PREVIOUS_PRICE_IDS ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const multi = !!(explicit || env.STRIPE_PRICE_PREMIUM_1M || quarter || half);
+  const known = [price, quarter, half, ...previousPrices].filter(Boolean);
+  if (
+    (env.STRIPE_PRICE_ID && env.STRIPE_PRICE_ID !== price) ||
+    ((mode === "live" || multi || account) &&
+      !/^acct_[a-zA-Z0-9]+$/.test(account ?? "")) ||
+    !known.every((id) => pricePattern.test(id!)) ||
+    new Set(known).size !== known.length ||
+    !key ||
+    !new RegExp("^sk_" + mode + "_[a-zA-Z0-9]+$").test(key) ||
+    !secret ||
+    !/^whsec_[a-zA-Z0-9]+$/.test(secret) ||
+    !price ||
+    !pricePattern.test(price) ||
+    !product ||
+    !/^prod_[a-zA-Z0-9]+$/.test(product) ||
+    !previousPrices.every((p) => pricePattern.test(p))
+  )
+    return null;
+  const { cgv, support, withdrawal } = commerceLinks(env);
+  const sales =
+    env.BILLING_SALES_ENABLED === "true" &&
+    portalConfigured(mode, portalConfigurationId) &&
+    ((mode === "test" && !multi) || (!!quarter && !!half)) &&
+    (!cgv || /^[a-zA-Z0-9_.-]{1,64}$/.test(termsVersion ?? "")) &&
+    (mode === "test" ||
+      !!(
+        cgv &&
+        support &&
+        withdrawal &&
+        env.BILLING_EMAIL_ENABLED === "true" &&
+        env.BILLING_RESEND_KEY &&
+        env.BILLING_EMAIL_FROM?.endsWith("@monmono.app") &&
+        env.BILLING_LEGAL_APPROVED === "true"
+      ));
+  return {
+    mode,
+    key,
+    price,
+    product,
+    secret,
+    origin,
+    previousPrices,
+    sales,
+    account,
+    portalConfigurationId,
+    termsVersion,
+    ...(multi && {
+      prices: { premium_1m: price, premium_3m: quarter, premium_6m: half },
+    }),
+  };
+}
 type Entitlement = {
   status: string | null;
   current_period_end: string | null;
   pilot: boolean;
+  stripe_mode?: "test" | "live" | null;
+  paid_from?: string | null;
+  paid_until?: string | null;
 };
-
 export function selectPlan(
   row: Entitlement | null,
-  options: { pilot: boolean; billing: boolean },
+  options: { pilot: boolean; billing: boolean; scope?: "test" | "live" | null },
   now: number,
 ): Plan {
-  if (options.pilot && row?.pilot) return "pilot";
+  const fallback = options.pilot && row?.pilot ? "pilot" : "free";
   if (
-    options.billing &&
-    row?.status === "active" &&
-    row.current_period_end &&
-    Date.parse(row.current_period_end) > now
+    !options.billing ||
+    !row ||
+    ("scope" in options &&
+      (!options.scope || row.stripe_mode !== options.scope))
   )
-    return "premium";
-  return "free";
+    return fallback;
+  const paidEnd =
+    "paid_until" in row
+      ? row.paid_until
+      : row.status === "active"
+        ? row.current_period_end
+        : null;
+  if (
+    !paidEnd ||
+    !(Date.parse(paidEnd) > now) ||
+    (row.paid_from && !(Date.parse(row.paid_from) <= now))
+  )
+    return fallback;
+  return ["active", "past_due", "unpaid"].includes(row.status ?? "")
+    ? "premium"
+    : fallback;
 }
-
-const limit = z.coerce.number().int().min(0).max(500);
-const limits = z.object({
-  PACO_FREE_CHAT_LIMIT: limit.default(5),
-  PACO_CHAT_LIMIT: limit.default(50),
-  PACO_ANALYSIS_LIMIT: limit.default(12),
-  PACO_TRANSCRIBE_LIMIT: limit.default(10),
-  PACO_RATE_PER_MINUTE: limit.max(60).default(5),
-});
 
 export function permissions(
   plan: Plan,
   env: Record<string, string | undefined> = process.env,
 ) {
   const full = plan === "pilot" || plan === "premium";
-  // A configuration error should suspend model calls, never block account access.
-  const quota = limits.safeParse(env).data;
+  const { chat, analysis, transcribe, perMinute } = quotaRules(plan, env);
+  const transcribeLimit =
+    transcribe.lifetime ?? (transcribe.month ? transcribe.day : 0);
   return {
     fullHistory: full,
     personalized: full,
-    voice: full,
+    voice: transcribeLimit > 0,
     exam: full,
-    chatLimit:
-      (full ? quota?.PACO_CHAT_LIMIT : quota?.PACO_FREE_CHAT_LIMIT) ?? 0,
-    analysisLimit: quota?.PACO_ANALYSIS_LIMIT ?? 0,
-    transcribeLimit: full ? (quota?.PACO_TRANSCRIBE_LIMIT ?? 0) : 0,
-    perMinute: quota?.PACO_RATE_PER_MINUTE ?? 0,
+    chatLimit: chat.month ? chat.day : 0,
+    analysisLimit: analysis.month,
+    transcribeLimit,
+    perMinute,
   };
 }
 
 export function quotaFor(plan: Plan, feature: Usage) {
   if (feature === "exercise") return { daily: 120, perMinute: 20 };
-  const rights = permissions(plan);
-  if (feature === "transcribe" && !rights.voice) {
-    throw new AccessError(
-      403,
-      "Le vocal est réservé aux offres Pilote et Premium.",
-    );
-  }
-  const daily = rights[`${feature}Limit`];
-  if (!daily || !rights.perMinute) {
+  const rules = quotaRules(plan);
+  const rule = rules[feature];
+  const values = Object.values(rule).filter((n) => n !== null);
+  if (!rules.perMinute || values.some((n) => n === 0))
     throw new AccessError(
       503,
       "Cette fonction est désactivée. Tu peux continuer manuellement.",
     );
-  }
-  return { daily, perMinute: rights.perMinute };
+  return {
+    daily: "day" in rule ? rule.day : null,
+    monthly: rule.month,
+    lifetime: "lifetime" in rule ? rule.lifetime : null,
+    perMinute: rules.perMinute,
+  };
 }
 
 export function canSubscribe(status: string | null) {

@@ -312,14 +312,18 @@ test("Taille réelle du flux et du fichier, rejet de formats usurpés", async ()
 
 const ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
 test(
-  "Inspection de vrais flux WebM Opus et MP4 AAC fragmentés, limite de durée",
+  "Inspection de flux WebM et Ogg Opus, MP4 AAC et Opus fragmentés, limite de durée",
   { skip: !ffmpeg },
   async () => {
-    for (const format of ["webm", "mp4"]) {
-      const encoding =
-        format === "webm"
-          ? ["-c:a", "libopus"]
-          : ["-c:a", "aac", "-movflags", "+frag_keyframe+empty_moov"];
+    for (const [format, codec] of [
+      ["webm", "libopus"],
+      ["ogg", "libopus"],
+      ["mp4", "aac"],
+      ["mp4", "libopus"],
+    ]) {
+      const encoding = ["-c:a", codec];
+      if (format === "mp4")
+        encoding.push("-movflags", "+frag_keyframe+empty_moov");
       const sample = execFileSync("ffmpeg", [
         "-v",
         "error",

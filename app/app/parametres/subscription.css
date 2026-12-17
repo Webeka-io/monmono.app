@@ -1,0 +1,92 @@
+.student .subscription {
+  scroll-margin-block: calc(86px + env(safe-area-inset-top));
+}
+.student .subscription .subscription-test {
+  background: var(--cream);
+  border: 1px solid #e8c095;
+  border-radius: 100px;
+  font-size: 0.86rem;
+  font-weight: bold;
+  padding: 0.26rem 0.76rem;
+}
+.student .subscription .subscription-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.15rem;
+  padding: clamp(16px, 2.4vw, 25px);
+  border-radius: 18px;
+  background: var(--navy);
+  color: #fff;
+}
+.student .subscription .subscription-summary h3 {
+  color: var(--cyan);
+  margin-bottom: 0.35rem;
+  font-size: clamp(1.13rem, 2.55vw, 1.4rem);
+}
+.student .subscription .subscription-balance {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding-inline-start: 1.15rem;
+  border-inline-start: 1px solid #ffffff50;
+}
+.student .subscription .subscription-balance svg {
+  color: var(--cyan);
+  margin-top: 0.12rem;
+}
+.student .subscription .subscription-balance small {
+  color: #d5e5f7;
+  line-height: 1.35;
+  display: block;
+}
+.student .subscription .subscription-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 1rem;
+}
+.student .subscription .subscription-actions:empty {
+  display: none;
+}
+.student .subscription .subscription-actions form {
+  flex: 1 1 270px;
+}
+.student .subscription .subscription-actions button {
+  height: 100%;
+  min-height: 46px;
+}
+.student .subscription .subscription-actions form button {
+  width: 100%;
+}
+.student .subscription .subscription-date {
+  display: flex;
+  align-items: center;
+  gap: 0.68rem;
+  font-weight: bold;
+}
+.student .subscription .subscription-status {
+  padding: 0.85rem 1rem;
+  border-inline-start: 4px solid var(--navy);
+  border-radius: 5px 13px 13px 5px;
+  background: #def6ff;
+}
+.student .subscription :is(h3, .subscription-status):focus {
+  outline: 2px solid #0064c3;
+  outline-offset: 4px;
+  scroll-margin-block: 90px;
+}
+@media (max-width: 660px) {
+  .student .subscription .subscription-summary {
+    grid-template-columns: 1fr;
+    gap: 0.8rem;
+  }
+  .student .subscription .subscription-balance {
+    padding: 0.8rem 0 0;
+    border-inline-start: none;
+    border-block-start: 1px solid #ffffff50;
+  }
+  .student .subscription .subscription-actions > * {
+    width: 100%;
+  }
+}

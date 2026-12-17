@@ -1,4 +1,6 @@
 "use client";
+import { MetaPixel } from "@/components/marketing/MetaPixel";
+import { CookieControls } from "@/components/marketing/CookieControls";
 import Image from "next/image";
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
@@ -108,6 +110,8 @@ export default function Landing({ connected }: { connected: boolean }) {
       <a className="skip" href="#accueil">
         Aller au contenu
       </a>
+      <MetaPixel path="/" />
+      <CookieControls banner />
       <div className="cover" id="haut">
         <header
           className="wrap"
@@ -134,6 +138,9 @@ export default function Landing({ connected }: { connected: boolean }) {
           >
             <a href="#rubriques">Les rubriques</a>
             <a href="#fonctionnement">Comment ça marche ?</a>
+            <Link href="/premium" prefetch={false}>
+              Premium
+            </Link>
             <a href="#faq">FAQ</a>
           </nav>
           <Link
@@ -347,7 +354,7 @@ export default function Landing({ connected }: { connected: boolean }) {
                 src="/monmono/paco-volant.webp"
                 width="1086"
                 height="1448"
-                alt="Paco, surpris au volant."
+                alt="Paco sourit au volant."
               />
               <svg className="star a1" aria-hidden="true">
                 <use href="#shine" />
@@ -451,6 +458,13 @@ export default function Landing({ connected }: { connected: boolean }) {
             />
           </a>
           <span>© 2026 Mon Mono</span>
+          <Link href="/premium" prefetch={false}>
+            Premium
+          </Link>
+          <Link href="/app/parametres#mon-abonnement" prefetch={false}>
+            Résilier votre contrat
+          </Link>
+          <CookieControls />
           <a href="#haut">Retour en haut</a>
         </div>
       </footer>

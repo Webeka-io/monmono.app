@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authConfig, privateHeaders } from "./app/auth/config";
+import { authConfig, privateHeaders, reviewerIds } from "./app/auth/config";
 import type { Database } from "./lib/database.types";
 
 export async function proxy(request: NextRequest) {
@@ -10,6 +10,7 @@ export async function proxy(request: NextRequest) {
       response.headers.set(k, v);
     return response;
   }
+  let subject: string | undefined;
   let response = NextResponse.next({ request });
   const settings = authConfig();
   if (
@@ -41,10 +42,32 @@ export async function proxy(request: NextRequest) {
       },
     );
     // Refresh only. Protected data access still verifies the account via getUser.
-    await db.auth.getClaims();
+    const { data } = await db.auth.getClaims();
+    subject = data?.claims.sub;
+  }
+  if (
+    request.nextUrl.pathname === "/relecture" &&
+    (!subject || !reviewerIds(settings).includes(subject))
+  ) {
+    return new NextResponse(null, { status: 404, headers: privateHeaders });
+  }
+  if (request.nextUrl.pathname === "/app/parametres" && !subject) {
+    const login = new URL("/connexion", request.url);
+    login.searchParams.set("next", "/app/parametres#mon-abonnement");
+    return NextResponse.redirect(login, {
+      status: 303,
+      headers: privateHeaders,
+    });
   }
   for (const [key, value] of Object.entries(privateHeaders)) {
-    if (request.nextUrl.pathname !== "/" || key !== "X-Robots-Tag")
+    if (
+      !(
+        request.nextUrl.pathname === "/" ||
+        (request.nextUrl.pathname === "/premium" &&
+          !request.nextUrl.searchParams.has("billing"))
+      ) ||
+      key !== "X-Robots-Tag"
+    )
       response.headers.set(key, value);
   }
   // A no-referrer document sends an opaque Origin on native form POSTs.
@@ -62,11 +85,13 @@ export const config = {
   matcher: [
     "/",
     "/auth/:path*",
+    "/premium",
     "/connexion",
     "/inscription",
     "/app/:path*",
     "/admin/:path*",
     "/bienvenue",
+    "/relecture",
     "/api/:path*",
   ],
 };

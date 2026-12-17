@@ -1,5 +1,5 @@
 import { captions } from "@/lib/studio/captions";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowRight,
   CheckCircle2,
@@ -43,6 +43,7 @@ import {
   when,
 } from "./common";
 import Tiktok from "./Tiktok";
+import { Evidence, Player } from "./Review";
 
 const tabs = ["Scénario", "Production", "Sources", "Réseaux", "Historique"];
 const source: Source = {
@@ -67,7 +68,7 @@ function SourceEditor({
   remove: () => void;
 }) {
   function field(
-    k: Exclude<keyof Source, "status">,
+    k: Exclude<keyof Source, "status" | "figure" | "nature" | "statement">,
     label: string,
     type = "text",
   ) {
@@ -308,7 +309,7 @@ export function Editor({ v }: { v: Version }) {
   function field(
     key: Exclude<
       keyof Content,
-      "sources" | "instagram" | "facebook" | "youtube"
+      "sources" | "instagram" | "facebook" | "youtube" | "direction"
     >,
     label: string,
     rows = 0,
@@ -556,7 +557,9 @@ export function Editor({ v }: { v: Version }) {
                         V{x.revision} · {when(x.created_at)}
                       </summary>
                       <div className="stack">
-                        <small>Auteur · {x.created_by}</small>
+                        <small>
+                          Auteur · {x.created_by ?? "Service vidéo"}
+                        </small>
                         <Editorial v={x} />
                         {x.id !== v.id && (
                           <button
@@ -597,12 +600,6 @@ export function Editor({ v }: { v: Version }) {
                   {when(asset.created_at)} ·{" "}
                   {asset.verified ? "Contrôle technique réussi" : "À contrôler"}
                 </small>
-                {asset.version_id !== v.id && (
-                  <p className="warn">
-                    Fichier d’une version précédente. Vérifie que le montage
-                    correspond encore au texte.
-                  </p>
-                )}
                 <button
                   className="primary"
                   disabled={busy || dirty}
@@ -678,7 +675,13 @@ export function Editor({ v }: { v: Version }) {
 
 const bool = (value: boolean | null) =>
   value === null ? "à préciser" : value ? "oui" : "non";
-function Editorial({ v }: { v: Version }) {
+export function Editorial({
+  v,
+  weekly = false,
+}: {
+  v: Version;
+  weekly?: boolean;
+}) {
   const c = v.content;
   return (
     <>
@@ -700,6 +703,19 @@ function Editorial({ v }: { v: Version }) {
         <details>
           <summary>Repères de production</summary>
           <div className="stack tight">
+            {c.direction && (
+              <>
+                <p>
+                  {c.direction.competency} · {c.direction.hook}
+                </p>
+                <p>Indice · {c.direction.cue}</p>
+                {c.direction.beats.map((b, i) => (
+                  <p key={i}>
+                    {b.text} · {b.gesture}
+                  </p>
+                ))}
+              </>
+            )}
             <p className="wrap">{c.transcript}</p>
             <p className="wrap">{c.subtitles}</p>
             <p>{c.visuals}</p>
@@ -717,29 +733,30 @@ function Editorial({ v }: { v: Version }) {
             </p>
           </div>
         </details>
+        {weekly && (
+          <>
+            <h3>Droits des médias</h3>
+            <p>
+              Voix · {c.voice}
+              <br />
+              Musique · {c.music || "Non précisée"}
+              <br />
+              Visuels · {c.visuals || "Non précisés"}
+            </p>
+            <p>
+              {c.rights === "denied"
+                ? "Droits refusés"
+                : c.rightsUntil
+                  ? "Droits à contrôler jusqu’au " + onDay(c.rightsUntil)
+                  : "Aucune date de fin renseignée"}
+            </p>
+          </>
+        )}
         <h3>Sources</h3>
         {!c.sources.length && (
           <p className="muted">Aucune source renseignée.</p>
         )}
-        {c.sources.map((item, i) => (
-          <div key={i} className="tile stack tight">
-            {officialSource(item.url) ? (
-              <a href={item.url} target="_blank" rel="noreferrer">
-                {item.article}
-              </a>
-            ) : (
-              <strong>{item.article}</strong>
-            )}
-            <p>« {item.excerpt} »</p>
-            <p>{item.context}</p>
-            <small>
-              {item.reviewer} ·{" "}
-              {item.status === "verified" ? "vérifié" : "non vérifié"} ·
-              consultation {item.checkedOn} · effet {item.effectiveFrom}{" "}
-              {item.validUntil && "au " + item.validUntil}
-            </small>
-          </div>
-        ))}
+        <Evidence sources={c.sources} />
       </div>
       <div className="stack rule">
         <h3>Destinataires de la validation</h3>
@@ -771,13 +788,71 @@ function Editorial({ v }: { v: Version }) {
   );
 }
 
+export function ExportPlayer({
+  v,
+  file,
+  onWatch,
+}: {
+  v: Version;
+  file: Asset;
+  onWatch: (finished: boolean) => void;
+}) {
+  const { run, busy } = useStudio();
+  const vtt = captions(v.content.subtitles, file.duration_ms).vtt ?? file.vtt;
+  return (
+    <Player
+      busy={busy}
+      onWatch={onWatch}
+      durationMs={file.duration_ms}
+      load={async () => {
+        const reply = await run({
+          action: "preview",
+          assetId: file.id,
+          versionId: v.id,
+        });
+        return reply?.url
+          ? { src: reply.url, poster: reply.poster, vtt }
+          : null;
+      }}
+    >
+      <small>SHA-256 · {file.sha256}</small>
+      <details>
+        <summary>
+          {file.verified
+            ? "Contrôles techniques réussis"
+            : "Contrôles incomplets"}
+        </summary>
+        <p>MP4 H.264 · 1080 × 1920 · 30 i/s · AAC stéréo 48 kHz</p>
+        <pre className="wrap">{JSON.stringify(file.technical, null, 2)}</pre>
+        {vtt && (
+          <a
+            href={"data:text/vtt;charset=utf-8," + encodeURIComponent(vtt)}
+            download="paco.vtt"
+          >
+            Sous-titres VTT
+          </a>
+        )}
+        {file.srt && (
+          <a
+            href={
+              "data:text/plain;charset=utf-8," + encodeURIComponent(file.srt)
+            }
+            download="paco.srt"
+          >
+            {" "}
+            · Sous-titres SRT
+          </a>
+        )}
+      </details>
+    </Player>
+  );
+}
+
 function ReviewFile({ v, file }: { v: Version; file: Asset }) {
   const { s, busy, admin, run, go, schedule } = useStudio();
-  const [media, setMedia] = useState<{ src: string; poster?: string }>();
   const [finished, mark] = useState(false);
-  const [error, setError] = useState("");
-  const [guides, show] = useState(false);
   const [checked, confirmCheck] = useState(false);
+  const weekly = s.proposals.some((p) => p.version_id === v.id);
   const approval = approvalFor(s, v);
   const slot = slotFor(s, v);
   const review = s.reviews.find(
@@ -785,146 +860,22 @@ function ReviewFile({ v, file }: { v: Version; file: Asset }) {
       r.version_id === v.id && r.asset_id === file.id && r.user_id === s.userId,
   );
   const issues = blockers(s, v, file, slot?.day);
-  const track = captions(v.content.subtitles, file.duration_ms);
-  if (track.error) issues.push(track.error);
-  const vtt = track.vtt ?? file.vtt;
+
   const bound = approval && approval.asset_id === file.id;
-  async function load() {
-    setError("");
-    setMedia(undefined);
-    mark(false);
-    confirmCheck(false);
-    const reply = await run({
-      action: "preview",
-      assetId: file.id,
-      versionId: v.id,
-    });
-    if (reply?.url) setMedia({ src: reply.url, poster: reply.poster });
-    else
-      setError(
-        "Aperçu indisponible. Vérifie le stockage et renouvelle le lien.",
-      );
-  }
-  const firstLoad = useEffectEvent(load);
-  useEffect(() => {
-    const timer = setTimeout(() => firstLoad(), 0);
-    return () => clearTimeout(timer);
-  }, []);
   return (
     <div className="editor preview">
-      <aside className="stack card">
-        <div className="player">
-          {media ? (
-            <video
-              controls
-              playsInline
-              preload="metadata"
-              aria-label="Export vertical"
-              src={media.src}
-              poster={media.poster}
-              onError={() =>
-                setError(
-                  "Lecture interrompue. Vérifie la connexion ou renouvelle le lien.",
-                )
-              }
-              onEnded={(e) => {
-                const video = e.currentTarget;
-                if (
-                  video.played.length === 1 &&
-                  video.played.start(0) < 0.25 &&
-                  video.played.end(0) >= video.duration - 0.25
-                ) {
-                  mark(true);
-                  setError("");
-                } else
-                  setError(
-                    "Lis toute la vidéo à vitesse normale avant de confirmer.",
-                  );
-              }}
-            >
-              {vtt && (
-                <track
-                  kind="captions"
-                  label="Français"
-                  srcLang="fr"
-                  src={"data:text/vtt;charset=utf-8," + encodeURIComponent(vtt)}
-                />
-              )}
-            </video>
-          ) : (
-            <span role="status">
-              {error ? "Vidéo indisponible" : "Chargement de l’export…"}
-            </span>
-          )}
-          {guides && (
-            <div className="guides" aria-hidden>
-              <span>ZONE LISIBLE</span>
-            </div>
-          )}
-        </div>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        <label>
-          <input
-            type="checkbox"
-            checked={guides}
-            onChange={(e) => show(e.target.checked)}
-          />
-          Repères des interfaces mobiles
-        </label>
-        <div className="row spread">
-          <strong>
-            {(file.duration_ms / 1000).toLocaleString("fr-FR")} s · 9∶16
-          </strong>
-          <button className="link" disabled={busy} onClick={load}>
-            <RefreshCw />
-            Renouveler le lien
-          </button>
-        </div>
-        <small>SHA-256 · {file.sha256}</small>
-        <details>
-          <summary>
-            {file.verified
-              ? "Contrôles techniques réussis"
-              : "Contrôles incomplets"}
-          </summary>
-          <p>MP4 H.264 · 1080 × 1920 · 30 i/s · AAC stéréo 48 kHz</p>
-          <pre className="wrap">{JSON.stringify(file.technical, null, 2)}</pre>
-          {vtt && (
-            <a
-              href={"data:text/vtt;charset=utf-8," + encodeURIComponent(vtt)}
-              download="paco.vtt"
-            >
-              Sous-titres VTT
-            </a>
-          )}
-          {file.srt && (
-            <a
-              href={
-                "data:text/plain;charset=utf-8," + encodeURIComponent(file.srt)
-              }
-              download="paco.srt"
-            >
-              {" "}
-              · Sous-titres SRT
-            </a>
-          )}
-        </details>
-      </aside>
+      <ExportPlayer
+        v={v}
+        file={file}
+        onWatch={(ok) => {
+          mark(ok);
+          if (!ok) confirmCheck(false);
+        }}
+      />
       <div className="stack">
         {file.test_only && (
           <p className="error">
             Média de démonstration. La validation pour diffusion est interdite.
-          </p>
-        )}
-        {file.version_id !== v.id && (
-          <p className="warn">
-            Export d’une autre révision du même épisode. Vérifie que le son, les
-            sous-titres et l’image correspondent exactement à cette nouvelle
-            version.
           </p>
         )}
         <section className="stack card">
@@ -966,6 +917,10 @@ function ReviewFile({ v, file }: { v: Version; file: Asset }) {
                   </div>
                 )}
               </>
+            ) : weekly ? (
+              <button onClick={() => go("week", v)}>
+                Ouvrir Ma semaine pour décider
+              </button>
             ) : review ? (
               <>
                 <h2>
@@ -1073,7 +1028,10 @@ export function ApprovalQueue() {
   const { s, go, busy, run } = useStudio();
   const [selected, choose] = useState<string[]>([]);
   const versions = currentVersions(s).filter(
-    (v) => !approvalFor(s, v) && exportsFor(s, v).length,
+    (v) =>
+      !approvalFor(s, v) &&
+      exportsFor(s, v).length &&
+      !s.proposals.some((p) => p.version_id === v.id),
   );
   const approved = currentVersions(s).filter((v) => approvalFor(s, v));
   const rows = versions.map((v) => {

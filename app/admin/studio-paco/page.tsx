@@ -3,6 +3,7 @@ import { authorize } from "@/lib/studio/admin";
 import { connectionIssue } from "@/lib/studio/connection-check";
 import { StudioError } from "@/lib/studio/db";
 import { snapshot } from "@/lib/studio/snapshot";
+import { recapIndex } from "@/lib/library/recap-preview";
 import Studio from "./Studio";
 
 export const metadata = {
@@ -10,10 +11,26 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
-export default async function StudioPage() {
+export default async function StudioPage({
+  searchParams,
+}: PageProps<"/admin/studio-paco">) {
+  const { semaine, videotheque, vocal, make } = await searchParams;
+  const destination =
+    make === "connexion"
+      ? "?make=connexion"
+      : vocal === "budget"
+        ? "?vocal=budget"
+        : videotheque === "eleves"
+          ? "?videotheque=eleves"
+          : typeof semaine === "string" && /^\d{4}-\d{2}-\d{2}$/.test(semaine)
+            ? "?semaine=" + semaine
+            : "";
   const member = await authorize().catch((e) => {
     if (e instanceof StudioError && e.status === 401)
-      redirect("/connexion?next=%2Fadmin%2Fstudio-paco");
+      redirect(
+        "/connexion?next=" +
+          encodeURIComponent("/admin/studio-paco" + destination),
+      );
     if (e instanceof StudioError && e.status === 403) notFound();
     console.error("STUDIO_ACCESS", connectionIssue(e));
     return null;
@@ -26,5 +43,19 @@ export default async function StudioPage() {
       </main>
     );
   const initial = await snapshot(member);
-  return <Studio initial={JSON.parse(JSON.stringify(initial))} />;
+  const previews =
+    member.role === "admin"
+      ? (await recapIndex().catch(() => [])).map(
+          ({ file, title, theme, durationMs, captions }) => ({
+            file,
+            title,
+            theme,
+            durationMs,
+            captions,
+          }),
+        )
+      : [];
+  return (
+    <Studio initial={JSON.parse(JSON.stringify(initial))} previews={previews} />
+  );
 }

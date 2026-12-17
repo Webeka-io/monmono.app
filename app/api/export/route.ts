@@ -1,7 +1,11 @@
-import { identity } from "@/lib/server";
+import { admin, identity } from "@/lib/server";
+import { exportPreferences } from "@/lib/push/preferences";
+import { readVideoProgress } from "@/lib/video-access";
 import { reply } from "@/lib/student-server";
 import { privateHeaders } from "@/app/auth/config";
 import type { Database } from "@/lib/database.types";
+import { voiceExport } from "@/lib/vocal/ledger";
+import { pendingOrals } from "@/lib/v2/store";
 export async function GET() {
   const me = await identity();
   if (!me) return reply({}, 401);
@@ -15,6 +19,11 @@ export async function GET() {
     "quotas",
     "product_events",
     "stripe_events",
+    "practice_sessions",
+    "practice_attempts",
+    "practice_reminders",
+    "practice_preferences",
+    "practice_quality",
   ] as const;
   const out: Partial<Record<keyof Database["public"]["Tables"], unknown[]>> =
     {};
@@ -24,9 +33,13 @@ export async function GET() {
       const first =
         table === "product_events"
           ? "event"
-          : table === "entitlements" || table === "profiles"
-            ? "user_id"
-            : "id";
+          : table === "practice_reminders"
+            ? "item_id"
+            : table === "entitlements" ||
+                table === "profiles" ||
+                table === "practice_preferences"
+              ? "user_id"
+              : "id";
       const query = db
         .from(table)
         .select("*")
@@ -41,8 +54,26 @@ export async function GET() {
     }
     out[table] = entries;
   }
+  let reminders, videoProgress, voice;
+  try {
+    const requests = await admin()
+      .from("billing_requests")
+      .select(
+        "kind,status,requested_at,expected_end,confirmed_at,effective_at,email_state",
+      )
+      .eq("user_id", userId)
+      .order("requested_at", { ascending: false });
+    if (requests.error) return reply({}, 503);
+    out.billing_requests = requests.data;
+    voice = await voiceExport(userId);
+    reminders = await exportPreferences(userId);
+    videoProgress = await readVideoProgress(userId);
+    out.practice_sessions?.push(...(await pendingOrals(userId)));
+  } catch {
+    return reply({}, 503);
+  }
   return Response.json(
-    { userId, email, ...out },
+    { userId, email, ...out, reminders, videoProgress, voice },
     {
       headers: {
         ...privateHeaders,

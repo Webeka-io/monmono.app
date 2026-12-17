@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "pnpm build && pnpm exec tsx scripts/studio-check.ts",
+  "buildCommand": "pnpm exec tsx scripts/monmono-release.ts && pnpm build",
   "outputDirectory": null
 }

@@ -9,9 +9,11 @@ import {
   ChartNoAxesCombined,
   CheckCircle2,
   CalendarDays,
+  CalendarRange,
   CalendarPlus,
   Clapperboard,
   Clock3,
+  BookOpen,
   Home,
   LogOut,
   Menu,
@@ -47,9 +49,16 @@ import {
 import { Dashboard, Calendar, Library } from "./Dashboard";
 import { Editor, Preview, ApprovalQueue } from "./Editor";
 import { Deliveries, Stats, SettingsPanel } from "./Operations";
+import { Week } from "./Week";
+import { RecapGallery, type PreviewCard } from "./RecapGallery";
+import { Classroom } from "./Classroom";
 import "./studio.css";
+import "./week.css";
+import "./vocal.css";
 
 const nav = {
+  week: CalendarRange,
+  classroom: BookOpen,
   home: Home,
   episodes: Clapperboard,
   calendar: CalendarDays,
@@ -66,11 +75,23 @@ type Popup =
   | { kind: "schedule"; version?: Version; day?: string };
 type Notice = { text: string; error: boolean };
 
-export default function Studio({ initial }: { initial: Snapshot }) {
+export default function Studio({
+  initial,
+  previews = [],
+}: {
+  initial: Snapshot;
+  previews?: PreviewCard[];
+}) {
   const params = useSearchParams();
   const [s, set] = useState(initial);
   const [page, show] = useState<Area>(() =>
-    params.has("tiktok") ? "settings" : "home",
+    params.has("tiktok") ||
+    (initial.role === "admin" &&
+      (params.get("vocal") === "budget" || params.get("make") === "connexion"))
+      ? "settings"
+      : initial.role === "admin" && params.get("videotheque") === "eleves"
+        ? "classroom"
+        : "week",
   );
   const [selected, select] = useState<string>();
   const [popup, open] = useState<Popup>();
@@ -86,7 +107,15 @@ export default function Studio({ initial }: { initial: Snapshot }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const admin = s.role === "admin";
   const selectedVersion = s.versions.find((v) => v.id === selected);
-  const pending = s.jobs.some((j) => ["queued", "running"].includes(j.state));
+  const pending =
+    s.jobs.some((j) => ["queued", "running"].includes(j.state)) ||
+    (page === "week" &&
+      s.settings.preparation &&
+      s.proposals.some(
+        (p) =>
+          ["queued", "writing", "rendering"].includes(p.state) &&
+          p.day >= s.today,
+      ));
   const broadcasting =
     s.settings.enabled && !s.settings.paused && s.settings.live;
 
@@ -158,7 +187,7 @@ export default function Studio({ initial }: { initial: Snapshot }) {
   }, [pending, dirty]);
   // A fresh snapshot reflects asynchronous worker activity only while a job is pending.
   useEffect(() => {
-    if (!tick) return;
+    if (!tick || busy || !pending || dirty) return;
     const c = new AbortController();
     fetch(api, { cache: "no-store", signal: c.signal })
       .then(async (res) => {
@@ -180,7 +209,7 @@ export default function Studio({ initial }: { initial: Snapshot }) {
           );
       });
     return () => c.abort();
-  }, [tick, initial.userId, initial.role]);
+  }, [tick, initial.userId, initial.role, busy, pending, dirty]);
   async function run(command: Command, success?: string) {
     if (lock.current) return null;
     lock.current = true;
@@ -277,7 +306,13 @@ export default function Studio({ initial }: { initial: Snapshot }) {
     setDirty(false);
     toggle(false);
     show(next);
-    select(next === "edit" || next === "review" ? v?.id : undefined);
+    select(v?.id);
+    if (next === "classroom") {
+      setNotice(undefined);
+      window.history.replaceState(null, "", "?videotheque=eleves");
+    } else if (params.has("videotheque")) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     requestAnimationFrame(() => {
       heading.current?.focus({ preventScroll: true });
       window.scrollTo({ top: 0 });
@@ -365,6 +400,7 @@ export default function Studio({ initial }: { initial: Snapshot }) {
       value={{
         s,
         busy,
+        errorText: notice?.error ? notice.text : undefined,
         admin,
         go,
         run,
@@ -405,7 +441,10 @@ export default function Studio({ initial }: { initial: Snapshot }) {
           <nav aria-label="Studio Paco">
             {(Object.keys(nav) as (keyof typeof nav)[]).map((id) => {
               const Icon = nav[id];
-              if (!admin && ["delivery", "approval", "stats"].includes(id))
+              if (
+                !admin &&
+                ["delivery", "approval", "stats", "classroom"].includes(id)
+              )
                 return null;
               const active =
                 id === page ||
@@ -461,33 +500,43 @@ export default function Studio({ initial }: { initial: Snapshot }) {
                 <span className="studio-title">Studio Paco</span>
               </div>
               <div className="row">
-                <span className="muted compact">
-                  <Clock3 size={15} /> Paris · 18 h
-                </span>
-                <span className={"badge " + (broadcasting ? "good" : "wait")}>
-                  {broadcasting ? <Radio /> : <PauseCircle />}
-                  {broadcasting
-                    ? "Diffusion autorisée"
-                    : !s.settings.live
-                      ? "Mode réel désactivé"
-                      : "Diffusion suspendue"}
-                </span>
-                <button
-                  className="icon"
-                  aria-label="Actualiser le Studio"
-                  title="Actualiser"
-                  disabled={busy || dirty}
-                  onClick={() => refresh()}
-                >
-                  <RefreshCw className={busy ? "spin" : ""} />
-                </button>
+                {page === "classroom" ? (
+                  <span className="badge info">
+                    <BookOpen /> Vidéothèque élèves
+                  </span>
+                ) : (
+                  <>
+                    <span className="muted compact">
+                      <Clock3 size={15} /> Paris · 18 h
+                    </span>
+                    <span
+                      className={"badge " + (broadcasting ? "good" : "wait")}
+                    >
+                      {broadcasting ? <Radio /> : <PauseCircle />}
+                      {broadcasting
+                        ? "Diffusion autorisée"
+                        : !s.settings.live
+                          ? "Mode réel désactivé"
+                          : "Diffusion suspendue"}
+                    </span>
+                    <button
+                      className="icon"
+                      aria-label="Actualiser le Studio"
+                      title="Actualiser"
+                      disabled={busy || dirty}
+                      onClick={() => refresh()}
+                    >
+                      <RefreshCw className={busy ? "spin" : ""} />
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </div>
           <main className="inner stack loose" aria-busy={busy}>
             <div className="row spread">
               <div className="row">
-                {selectedVersion && (
+                {selectedVersion && page !== "week" && (
                   <button
                     aria-label="Retour aux épisodes"
                     className="icon"
@@ -522,6 +571,18 @@ export default function Studio({ initial }: { initial: Snapshot }) {
                 }
               }}
             />
+            {page === "week" && (
+              <Week
+                initialVersion={selectedVersion}
+                monday={params.get("semaine")}
+              />
+            )}
+            {page === "classroom" && admin && (
+              <>
+                {!!previews.length && <RecapGallery items={previews} />}
+                <Classroom />
+              </>
+            )}
             {page === "home" && <Dashboard plan={startPlan} />}
             {page === "episodes" && <Library plan={startPlan} />}
             {page === "calendar" && (

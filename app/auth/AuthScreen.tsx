@@ -1,6 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Brand } from "@/components/Brand";
+import { PremiumTrial } from "@/components/PremiumTrial";
+import { trialOpen } from "@/lib/billing/trial";
 import { configured } from "@/lib/server";
 import { internalPath } from "./config";
 import AuthForm, { type Mode } from "./AuthForm";
@@ -75,7 +77,11 @@ export default function AuthScreen({
               )}
               {mode === "signup" && (
                 <p>
-                  Retrouve tes défis et prépare tes prochaines leçons avec Paco.
+                  {trialOpen() ? (
+                    <PremiumTrial />
+                  ) : (
+                    "Retrouve tes défis et prépare tes prochaines leçons avec Paco."
+                  )}
                 </p>
               )}
               {mode === "forgot" && (

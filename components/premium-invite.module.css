@@ -1,0 +1,81 @@
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: #fff8e8;
+  color: #091436;
+  border: 1px solid #09143625;
+  border-radius: 1.2rem;
+  overflow-wrap: anywhere;
+}
+.card .heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+.heading strong {
+  font:
+    700 1rem/1.25 Poppins,
+    sans-serif;
+}
+.heading .close {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  background: #fff;
+}
+.form {
+  display: grid;
+  gap: 0.45rem;
+}
+.form button[type="submit"] {
+  padding: 0.75rem 1rem;
+  min-height: 46px;
+  color: #091436;
+  font-weight: 700;
+  background: var(--orange, #ff7216);
+  border: 2px solid #091436;
+  border-radius: 1.6rem;
+  box-shadow: 0 3px #091436;
+}
+.card a,
+.card .alternative {
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  color: #091436;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+button.lock {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #09143640;
+  border-radius: 1rem;
+  padding: 0.8rem 1rem;
+  min-height: 52px;
+  color: #091436;
+}
+.lock span {
+  flex: 1 1 11rem;
+}
+.lock b {
+  font-size: 0.875rem;
+  background: #abf0ff;
+  border-radius: 2rem;
+  padding: 0.25rem 0.65rem;
+}
+.card :is(button, a):focus-visible,
+.form button:focus-visible,
+button.lock:focus-visible {
+  outline: 3px solid #164a8b;
+  outline-offset: 3px;
+}

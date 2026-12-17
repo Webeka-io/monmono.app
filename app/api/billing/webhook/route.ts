@@ -3,6 +3,7 @@ import { admin } from "@/lib/server";
 import { billingConfig } from "@/lib/billing/policy";
 import { stripeProvider, verifyEvent } from "@/lib/billing/stripe";
 import { syncEvent } from "@/lib/billing/sync";
+import { recordFinance } from "@/lib/billing/finance";
 
 export const runtime = "nodejs";
 
@@ -40,10 +41,20 @@ export async function POST(request: Request) {
   }
   if (!event) return reply(204);
   try {
-    await syncEvent(admin(), event, stripeProvider(config).current);
+    const provider = stripeProvider(config);
+    const resolved = await provider.resolveEvent(event);
+    if (resolved) {
+      // Replaying the same notification must recover either half. A late
+      // fee or credit note must survive even if rights already converged.
+      const writes = await Promise.allSettled([
+        syncEvent(admin(), resolved, provider.current),
+        recordFinance(config, resolved, provider.stripe),
+      ]);
+      if (writes.some((w) => w.status === "rejected")) return reply(503);
+    }
     return reply(204);
   } catch {
-    console.error("BILLING_SYNC", event.id);
+    console.error("BILLING_SYNC");
     return reply(503); // Stripe retries. No unverified status is granted.
   }
 }

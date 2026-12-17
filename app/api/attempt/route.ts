@@ -1,4 +1,5 @@
 import { guestLifetime } from "@/lib/guest";
+import { offerReminders } from "@/lib/push/preferences";
 import { z } from "zod";
 import { post, record, reply } from "@/lib/student-server";
 import { admin, readData } from "@/lib/server";
@@ -74,7 +75,10 @@ export async function POST(req: Request) {
     }
     await quota.commit();
     if (recommended) await record(userId, data, "recommended", body.id);
-    return reply(insert.data);
+    const offer = await offerReminders(userId, insert.data.correct);
+    return reply(
+      offer ? { ...insert.data, offerReminders: true } : insert.data,
+    );
   } catch (e) {
     return reply({}, e instanceof AccessError ? e.status : 503);
   }

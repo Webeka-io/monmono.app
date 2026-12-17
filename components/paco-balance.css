@@ -1,0 +1,29 @@
+.student .paco-usage {
+  display: grid;
+  border-radius: 14px;
+  overflow: hidden;
+  color: var(--navy);
+  background: #e9f9ff;
+  font-size: 0.925rem;
+  line-height: 1.45;
+}
+.student .paco-usage > div {
+  padding: 0.78rem 0.93rem;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.7rem;
+}
+.student .paco-usage > div + div {
+  border-top: 1px solid #071c4220;
+}
+.student .paco-usage .quota-warning {
+  background: #ffefd7;
+  box-shadow: inset 4px 0 var(--orange);
+}
+.student .paco-usage strong {
+  flex: 0 1 9rem;
+}
+.student .paco-usage > div > div {
+  flex: 1 1 17rem;
+}

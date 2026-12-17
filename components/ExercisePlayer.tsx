@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import Image from "next/image";
+import { Install } from "./Install";
 import { type Exercise, skills } from "@/lib/catalog";
 import { guestKey, guestLifetime } from "@/lib/guest";
 import { type Answer } from "@/lib/model";
@@ -139,6 +140,7 @@ export function Film() {
 }
 type Props = {
   exercise: Exercise;
+  afterCorrection?: (answer: Answer) => React.ReactNode;
   open?: (page: "film" | "examen" | "chiffre") => void;
   connected?: boolean;
   onAnswer?: (answer: Answer) => Promise<boolean>;
@@ -148,6 +150,7 @@ export function ExercisePlayer({
   open,
   connected,
   onAnswer,
+  afterCorrection,
 }: Props) {
   const [result, setResult] = useState<Answer | null>(null);
   const [error, setError] = useState("");
@@ -231,6 +234,7 @@ export function ExercisePlayer({
           </div>
           <p>{x.explanation}</p>
           {source}
+          {onAnswer && !saving && !error && afterCorrection?.(result)}
           <div className="modal-actions">
             {open && (
               <button
@@ -256,6 +260,7 @@ export function ExercisePlayer({
               </button>
             )}
           </div>
+          {correct && !onAnswer && !connected && <Install guest />}
           {onAnswer && (
             <p role="status">
               {saving ? (

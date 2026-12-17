@@ -1,12 +1,42 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import {
+  BookOpenCheck,
+  CarFront,
+  MessagesSquare,
+  RotateCcw,
+  Flag,
+  ArrowRight,
+} from "lucide-react";
+import styles from "./training.module.css";
+import { useState, useSyncExternalStore } from "react";
 import { ExerciseCard, ThemePicker } from "@/components/ExerciseCard";
 import { useStudent } from "@/components/Student";
+import { ReservedOption } from "@/components/PremiumInvite";
+import { CallButton } from "@/components/vocal/CallButton";
 import { skills, skillList, exercises, type Skill } from "@/lib/catalog";
 import { priority, detectSkill, monitorQuestion } from "@/lib/coach";
 import { daily, available } from "@/lib/practice";
 import { today } from "@/lib/model";
+const paths = [
+  [
+    "programme",
+    "Mon programme",
+    "Trouve un objectif à travailler",
+    BookOpenCheck,
+  ],
+  ["oral", "Questions de l’examen", "Entraîne-toi à l’oral", MessagesSquare],
+  ["manoeuvres", "Manœuvres", "Prépare ta prochaine leçon", CarFront],
+  ["erreurs", "Mes erreurs", "Revois ce qui a coincé", RotateCcw],
+] as const;
+
+const subscribe = () => () => {};
 function Exam() {
+  const readyToEdit = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
   const { data, busy, save } = useStudent();
   const [text, set] = useState("");
   const [review, edit] = useState(false);
@@ -15,6 +45,15 @@ function Exam() {
   return (
     <section className="panel stack" id="examen">
       <h2>Préparer ton examen</h2>
+      <CallButton target={{ mode: "exam" }} label="M’entraîner à l’oral" />
+      <Link
+        className="secondary"
+        prefetch={false}
+        href="/app/entrainement/examen"
+      >
+        Préparer le jour J ou faire le point après l’épreuve{" "}
+        <ArrowRight size={18} aria-hidden />
+      </Link>
       <p>{monitorQuestion("examen")}</p>
       <ExerciseCard
         exercise={exercises.find((x) => x.id === "preparer-examen")!}
@@ -28,6 +67,7 @@ function Exam() {
               ? "Relis et reformule ta difficulté"
               : "Commentaires de l’examen"}
             <textarea
+              disabled={!readyToEdit}
               maxLength={2000}
               value={text}
               onChange={(e) => {
@@ -108,7 +148,35 @@ export default function Training() {
   const [theme, filter] = useState("");
   return (
     <>
-      <h1>Entraînement</h1>
+      <div className="row spread">
+        <h1>Entraînement</h1>
+        <Link
+          href="/app/entrainement/examen"
+          className={styles.exam}
+          prefetch={false}
+        >
+          <Flag aria-hidden size={18} /> Jour J
+        </Link>
+      </div>
+      <nav aria-label="Choisir une activité" className={styles.paths}>
+        {paths.map(([href, title, hint, Icon]) => (
+          <Link
+            key={href}
+            href={"/app/entrainement/" + href}
+            aria-label={title}
+            prefetch={false}
+          >
+            <span className={styles.badge}>
+              <Icon aria-hidden size={24} />
+            </span>
+            <span>
+              <strong className="title">{title}</strong>
+              <small>{hint}</small>
+            </span>
+            <ArrowRight aria-hidden size={19} />
+          </Link>
+        ))}
+      </nav>
       <section className="panel stack">
         <div className="row spread">
           <h2>{rights.personalized ? "Pour toi" : "Défi du jour"}</h2>
@@ -148,7 +216,7 @@ export default function Training() {
             <ExerciseCard key={x.id} exercise={x} />
           ))}
       </div>
-      {rights.exam && <Exam />}
+      {rights.exam ? <Exam /> : <ReservedOption context="exam" />}
     </>
   );
 }

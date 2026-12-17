@@ -5,17 +5,32 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarCheck, Check, Send } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { CallButton } from "@/components/vocal/CallButton";
+import {
+  PacoBalance,
+  aiReady,
+  quotaReached,
+  refreshBalances,
+  usePacoQuotas,
+} from "@/components/PacoBalance";
+import { ActivatePaco } from "@/components/PacoConsent";
 import { Voice } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
+import {
+  observedPoint,
+  previousSuccess,
+  lessonReminder,
+} from "@/lib/v2/coaching";
 import { activeGoal, detectSkill, priority } from "@/lib/coach";
 import { skills, skillList, type Skill } from "@/lib/catalog";
-import type { ChatEvent, guard } from "@/lib/ai/safety";
+import { type ChatEvent, guard } from "@/lib/ai/safety";
 
 type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
   status: "pending" | "interrupted" | "complete";
+  uncertain?: boolean;
 };
 type Turn = { id: string; text: string };
 type Notice = NonNullable<ReturnType<typeof guard>>;
@@ -27,6 +42,7 @@ export default function PacoPage() {
       <div className="row">
         <Image
           src="/monmono/paco-conseil.webp"
+          unoptimized
           width={106}
           height={71}
           alt=""
@@ -56,6 +72,10 @@ function Preparation() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   const goal = activeGoal(data);
+  const previous = previousSuccess(data);
+  const reminder = lessonReminder(data, today());
+  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const date = data.profile.nextLesson;
   const next = plan === "free" ? goal : priority(data, attempts, today());
   return (
     <section id="preparation" className="panel stack tw:scroll-mt-24">
@@ -64,11 +84,52 @@ function Preparation() {
         <h2>Préparer ma leçon</h2>
       </div>
       <p>{next?.goal || "Choisis une situation à revoir avec ton moniteur."}</p>
+      {plan !== "free" && next && (
+        <>
+          {date && date >= today() && (
+            <small className="muted">
+              {reminder || "Leçon du " + frenchDate(date)}
+            </small>
+          )}
+          <div className="quote">
+            <b>Le point à observer</b>
+            <p>{observedPoint(next.skill)}</p>
+          </div>
+          {previous && (
+            <div>
+              <b>Ta réussite du {frenchDate(previous.date)}</b>
+              <p>{previous.text}</p>
+            </div>
+          )}
+        </>
+      )}
       <span className="eyebrow">À demander au moniteur</span>
       <strong>
         {next?.question ||
           "Que puis-je observer à la prochaine leçon pour repérer mes progrès ?"}
       </strong>
+      {plan !== "free" && date && date >= today() && (
+        <label>
+          <input
+            type="checkbox"
+            checked={optimistic ?? data.lessonReminder === date}
+            disabled={pending}
+            onChange={async (e) => {
+              setOptimistic(e.target.checked);
+              setPending(true);
+              setError(
+                !(await save({
+                  ...data,
+                  lessonReminder: e.target.checked ? date : undefined,
+                })),
+              );
+              setOptimistic(null);
+              setPending(false);
+            }}
+          />
+          Me le rappeler sur l’accueil la veille et le jour de la leçon
+        </label>
+      )}
       {data.prepared && (
         <p role="status">
           <Check size={16} /> Préparation notée le {frenchDate(data.prepared)}.
@@ -99,11 +160,14 @@ function Preparation() {
 }
 
 function Conversation() {
-  const { data, userId } = useStudent();
+  const { data, userId, voiceEnabled } = useStudent();
+  const [dictating, setDictating] = useState(false);
+  const writing = useRef<HTMLTextAreaElement>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
   const [retry, setRetry] = useState<Turn | null>(null);
+  const [newRequest, setNewRequest] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -112,7 +176,10 @@ function Conversation() {
   const [saved, setSaved] = useState(false);
   const last = useRef<HTMLDivElement>(null);
   const sending = useRef<AbortController | null>(null);
-  const enabled = configured && data.profile.ai;
+  const quotas = usePacoQuotas(userId);
+  const enabled =
+    configured && data.profile.ai && quotas?.chat.configured === true;
+  const empty = quotaReached(quotas?.chat);
   const stop = !!notice?.stop;
 
   useEffect(() => {
@@ -154,13 +221,31 @@ function Conversation() {
     requestAnimationFrame(() => reviewText.current?.focus());
   }
 
+  // Only an interruption confirmed by the server can become a *new*
+  // question. A lost connection alone must keep the original request id.
+  function prepareAgain(text: string) {
+    setRetry(null);
+    setDraft(text);
+    setError("");
+    setNewRequest(true);
+    requestAnimationFrame(() => writing.current?.focus());
+  }
+
   async function ask(turn: Turn) {
-    if (sending.current || !turn.text.trim()) return;
+    if (empty || sending.current || !turn.text.trim()) return;
     const { id, text } = turn;
+    // Suspend interaction even if the device has gone offline. The server
+    // repeats this check for every client before contacting a provider.
+    const caution = guard(text);
+    if (caution?.stop || caution?.rejected) {
+      setNotice(caution);
+      return;
+    }
     const controller = new AbortController();
     sending.current = controller;
     setPending(true);
     setRetry(turn);
+    setNewRequest(false);
     setDraft(text);
     setError("");
     setNotice(null);
@@ -169,19 +254,47 @@ function Conversation() {
       setMessages((previous) => [
         ...previous.filter((m) => m.id !== id),
         { id, role: "user", status: "complete", content: text },
-        { id, role: "assistant", status, content: answer },
+        {
+          id,
+          role: "assistant",
+          status,
+          content: answer,
+          uncertain: status === "interrupted",
+        },
       ]);
     }
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-student": userId },
         body: JSON.stringify({ id, text, conversationId: userId }),
         signal: controller.signal,
       });
       if (response.headers.get("content-type")?.includes("application/json")) {
         const result = await response.json();
         if (!response.ok) {
+          if (response.status === 409 && result.code === "duplicate") {
+            const check = await fetch("/api/chat", {
+              headers: { "x-student": userId },
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (check.ok) {
+              const history = await check.json();
+              const confirmed =
+                history.conversationId === userId &&
+                history.messages?.some(
+                  (m: ChatMessage) =>
+                    m.id === id &&
+                    m.role === "assistant" &&
+                    m.status === "interrupted",
+                );
+              if (confirmed) {
+                prepareAgain(text);
+                return;
+              }
+            }
+          }
           setError(result.error || "Envoi impossible. Réessaie plus tard.");
           return;
         }
@@ -222,10 +335,11 @@ function Conversation() {
     } catch {
       render("interrupted");
       setError(
-        "Échange interrompu. Chaque réponse commencée compte dans ta limite du jour, même si tu réessaies.",
+        "Échange interrompu. Si une réponse a commencé, elle reste décomptée. Ton texte est conservé ici.",
       );
     } finally {
       sending.current = null;
+      refreshBalances();
       setPending(false);
     }
   }
@@ -233,15 +347,37 @@ function Conversation() {
   return (
     <section className="panel stack">
       <h2>Notre discussion</h2>
-      {!data.profile.ai ? (
-        <p>
-          Les échanges IA sont désactivés. Tu peux{" "}
-          <Link className="link" href="/app/parametres">
-            modifier tes préférences
-          </Link>{" "}
-          ou avancer sans IA.
-        </p>
-      ) : configured === false ? (
+      {voiceEnabled && !stop && !pending && !dictating && (
+        <div className="row">
+          <button
+            type="button"
+            className="link"
+            onClick={() => writing.current?.focus()}
+          >
+            Écrire
+          </button>
+          <CallButton
+            label="Appeler"
+            target={{ mode: "question" }}
+            onText={(summary) => {
+              if (summary)
+                setDraft((previous) =>
+                  [previous, summary].filter(Boolean).join("\n"),
+                );
+              requestAnimationFrame(() => writing.current?.focus());
+            }}
+          />
+        </div>
+      )}
+      {configured && !data.profile.ai && aiReady(quotas?.chat) ? (
+        <ActivatePaco
+          onActivated={() =>
+            requestAnimationFrame(() => writing.current?.focus())
+          }
+        />
+      ) : configured === false ||
+        quotas?.chat.configured === false ||
+        quotas === null ? (
         <p role="status">
           La conversation IA est indisponible. Tu peux préparer ta leçon ou{" "}
           <Link href="/app/debrief" className="link">
@@ -249,7 +385,7 @@ function Conversation() {
           </Link>
           .
         </p>
-      ) : configured === null && !error ? (
+      ) : (configured === null || quotas === undefined) && !error ? (
         <p role="status">Chargement du fil…</p>
       ) : null}
       {!!messages.length && (
@@ -268,13 +404,15 @@ function Conversation() {
                 stop ? undefined : () => review({ id: m.id, text: m.content })
               }
               onRetry={
-                enabled && !pending && !stop && !draft
+                enabled && !empty && !pending && !stop && !draft
                   ? () => {
                       const question = messages.find(
                         (q) => q.id === m.id && q.role === "user",
                       );
-                      if (question)
-                        void ask({ id: m.id, text: question.content });
+                      if (!question) return;
+                      if (m.status === "interrupted" && !m.uncertain)
+                        prepareAgain(question.content);
+                      else void ask({ id: m.id, text: question.content });
                     }
                   : undefined
               }
@@ -300,6 +438,22 @@ function Conversation() {
           )}
         </p>
       )}
+      {!enabled && !stop && (
+        <label>
+          Préparer ma question à l’écrit
+          <textarea
+            ref={writing}
+            rows={3}
+            value={draft}
+            maxLength={1200}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <small>Ce texte reste sur cette page, sans envoi.</small>
+          {draft.length > 1200 && (
+            <span role="alert">Raccourcis ta question à 1 200 caractères.</span>
+          )}
+        </label>
+      )}
       {enabled && !stop && (
         <form
           className="stack"
@@ -311,9 +465,23 @@ function Conversation() {
             );
           }}
         >
+          <PacoBalance quotas={quotas} resource="chat" />
+          {newRequest && (
+            <p role="status">
+              La réponse a été interrompue. Si elle avait commencé, elle reste
+              décomptée. Un nouvel envoi utilisera une autre question.
+            </p>
+          )}
+          {empty && (
+            <p>
+              Ton texte reste ici. Tu peux toujours préparer ta leçon ou
+              consulter les réponses sans IA.
+            </p>
+          )}
           <label>
             Ta question
             <textarea
+              ref={writing}
               disabled={pending}
               rows={3}
               value={draft}
@@ -323,11 +491,14 @@ function Conversation() {
             />
           </label>
           <small className="muted">
-            À l’arrêt uniquement. Évite les noms et coordonnées. Paco peut se
-            tromper. Vérifie avec ton moniteur.
+            Une réponse de Paco utilise une question. À l’arrêt uniquement.
+            Évite les noms et coordonnées. Paco peut se tromper. Vérifie avec
+            ton moniteur.
           </small>
-          {!pending && (
+          {!pending && !empty && (
             <Voice
+              quotas={quotas}
+              onActive={setDictating}
               onText={(text) =>
                 setDraft((current) =>
                   [current, text].filter(Boolean).join("\n"),
@@ -341,7 +512,13 @@ function Conversation() {
           <button
             className="primary"
             type="submit"
-            disabled={pending || !draft.trim() || draft.length > 1200}
+            disabled={
+              empty ||
+              dictating ||
+              pending ||
+              !draft.trim() ||
+              draft.length > 1200
+            }
           >
             <Send size={16} />
             {pending
@@ -353,6 +530,28 @@ function Conversation() {
         </form>
       )}
       {error && <p role="alert">{error}</p>}
+      {!stop && (
+        <details>
+          <summary>Réponses sans IA</summary>
+          <div className="stack">
+            {[
+              "Combien de points pour les questions ?",
+              "Combien pour réussir le permis ?",
+              "Combien d’heures ai-je déclaré ?",
+            ].map((q) => (
+              <button
+                type="button"
+                className="link"
+                key={q}
+                disabled={pending}
+                onClick={() => setNotice(guard(q, undefined, Date.now(), data))}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {note && !stop && (
         <ReviewNote
           key={note.id}
@@ -403,7 +602,9 @@ function PacoMessage({
             : "Réponse en attente."}
           {onRetry && (
             <button className="link" onClick={onRetry}>
-              Reprendre
+              {m.status === "interrupted" && !m.uncertain
+                ? "Préparer un nouvel envoi"
+                : "Reprendre"}
             </button>
           )}
         </p>

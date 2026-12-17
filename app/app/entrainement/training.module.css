@@ -1,0 +1,83 @@
+.paths {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.paths a,
+.exam {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  gap: 14px;
+  border-radius: 20px;
+  border: 2px solid var(--navy);
+  box-shadow: 0 3px var(--navy);
+  text-decoration: none;
+  padding: clamp(12px, 2vw, 18px);
+  background: white;
+}
+a.exam {
+  gap: 7px;
+  padding: 8px 18px;
+  background: #ffce58;
+  border-radius: 36px;
+  min-height: 44px;
+}
+.paths a:first-child {
+  background: var(--cyan);
+}
+.paths a:hover,
+a.exam:hover {
+  transform: translateY(2px);
+  box-shadow: 0 1px var(--navy);
+  color: var(--navy);
+}
+.paths a > svg {
+  margin-left: auto;
+}
+.paths strong {
+  display: block;
+  font-size: clamp(1.05rem, 2.1vw, 1.22rem);
+}
+.paths small {
+  font-size: 0.94rem;
+  font-weight: 400;
+  display: block;
+  margin-top: 3px;
+}
+.badge {
+  display: grid;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--navy);
+  background: var(--cyan);
+}
+.paths a:first-child .badge {
+  background: white;
+}
+.paths a:nth-child(2) .badge {
+  background: #ffce58;
+}
+.paths a:nth-child(3) .badge {
+  background: #ff8752;
+}
+@media (max-width: 430px) {
+  .paths {
+    gap: 11px;
+  }
+  .paths a {
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .badge {
+    width: 38px;
+    height: 38px;
+  }
+  .paths small {
+    font-size: 0.87rem;
+    line-height: 1.2;
+  }
+}

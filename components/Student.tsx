@@ -2,7 +2,15 @@
 import { useEffect, createContext, useState, useContext, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
-import { House, MessagesSquare, Flag, Route, UserRound } from "lucide-react";
+import {
+  House,
+  MessagesSquare,
+  Flag,
+  Route,
+  UserRound,
+  Clapperboard,
+} from "lucide-react";
+import { ReminderProvider } from "./Reminders";
 import { Brand } from "./Brand";
 import type { bootstrap } from "@/lib/student-server";
 import {
@@ -13,8 +21,10 @@ import {
   type Attempt,
 } from "@/lib/model";
 import { exercises } from "@/lib/catalog";
+import { firstDebrief } from "@/lib/billing/invites";
 type Current = Awaited<ReturnType<typeof bootstrap>>;
 type State = Current & {
+  firstLessonId?: string;
   save: (
     data: Data,
     event?: "preparation" | "debrief",
@@ -33,6 +43,7 @@ const tabs = [
   ["/app", "Accueil", House],
   ["/app/paco", "Paco", MessagesSquare],
   ["/app/entrainement", "Entraînement", Flag],
+  ["/app/videos", "Mes vidéos", Clapperboard],
   ["/app/progression", "Ma progression", Route],
 ] as const;
 function Navigation() {
@@ -47,6 +58,7 @@ function Navigation() {
             <Link
               key={url}
               href={url}
+              aria-label={label}
               aria-current={
                 path === url || (url !== "/app" && path.startsWith(url + "/"))
                   ? "page"
@@ -54,7 +66,16 @@ function Navigation() {
               }
             >
               <Icon aria-hidden size={21} />
-              {label}
+              {url === "/app/entrainement" ? (
+                <>
+                  <span className="nav-full">{label}</span>
+                  <span className="nav-small" aria-hidden>
+                    Défis
+                  </span>
+                </>
+              ) : (
+                <span>{label}</span>
+              )}
             </Link>
           ))}
         </nav>
@@ -166,6 +187,24 @@ export function StudentProvider({
   welcome?: boolean;
 }) {
   const [current, set] = useState(initial);
+  const [firstLessonId, setFirstLesson] = useState<string>();
+  const [offer, invite] = useState(false);
+  // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
+  useEffect(() => {
+    if (welcome) return;
+    try {
+      const pending = sessionStorage.getItem("monmono-import-offer");
+      if (pending === initial.userId) {
+        const timer = window.setTimeout(() => {
+          sessionStorage.removeItem("monmono-import-offer");
+          invite(true);
+        }, 0);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      /* Le stockage navigateur est facultatif. */
+    }
+  }, [welcome, initial.userId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -191,6 +230,65 @@ export function StudentProvider({
       window.removeEventListener("pageshow", restore);
     };
   }, []);
+  useEffect(() => {
+    if (welcome) return;
+    const controller = new AbortController();
+    let pending = false;
+    let timer: number | undefined;
+    function scheduleExpiry(until?: string | null, now = Date.now()) {
+      window.clearTimeout(timer);
+      if (!until) return;
+      const delay = Date.parse(until) - now;
+      if (!Number.isFinite(delay)) return;
+      timer = window.setTimeout(refresh, Math.max(1000, delay + 500));
+    }
+    const refresh = async () => {
+      if (document.hidden || pending || !navigator.onLine) return;
+      pending = true;
+      try {
+        const response = await fetch("/api/billing/status", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-student": initial.userId,
+          },
+          body: JSON.stringify({ local: true }),
+          signal: controller.signal,
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const { plan, rights, billing } = await response.json();
+        if (!controller.signal.aborted && plan && rights && billing) {
+          // A timer only requests a fresh server decision. It cannot grant or
+          // revoke access based on the student's device clock.
+          const serverTime = Date.parse(response.headers.get("date") ?? "");
+          scheduleExpiry(billing.trialUntil, serverTime || Date.now());
+          set((c) => ({
+            ...c,
+            plan,
+            rights,
+            billing,
+            attempts: rights.fullHistory ? c.attempts : c.attempts.slice(0, 1),
+          }));
+        }
+      } catch {
+        /* Preserve the current form if a background refresh failed. */
+      } finally {
+        pending = false;
+      }
+    };
+    scheduleExpiry(initial.billing.trialUntil);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+    };
+  }, [welcome, initial.userId, initial.billing.trialUntil]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",
@@ -215,6 +313,8 @@ export function StudentProvider({
         return false;
       }
       const { revision } = await response.json();
+      if (firstDebrief(event, ref, current.data.lessons.length, data.lessons))
+        setFirstLesson(ref);
       set((c) => ({ ...c, revision, data }));
       return true;
     } catch {
@@ -233,7 +333,14 @@ export function StudentProvider({
         body: JSON.stringify(answer),
       });
       if (!response.ok) return false;
-      const row: Attempt = await response.json();
+      const row: Attempt & { offerReminders?: true } = await response.json();
+      if (row.correct && row.offerReminders === true) {
+        if (welcome) {
+          try {
+            sessionStorage.setItem("monmono-import-offer", initial.userId);
+          } catch {}
+        } else invite(true);
+      }
       set((c) => ({
         ...c,
         attempts: [row, ...c.attempts.filter((x) => x.id !== row.id)].slice(
@@ -247,7 +354,9 @@ export function StudentProvider({
     }
   }
   return (
-    <Context.Provider value={{ ...current, save, busy, attempt }}>
+    <Context.Provider
+      value={{ ...current, firstLessonId, save, busy, attempt }}
+    >
       <div className="student">
         {welcome ? (
           <div className="bar">
@@ -266,7 +375,13 @@ export function StudentProvider({
             </p>
           )}
           <Invitation />
-          {children}
+          {welcome ? (
+            children
+          ) : (
+            <ReminderProvider userId={current.userId} offer={offer}>
+              {children}
+            </ReminderProvider>
+          )}
         </main>
       </div>
     </Context.Provider>

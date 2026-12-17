@@ -31,21 +31,28 @@ PHONES={c:k for k,chars in [('a','aâàɑ'),('e','eéèêëɛœə'),('i','iijî'
 def speech(shot,t):
     # Both French phoneme events and timed ElevenLabs characters use the
     # trimmed voice clock. Mark closures within a frame of /b/, /p/ and /m/.
-    if t<0 or t*48000 >= shot['endSample']-shot['sample']:
+    if t<0 or t >= (shot['endSample']-shot['sample'])/48000:
         return SHAPES[' ']
     vowel=' '
     for when,token in shot['marks']:
-        if when>t+.014:
+        if when>t+1/60:
             break
         vowel=next((PHONES[c] for c in token.lower() if c in PHONES),' ')
+        # A brief stop and its following vowel can occupy the same image.
+        if vowel=='m' and abs(when-t)<=1/60:
+            return SHAPES['m']
     return SHAPES[vowel]
 
 
 class Actor:
-    def __init__(self,kit,paths,folder):
+    def __init__(self,kit,paths,folder,library=False):
         src=(kit/'Historique/Sources/face.cpp').read_bytes()
         if hashlib.sha256(src).hexdigest()!=FACE_SHA:
             raise ValueError('face_sha')
+        # The checked legacy mouth shader adds two cheek creases after the
+        # teeth and lips. For the app rig skip that final shading block.
+        if library:
+            src=src.replace(b'// The cheek pads',b'return c; // The cheek pads')
         lib=folder/'expression.so'
         subprocess.run(['g++','-std=c++17','-O3','-fPIC','-shared','-x','c++','-','-o',str(lib)],input=src,check=True)
         self.rig=C.CDLL(str(lib))
@@ -70,15 +77,17 @@ class Actor:
         return image,head,bounds,mat,scale
 
     def draw(self,frame,shot,t,i):
+        t=min(t,(shot['endSample']-shot['sample'])/48000)
         pose,head,bounds,mat,scale=self.base(i)
         f=lambda center,spread:math.exp(-((t-center)/spread)**2)
         wink=f(.72,.12) if i==2 else f(1.38,.056)
         energy=f(.25,.13)+.6*f(1.2,.15)
         gaze=math.sin(t*5)
-        eyes=.96 if i==1 else .54+.19*energy
+        surprised=shot['kind']=='reaction'
+        eyes=.96 if surprised else .54+.19*energy
         params=np.array([3*gaze,.052*math.sin(4*t),eyes,eyes*(1-wink),5*gaze,-3*energy,
-                         12+7*energy,-10+15*energy,1,.73 if i==1 else -.25]+speech(shot,t),np.float32)
-        if i==1:
+                         12+7*energy,-10+15*energy,1,.73 if surprised else -.25]+speech(shot,t),np.float32)
+        if surprised:
             params[10]*=.87
             params[12]*=.5
         raw=bytearray(head)

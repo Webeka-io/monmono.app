@@ -1,17 +1,104 @@
 "use client";
-import { useState } from "react";
+import { CookieControls } from "@/components/marketing/CookieControls";
+import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Download, LogOut, ShieldCheck } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { ProfileFields } from "@/components/ProfileFields";
+import { Reminders } from "@/components/Reminders";
+import { forgetPush } from "@/lib/pwa-client";
 import { Memory } from "@/components/Memory";
+import { PacoChoice } from "@/components/PacoConsent";
+import { Subscription } from "./Subscription";
+import { PremiumDiscovery } from "@/components/PremiumInvite";
+import { VoicePrivacy } from "./VoicePrivacy";
 import { skillList } from "@/lib/catalog";
+const aiLabels = [
+  ["chat", "Discussion"],
+  ["analysis", "Analyse de leçon"],
+  ["oral", "Correction écrite de l’oral"],
+  ["transcribe", "Transcription vocale"],
+] as const;
+type Service = { configured: boolean; allowed: boolean; enabled: boolean };
+type Services = Record<(typeof aiLabels)[number][0], Service>;
+
+function PacoStatus() {
+  const { userId, data } = useStudent();
+  const [services, setServices] = useState<Services | null>(null);
+  useEffect(() => {
+    const request = new AbortController();
+    fetch("/api/ai/status", {
+      signal: request.signal,
+      cache: "no-store",
+      headers: { "x-student": userId },
+    })
+      .then(async (response) => (response.ok ? response.json() : null))
+      .then((status) => {
+        if (
+          !request.signal.aborted &&
+          aiLabels.every(
+            ([key]) => typeof status?.[key]?.configured === "boolean",
+          )
+        )
+          setServices(status);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setServices(null);
+      });
+    return () => request.abort();
+  }, [userId]);
+  return (
+    <div>
+      <p>
+        <strong>
+          {data.profile.ai
+            ? "Tu as autorisé les fonctions IA."
+            : "Tu n’as pas autorisé les fonctions IA."}
+        </strong>{" "}
+        Le bilan manuel et l’autocorrection restent possibles.
+      </p>
+      <details>
+        <summary>Disponibilité des services de Paco</summary>
+        {services ? (
+          <ul>
+            {aiLabels.map(([key, label]) => {
+              const { configured, allowed, enabled } = services[key];
+              return (
+                <li key={key}>
+                  {label} ·{" "}
+                  {!allowed
+                    ? "hors de ton offre"
+                    : !enabled
+                      ? "désactivée"
+                      : configured
+                        ? "configurée"
+                        : "indisponible"}
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p>État des services indisponible.</p>
+        )}
+        <p className="muted">
+          La configuration indique que le serveur est prêt à essayer. Seule ta
+          demande permet de vérifier la réponse du service. L’oral et le bilan
+          partagent ta limite d’analyses.
+        </p>
+      </details>
+    </div>
+  );
+}
 function Account() {
   const { userId } = useStudent();
+  const erased = useSearchParams().get("historique") === "efface";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
-  async function submit(action: "delete" | "forget", fields?: FormData) {
+  async function submit(
+    action: "delete" | "forget" | "forget-practice",
+    fields?: FormData,
+  ) {
     setPending(true);
     setMessage("");
     try {
@@ -24,8 +111,12 @@ function Account() {
         }),
       });
       if (res.ok) {
-        if (action === "delete") location.replace("/");
-        else
+        if (action === "delete") {
+          forgetPush();
+          location.replace("/");
+        } else if (action === "forget-practice") {
+          location.replace("/app/parametres?historique=efface");
+        } else
           setMessage(
             "Échanges supprimés. Les éléments validés dans ton suivi sont conservés.",
           );
@@ -49,7 +140,9 @@ function Account() {
       <h2>
         <ShieldCheck /> Vie privée
       </h2>
+      {erased && <p role="status">Historique d’entraînement effacé.</p>}
       <Link href="/confidentialite">Tes données et tes droits</Link>
+      <CookieControls />
       <a href="/api/export" download className="secondary">
         <Download size={18} />
         Exporter mes données
@@ -69,6 +162,34 @@ function Account() {
         Effacer mes échanges avec Paco
       </button>
       <details>
+        <summary>Effacer mon historique d’entraînement</summary>
+        <form
+          className="stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit("forget-practice", new FormData(event.currentTarget));
+          }}
+        >
+          <p>
+            Cette action efface les séries orales, les situations du programme,
+            les manœuvres, les retours du jour J et leurs rappels. Tu gardes tes
+            leçons, tes bilans, les défis par thème et ton fil de discussion.
+          </p>
+          <label>
+            Tape EFFACER pour confirmer
+            <input
+              name="confirmation"
+              autoComplete="off"
+              pattern="EFFACER"
+              required
+            />
+          </label>
+          <button disabled={pending} className="danger">
+            Effacer ces entraînements
+          </button>
+        </form>
+      </details>
+      <details>
         <summary>Supprimer mon compte</summary>
         <form
           className="stack"
@@ -78,9 +199,13 @@ function Account() {
           }}
         >
           <p>
-            Cette action arrête immédiatement tout abonnement de test puis
-            efface définitivement ton compte, tes leçons, tes résultats et tes
-            échanges. Pense à exporter tes données avant de continuer.
+            Supprimer ton compte arrête immédiatement ton abonnement et ton
+            accès, même s’il reste du temps payé. Cette action efface
+            définitivement ton compte, tes leçons, tes résultats et tes
+            échanges. Les pièces comptables obligatoires restent conservées
+            pendant la durée légale. Pense à exporter tes données. Pour arrêter
+            uniquement les prochains prélèvements, va dans{" "}
+            <a href="#mon-abonnement">Mon abonnement</a>.
           </p>
           <label>
             Mot de passe actuel
@@ -105,7 +230,7 @@ function Account() {
   );
 }
 export default function Settings() {
-  const { email, plan, billing, data, save, rights, busy } = useStudent();
+  const { userId, email, billing, data, save, busy } = useStudent();
   const [profile, set] = useState(data.profile);
   const [saved, notice] = useState(false);
   const status = useSearchParams().get("billing");
@@ -119,6 +244,14 @@ export default function Settings() {
           </button>
         </form>
       </div>
+      <Subscription
+        key={userId + JSON.stringify(billing)}
+        userId={userId}
+        email={email}
+        initial={billing}
+        discovery={<PremiumDiscovery />}
+        portalError={status === "error"}
+      />
       <form
         className="panel stack"
         onChange={() => notice(false)}
@@ -133,6 +266,10 @@ export default function Settings() {
               ...data,
               profile,
               theme,
+              lessonReminder:
+                profile.nextLesson !== data.profile.nextLesson
+                  ? undefined
+                  : data.lessonReminder,
               prepared:
                 profile.nextLesson !== data.profile.nextLesson
                   ? undefined
@@ -149,19 +286,17 @@ export default function Settings() {
           depuis.
         </small>
         <h2>Mes préférences</h2>
-        <label>
-          <input
-            type="checkbox"
-            checked={profile.ai}
-            onChange={(e) => set({ ...profile, ai: e.target.checked })}
-          />{" "}
-          Autoriser l’IA pour mes questions et l’analyse de mes leçons
-        </label>
-        <p className="muted">
-          Si le service est disponible, un extrait du suivi et des échanges
-          récents est transmis via Vercel AI Gateway. La voix, sur demande, est
-          transcrite par OpenAI. Le bilan manuel reste disponible.
-        </p>
+        <PacoChoice
+          accepted={profile.ai}
+          onChange={(ai) => set({ ...profile, ai })}
+        />
+        {profile.ai !== data.profile.ai && (
+          <p role="status">
+            Enregistre tes préférences pour{" "}
+            {profile.ai ? "activer" : "désactiver"} l’IA.
+          </p>
+        )}
+        {profile.ai === data.profile.ai && <PacoStatus />}
         <label>
           <input
             type="checkbox"
@@ -182,39 +317,11 @@ export default function Settings() {
         </button>
         {saved && <p role="status">Préférences enregistrées.</p>}
       </form>
-      <section className="panel stack">
-        <h2>
-          Offre{" "}
-          {{ free: "gratuite", pilot: "pilote", premium: "Premium" }[plan]}
-        </h2>
-        <p>
-          {rights.personalized
-            ? "Historique complet, exercices personnalisés, préparation à l’examen et vocal si disponible."
-            : "Premier bilan, défi quotidien, débrief texte et dernier objectif."}{" "}
-          Jusqu’à {rights.chatLimit} questions par jour si l’IA est disponible.
-        </p>
-        {status && (
-          <p role="status">
-            {status === "returned"
-              ? "Retour de Stripe. Seul le statut vérifié détermine ton accès."
-              : status === "cancelled"
-                ? "Paiement de test annulé."
-                : "Service de paiement indisponible."}
-          </p>
-        )}
-        {billing.checkout && (
-          <form method="post" action="/api/billing/checkout">
-            <button className="secondary">
-              Premium à 9,99 € par mois · test uniquement
-            </button>
-          </form>
-        )}
-        {billing.portal && (
-          <form method="post" action="/api/billing/portal">
-            <button className="secondary">Gérer mon abonnement test</button>
-          </form>
-        )}
-      </section>
+      <VoicePrivacy key={userId} userId={userId} />
+      <Reminders
+        exam={data.profile.exam}
+        nextLesson={data.profile.nextLesson}
+      />
       <Memory />
       <Account />
     </>

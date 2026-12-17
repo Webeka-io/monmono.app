@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#42D9FE" />
+    <title>Hors connexion · Mon Mono</title>
+    <style>
+      @font-face {
+        font-family: Poppins;
+        src: url(/monmono/Poppins_700Bold.woff);
+        font-weight: bold;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: DM;
+        src: url(/monmono/DMSans_400Regular.woff);
+        font-display: swap;
+      }
+      body {
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        margin: 0;
+        font:
+          1.2rem/1.5 DM,
+          sans-serif;
+        background: #fffaee;
+        color: #091436;
+        text-align: center;
+      }
+      main {
+        padding: calc(1.5rem + env(safe-area-inset-top)) 1.5rem
+          calc(1.5rem + env(safe-area-inset-bottom));
+        max-width: 27rem;
+      }
+      h1 {
+        font:
+          bold clamp(1.6rem, 6vw, 2.4rem)/1.16 Poppins,
+          sans-serif;
+        letter-spacing: -0.04em;
+        margin: 0.5rem 0;
+      }
+      img {
+        width: min(12rem, 66vw);
+        height: 12rem;
+        object-fit: contain;
+        background: #42d9fe;
+        border-radius: 50%;
+      }
+      a {
+        display: inline-block;
+        font:
+          bold 1rem Poppins,
+          sans-serif;
+        padding: 0.85rem 1.65rem;
+        background: #ff6419;
+        border: 2px solid;
+        border-radius: 2rem;
+        color: inherit;
+        text-decoration: none;
+        box-shadow: 0 4px #091436;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/monmono/paco-conseil.webp" alt="Paco" />
+      <h1>Tu es hors connexion</h1>
+      <p>
+        Pour retrouver ton suivi ou continuer ton défi, reconnecte-toi à
+        Internet.
+      </p>
+      <a href="">Réessayer</a>
+    </main>
+  </body>
+</html>

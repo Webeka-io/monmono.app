@@ -200,7 +200,7 @@ export async function signPoster(path: string, seconds: number) {
 }
 
 async function bytes(bucket: Bucket, path: string, timeout: number) {
-  mp4.parse(path);
+  (bucket === exportsBucket ? objectKey : mp4).parse(path);
   if (localStorageEnabled()) {
     const file = await localFile(bucket, path);
     const metadata = await lstat(file);
@@ -241,8 +241,20 @@ export async function exportExists(
   path: string,
   expectedSha256?: string,
 ): Promise<boolean> {
+  return mp4.safeParse(path).success && outputExists(path, expectedSha256);
+}
+
+export async function posterExists(path: string, expectedSha256: unknown) {
+  return (
+    poster.safeParse(path).success &&
+    typeof expectedSha256 === "string" &&
+    /^[a-f0-9]{64}$/.test(expectedSha256) &&
+    outputExists(path, expectedSha256)
+  );
+}
+
+async function outputExists(path: string, expectedSha256?: string) {
   try {
-    mp4.parse(path);
     if (!expectedSha256) {
       if (!localStorageEnabled())
         return (await remote().storage.from(exportsBucket).exists(path)).data;

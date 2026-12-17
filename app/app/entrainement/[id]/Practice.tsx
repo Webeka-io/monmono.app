@@ -1,8 +1,10 @@
 "use client";
+import { ActivityVideo } from "@/components/ActivityVideo";
 import Link from "next/link";
 import type { Exercise } from "@/lib/catalog";
 import { ExercisePlayer } from "@/components/ExercisePlayer";
 import { useStudent } from "@/components/Student";
+import { CallButton } from "@/components/vocal/CallButton";
 export default function Practice({ exercise }: { exercise: Exercise }) {
   const { attempt } = useStudent();
   return (
@@ -15,7 +17,24 @@ export default function Practice({ exercise }: { exercise: Exercise }) {
           key={exercise.id}
           exercise={exercise}
           onAnswer={attempt}
+          afterCorrection={(answer) => (
+            <>
+              <ActivityVideo kind="exercise" id={answer.exercise_id} />
+              <CallButton
+                label="Paco, explique-moi"
+                target={{
+                  mode: "exercise",
+                  id: answer.exercise_id,
+                  version: answer.version,
+                  attemptId: answer.id,
+                }}
+              />
+            </>
+          )}
         />
+        {exercise.type === "card" && (
+          <ActivityVideo kind="exercise" id={exercise.id} />
+        )}
       </section>
       <Link className="secondary" href="/app/progression">
         Retour à mon suivi

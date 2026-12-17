@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Trash2 } from "lucide-react";
+import {
+  PacoBalance,
+  quotaReached,
+  refreshBalances,
+  type usePacoQuotas,
+} from "./PacoBalance";
 import { useStudent } from "@/components/Student";
 import { acquireMicrophone } from "@/lib/ai/microphone";
 import type { AudioLimits } from "@/lib/ai/audio";
@@ -20,31 +26,53 @@ function close(capture: Capture | null) {
   window.clearInterval(counter);
   window.clearTimeout(stopTimer);
   if (recorder.state !== "inactive") recorder.stop();
-  stream.getTracks().forEach((track) => track.stop());
+  stream.getTracks().forEach((track) => {
+    track.onended = null;
+    track.stop();
+  });
 }
 
-export function Voice({ onText }: { onText: (text: string) => void }) {
-  const { data, plan, userId } = useStudent();
-  if (!data.profile.ai || plan === "free") return null;
-  return <RecordVoice key={userId} onText={onText} userId={userId} />;
+type Dictation = {
+  quotas: ReturnType<typeof usePacoQuotas>;
+  onText: (text: string) => void;
+  onActive?: (active: boolean) => void;
+};
+export function Voice({ onText, onActive, quotas }: Dictation) {
+  const { data, userId } = useStudent();
+  if (!data.profile.ai) return null;
+  return (
+    <RecordVoice
+      key={userId}
+      quotas={quotas}
+      onText={onText}
+      onActive={onActive}
+      userId={userId}
+    />
+  );
 }
 
 function RecordVoice({
+  quotas,
   onText,
+  onActive,
   userId,
-}: {
-  onText: (text: string) => void;
-  userId: string;
-}) {
+}: Dictation & { userId: string }) {
+  const exhausted =
+    quotaReached(quotas?.transcribe) || quotas?.transcribe.configured !== true;
   const [limits, setLimits] = useState<AudioLimits | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
-  const [clip, setClip] = useState<Blob | null>(null);
+  const [clip, setClip] = useState<{ blob: Blob; id: string } | null>(null);
   const playback = useRef<HTMLAudioElement>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const transcription = useRef<AbortController | null>(null);
+  useEffect(() => {
+    onActive?.(pending || recording || !!clip);
+    return () => onActive?.(false);
+  }, [pending, recording, clip, onActive]);
 
   useEffect(() => {
     const api = new AbortController();
@@ -70,10 +98,16 @@ function RecordVoice({
 
   useEffect(() => {
     if (!clip || !playback.current) return;
-    const url = URL.createObjectURL(clip);
+    const url = URL.createObjectURL(clip.blob);
     // The audio element only receives the object URL for its own clip.
-    playback.current.src = url;
-    return () => URL.revokeObjectURL(url);
+    const player = playback.current;
+    player.src = url;
+    return () => {
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      URL.revokeObjectURL(url);
+    };
   }, [clip]);
 
   function finish() {
@@ -85,7 +119,7 @@ function RecordVoice({
   }
 
   async function record() {
-    if (!limits || pending || recording) return;
+    if (exhausted || !limits || pending || recording) return;
     setError("");
     setPending(true);
     const signal = controller.current?.signal;
@@ -124,10 +158,16 @@ function RecordVoice({
         250,
       );
       capture.current = { recorder, stream, counter, stopTimer };
-      recorder.onerror = () => {
+      const interrupted = () => {
+        if (capture.current?.recorder !== recorder) return;
         finish();
         setError("Enregistrement interrompu. Réessaie ou écris ton récit.");
       };
+      recorder.onerror = interrupted;
+      for (const track of stream.getAudioTracks()) {
+        if (track.readyState !== "live") return interrupted();
+        track.onended = interrupted;
+      }
       recorder.ondataavailable = ({ data }) => {
         size += data.size;
         if (size > limits.bytes) {
@@ -140,8 +180,16 @@ function RecordVoice({
         }
       };
       recorder.onstop = () => {
+        if (
+          !stream?.getAudioTracks().some((track) => track.readyState === "live")
+        )
+          return interrupted();
         finish();
-        if (parts.length) setClip(new Blob(parts, { type: recorder.mimeType }));
+        if (parts.length)
+          setClip({
+            blob: new Blob(parts, { type: recorder.mimeType }),
+            id: crypto.randomUUID(),
+          });
         else setError("Aucun son enregistré. Réessaie ou écris ton récit.");
       };
       recorder.start(250);
@@ -157,43 +205,65 @@ function RecordVoice({
   }
 
   async function send() {
-    if (!clip || pending) return;
+    if (
+      exhausted ||
+      !clip ||
+      pending ||
+      transcription.current ||
+      !controller.current
+    )
+      return;
     setPending(true);
     setError("");
     const form = new FormData();
-    form.set("audio", clip, "vocal");
-    const signal = controller.current?.signal;
+    form.set("audio", clip.blob, "vocal");
+    const request = new AbortController();
+    transcription.current = request;
+    const signal = AbortSignal.any([controller.current.signal, request.signal]);
     try {
       const res = await fetch("/api/transcribe", {
         method: "POST",
-        headers: { "x-student": userId },
+        headers: { "x-student": userId, "x-paco-request": clip.id },
         body: form,
         signal,
       });
       const reply = await res.json();
-      if (res.ok && reply.text) {
+      if (signal.aborted) return;
+      if (res.ok && typeof reply.text === "string" && reply.text.trim()) {
         onText(reply.text);
         setClip(null);
       } else setError(reply.error || "Transcription indisponible.");
     } catch {
-      if (!signal?.aborted)
+      if (!signal.aborted)
         setError("Transcription interrompue. Réessaie ou écris ton récit.");
     } finally {
-      setPending(false);
+      form.delete("audio");
+      if (transcription.current === request) {
+        transcription.current = null;
+        if (!signal.aborted) {
+          refreshBalances();
+          setPending(false);
+        }
+      }
     }
   }
 
   return (
     <div className="stack">
+      {quotas && (limits || exhausted) && (
+        <PacoBalance quotas={quotas} resource="transcribe" />
+      )}
       {limits && (
         <>
-          {!recording && !clip && (
+          {!exhausted && !recording && !clip && (
             <>
               <p className="muted tw:text-sm">
                 À l’arrêt uniquement. Enregistre jusqu’à {limits.seconds} s (
                 {(limits.bytes / 1e6).toLocaleString("fr-FR")} Mo). À ta
-                demande, OpenAI transcrira ton vocal en français. Mon Mono ne
-                conserve pas le son. Tu pourras corriger le texte.
+                demande, OpenAI transcrit ton vocal en français via Vercel AI
+                Gateway. Mon Mono ne garde pas le son. Les prestataires ont
+                leurs propres règles de conservation. Tu pourras corriger le
+                texte.
               </p>
               <button
                 type="button"
@@ -234,11 +304,16 @@ function RecordVoice({
                 ref={playback}
                 className="tw:w-full"
               />
+              <small>
+                La transcription utilise une dictée. Une question ou une analyse
+                demandée ensuite se décompte séparément. Tes minutes d’appel
+                restent intactes.
+              </small>
               <div className="row">
                 <button
                   type="button"
                   className="secondary"
-                  disabled={pending}
+                  disabled={pending || exhausted}
                   onClick={send}
                 >
                   {pending ? "Transcription…" : "Transcrire avec OpenAI"}
@@ -246,20 +321,24 @@ function RecordVoice({
                 <button
                   type="button"
                   className="secondary"
-                  disabled={pending}
                   onClick={() => {
+                    transcription.current?.abort();
+                    transcription.current = null;
+                    setPending(false);
                     setClip(null);
                     setError("");
+                    if (pending) refreshBalances();
                   }}
                 >
-                  <Trash2 size={16} /> Effacer et recommencer
+                  <Trash2 size={16} />{" "}
+                  {pending ? "Annuler et effacer" : "Effacer et recommencer"}
                 </button>
               </div>
             </>
           )}
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && !exhausted && <p role="alert">{error}</p>}
     </div>
   );
 }

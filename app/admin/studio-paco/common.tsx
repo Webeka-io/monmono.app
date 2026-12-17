@@ -15,8 +15,12 @@ import type {
   Platform,
   Slot,
   Delivery,
+  Proposal,
 } from "@/lib/studio/types";
 import { validateContent } from "@/lib/studio/content";
+import { captions } from "@/lib/studio/captions";
+import { manifestHash } from "@/lib/studio/kit";
+import { accounts } from "@/lib/studio/types";
 
 export const rubrics = {
   defi: "Le défi",
@@ -44,6 +48,8 @@ export const status = {
   cancelled: "Annulé",
 };
 export const areas = {
+  week: "Ma semaine",
+  classroom: "Vidéothèque élèves",
   home: "Aujourd’hui",
   episodes: "Épisodes",
   calendar: "Calendrier",
@@ -89,11 +95,8 @@ export function currentVersions(s: Snapshot) {
     .filter((v): v is Version => !!v);
 }
 export function exportsFor(s: Snapshot, v: Version) {
-  const versions = new Set(
-    s.versions.filter((x) => x.episode_id === v.episode_id).map((x) => x.id),
-  );
   return s.assets
-    .filter((a) => versions.has(a.version_id))
+    .filter((a) => a.version_id === v.id)
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 export function approvalFor(s: Snapshot, v: Version) {
@@ -108,15 +111,62 @@ export function slotVersion(s: Snapshot, slot: Slot) {
 export function targets(s: Snapshot, slot: Slot) {
   return s.deliveries.filter((d) => d.slot_id === slot.id);
 }
+export function weeklyRender(
+  s: Snapshot,
+  p: Proposal,
+  v: Version,
+  asset: Asset,
+) {
+  const job = s.jobs.find((j) => j.id === p.job_id);
+  return (
+    p.episode_id === v.episode_id &&
+    p.version_id === v.id &&
+    p.asset_id === asset.id &&
+    asset.verified &&
+    !asset.test_only &&
+    asset.technical.ok === true &&
+    asset.technical.sha256 === asset.sha256 &&
+    asset.technical.kit === manifestHash &&
+    asset.technical.versionId === v.id &&
+    asset.technical.fingerprint === v.fingerprint &&
+    asset.technical.jobId === p.job_id &&
+    job?.version_id === v.id &&
+    job.kind === "render" &&
+    job.state === "done" &&
+    !s.jobs.some(
+      (j) => j.version_id === v.id && ["queued", "running"].includes(j.state),
+    ) &&
+    episodeFor(s, v).current_version_id === v.id
+  );
+}
 export function blockers(
   s: Snapshot,
   v: Version,
   asset: Asset | undefined,
   day = s.today,
 ) {
-  const errors = validateContent(v.content, day, episodeFor(s, v).rubric);
-  if (!asset?.verified)
+  // Weekly approvals carry separate human attestations. Never treat a
+  // pending editorial source as valid for a manual publication.
+  const proposal = s.proposals.find(
+    (p) => p.version_id === v.id && p.asset_id === asset?.id,
+  );
+  const errors = validateContent(
+    v.content,
+    day,
+    episodeFor(s, v).rubric,
+    new Date(s.now),
+    !!proposal,
+  );
+  if (
+    !asset?.verified ||
+    asset.version_id !== v.id ||
+    (proposal && !weeklyRender(s, proposal, v, asset))
+  )
     errors.unshift("Un export contrôlé par le moteur est nécessaire.");
+  if (asset) {
+    const track = captions(v.content.subtitles, asset.duration_ms);
+    if (track.error) errors.push(track.error);
+  }
   if (asset?.test_only)
     errors.unshift(
       "Média de démonstration. La diffusion est interdite, même après un nouvel import.",
@@ -135,17 +185,38 @@ export function slotState(s: Snapshot, slot: Slot) {
   const approval = s.approvals.find(
     (a) => a.id === slot.approval_id && !a.revoked_at,
   );
+  const version = slotVersion(s, slot);
+  const asset = s.assets.find((a) => a.id === approval?.asset_id);
   if (
+    !version ||
+    !asset ||
     !approval ||
-    blockers(
-      s,
-      slotVersion(s, slot),
-      s.assets.find((a) => a.id === approval.asset_id),
-      slot.day,
-    ).length
+    approval.version_id !== slot.version_id ||
+    approval.fingerprint !== version.fingerprint ||
+    approval.sha256 !== asset.sha256 ||
+    asset.technical.ok !== true ||
+    asset.technical.sha256 !== asset.sha256 ||
+    s.slots.some(
+      (other) =>
+        other.frozen_at &&
+        s.approvals.some(
+          (a) => a.id === other.approval_id && a.sha256 === asset.sha256,
+        ),
+    ) ||
+    !Object.entries(accounts).every(([platform, id]) =>
+      rows.some(
+        (d) =>
+          d.platform === platform &&
+          d.account_id === id &&
+          d.state === "pending",
+      ),
+    ) ||
+    blockers(s, version, asset, slot.day).length
   )
     return "Bloqué";
-  return slot.day < s.today ? "Manqué" : "Prêt";
+  return Date.parse(slot.scheduled_at) + 30 * 60000 <= Date.parse(s.now)
+    ? "Manqué"
+    : "Prêt";
 }
 export function needsCheck(d: Delivery) {
   return ["unknown", "failed_before_send"].includes(d.state);
@@ -196,6 +267,7 @@ type Shared = {
   s: Snapshot;
   admin: boolean;
   busy: boolean;
+  errorText?: string;
   run: (command: Command, success?: string) => Promise<Reply | null>;
   refresh: () => Promise<void>;
   go: (page: Area, v?: Version) => void;

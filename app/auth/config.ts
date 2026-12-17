@@ -30,7 +30,18 @@ function localUrl(url: URL) {
 // A deployment can only run with explicitly scoped credentials. Previews also
 // need the project reference of the designated, isolated Supabase project.
 export function parseConfig(env: Record<string, string | undefined>) {
-  const parsed = serverConfig.safeParse(env);
+  const generated =
+    env.VERCEL_ENV === "preview" &&
+    env.SUPABASE_ENV === "preview" &&
+    env.VERCEL === "1" &&
+    /^monmono(?:app)?-[a-z0-9]{9}-webeka\.vercel\.app$/.test(
+      env.VERCEL_URL ?? "",
+    );
+  const parsed = serverConfig.safeParse(
+    !env.APP_URL && generated
+      ? { ...env, APP_URL: "https://" + env.VERCEL_URL }
+      : env,
+  );
   if (!parsed.success) return null;
   const config = parsed.data;
   const target = config.SUPABASE_ENV;
@@ -55,7 +66,10 @@ export function parseConfig(env: Record<string, string | undefined>) {
       return null;
     if (
       target === "preview" &&
-      (!config.SUPABASE_PREVIEW_PROJECT_REF ||
+      (["monmono.app", "www.monmono.app", "monmonoapp.vercel.app"].includes(
+        app.hostname,
+      ) ||
+        !config.SUPABASE_PREVIEW_PROJECT_REF ||
         api.host !== config.SUPABASE_PREVIEW_PROJECT_REF + ".supabase.co")
     )
       return null;
@@ -65,6 +79,19 @@ export function parseConfig(env: Record<string, string | undefined>) {
 
 export function authConfig() {
   return parseConfig(process.env);
+}
+
+// Read-only editorial access is separate from billing and Studio roles.
+export function reviewerIds(config = authConfig()) {
+  if (!(
+    (config?.SUPABASE_ENV === "local" && !process.env.VERCEL) ||
+    (config?.SUPABASE_ENV === "preview" && process.env.VERCEL_ENV === "preview")
+  ))
+    return [];
+  return (process.env.PACO_REVIEWER_IDS ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter((x) => z.uuid().safeParse(x).success);
 }
 
 export function trustedOrigin(candidate: string | null, env = authConfig()) {
@@ -87,9 +114,26 @@ export function sameOrigin(request: Request) {
 }
 
 export function internalPath(next: unknown) {
-  if (next === "/admin/studio-paco") return next;
+  if (
+    typeof next === "string" &&
+    /^\/app\/rappel\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
+      next,
+    )
+  )
+    return next;
+  if (
+    typeof next === "string" &&
+    (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget|make=connexion))?$/.test(
+      next,
+    ) ||
+      next === "/app/videos" ||
+      next === "/premium" ||
+      next === "/premium?billing=returned" ||
+      next === "/app/parametres#mon-abonnement")
+  )
+    return next;
   return typeof next === "string" &&
-    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|parametres|entrainement(?:\/[a-zA-Z0-9_-]+)?))?)$/.test(
+    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|progression|parametres|entrainement(?:\/(?:[a-zA-Z0-9_-]+|programme\/C[1-4]\.[1-9]))?))?)$/.test(
       next,
     )
     ? next

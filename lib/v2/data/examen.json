@@ -1,0 +1,136 @@
+{
+  "manoeuvres": [
+    {
+      "id": "freinage",
+      "objectifId": "C1.5",
+      "titre": "Arrêt de précision",
+      "question": "À quel moment as-tu compris où la voiture devait s’immobiliser ?",
+      "observation": "Tu compares la position finale, la progressivité du ralentissement et ce que tu as observé derrière.",
+      "avecMonMoniteur": "J’ai atteint la marque avec un à-coup. Quand faudrait-il mieux anticiper ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    },
+    {
+      "id": "recul-droit",
+      "objectifId": "C1.9",
+      "titre": "Recul en ligne droite",
+      "question": "Quelle partie de l’environnement ne voyais-tu pas sur l’écran de recul ?",
+      "observation": "Tu repères les changements autour de la voiture et expliques ce qui t’a fait interrompre le mouvement.",
+      "avecMonMoniteur": "Peux-tu me dire si je cesse de regarder autour de moi quand je corrige le volant ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    },
+    {
+      "id": "recul-courbe",
+      "objectifId": "C1.9",
+      "titre": "Recul en courbe ou en angle",
+      "question": "Pendant que l’arrière tourne, où se déplace l’avant ?",
+      "observation": "Tu identifies l’espace balayé par les deux extrémités, y compris le côté opposé au virage.",
+      "avecMonMoniteur": "Quel espace ai-je perdu de vue dès que j’ai visé le coin du trottoir ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    },
+    {
+      "id": "creneau",
+      "objectifId": "C2.7",
+      "titre": "Créneau",
+      "question": "Qu’est-ce qui a changé entre les deux essais de stationnement ?",
+      "observation": "Tu distingues la dimension de la place, ta position initiale et l’apparition éventuelle d’un usager.",
+      "avecMonMoniteur": "Avais-je encore une marge pour reprendre ma position sans gêner ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    },
+    {
+      "id": "epi",
+      "objectifId": "C2.7",
+      "titre": "Stationnement en épi",
+      "question": "Qu’est-ce que l’inclinaison des lignes change pour toi ?",
+      "observation": "Tu sais décrire la place disponible de chaque côté et les zones masquées par les véhicules voisins.",
+      "avecMonMoniteur": "Quel indice m’aiderait à rectifier dès le début plutôt qu’à la fin ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    },
+    {
+      "id": "bataille",
+      "objectifId": "C2.7",
+      "titre": "Stationnement en bataille",
+      "question": "Une place vide entre deux fourgons est-elle entièrement visible ?",
+      "observation": "Tu repères les angles cachés, tiens compte des passants et sais suspendre la manœuvre en cas de doute.",
+      "avecMonMoniteur": "Quand est-ce que je cesse de surveiller l’avant en reculant ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    },
+    {
+      "id": "demi-tour",
+      "objectifId": "C1.9",
+      "titre": "Demi-tour",
+      "question": "Qu’est-ce qui pourrait rendre l’endroit inadapté à un demi-tour ?",
+      "observation": "Tu expliques comment tu vérifies avec ton moniteur la possibilité de manœuvrer et comment tu réévalues les risques à chaque reprise.",
+      "avecMonMoniteur": "Quel changement aurait dû me faire attendre ou renoncer ?",
+      "source": "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+    }
+  ],
+  "reperes": [
+    {
+      "id": "exam-duree",
+      "question": "Combien de temps vais-je passer au volant ?",
+      "reponse": "Le créneau d’évaluation dure 32 minutes, dont au moins 25 de conduite effective. Le reste comprend notamment l’installation et les contrôles.",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F2828",
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    },
+    {
+      "id": "exam-autonomie",
+      "question": "Que se passe-t-il si le guidage du moniteur s’arrête ?",
+      "reponse": "Une partie autonome dure environ cinq minutes et peut se faire en plusieurs fois. Tu suis une direction ou un trajet indiqué tout en continuant à observer la circulation.",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    },
+    {
+      "id": "exam-oral",
+      "question": "Que comporte la partie des vérifications ?",
+      "reponse": "Lors d’un arrêt, tu réalises un contrôle dans ou autour de la voiture. Tu réponds aussi à une question de sécurité liée à ce contrôle et à une question de premiers secours.",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/",
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F2828"
+      ]
+    },
+    {
+      "id": "exam-points-oral",
+      "question": "Si je ne sais pas répondre sur le véhicule, que puis-je encore gagner ?",
+      "reponse": "Chaque partie vaut un point. Une erreur sur la vérification laisse encore les deux réponses orales à réussir. Le total de cet ensemble va de zéro à trois.",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    },
+    {
+      "id": "exam-expression",
+      "question": "Dois-je réciter une réponse apprise mot à mot ?",
+      "reponse": "L’évaluation porte sur le fond. Si tu ne comprends pas, l’expert peut reformuler la question. En révision, explique ce que tu as compris avec tes propres mots.",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    },
+    {
+      "id": "exam-manoeuvres",
+      "question": "Vais-je obligatoirement faire un créneau ?",
+      "reponse": "Le freinage précis fait partie de l’épreuve. Pour l’autre exercice, l’expert choisit parmi six manœuvres comportant du recul. Le créneau est une possibilité.",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    },
+    {
+      "id": "exam-resultat",
+      "question": "Un total de vingt points suffit-il dans tous les cas ?",
+      "reponse": "Il faut atteindre au moins vingt points et éviter toute erreur éliminatoire. Une application de révision ne peut pas attribuer ce résultat officiel.",
+      "sources": [
+        "https://www.service-public.gouv.fr/particuliers/vosdroits/F2828",
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    },
+    {
+      "id": "exam-bilan",
+      "question": "À quoi sert de relire ce que j’ai fait quand je me suis trompé ?",
+      "reponse": "L’expert tient compte du contexte et des actions réussies ou non. Pour préparer ta prochaine leçon, distingue ce que tu avais vu, ta décision et l’aide reçue.",
+      "sources": [
+        "https://www.legifrance.gouv.fr/loda/id/LEGITEXT000029209290/"
+      ]
+    }
+  ]
+}

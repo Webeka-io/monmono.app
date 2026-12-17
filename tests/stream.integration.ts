@@ -24,7 +24,7 @@ test(
     const db = createClient<Database>(url, key, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
-    process.env.PACO_FREE_CHAT_LIMIT = "1";
+    process.env.PACO_V2_FREE_CHAT_DAY = "1";
     process.env.PACO_RATE_PER_MINUTE = "10";
 
     async function student() {

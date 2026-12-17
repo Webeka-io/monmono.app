@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { closeStudioPools } from "@/lib/studio/db";
 import { Client } from "pg";
 
 // Use a separate database on the local Supabase cluster. Only this test's
 // randomly named database is ever dropped, never the application's database.
-export async function createStudioDatabase(t: {
-  after: (callback: () => Promise<void>) => void;
-}) {
+export async function createStudioDatabase(
+  t: {
+    after: (callback: () => Promise<void>) => void;
+  },
+  allMigrations = false,
+) {
   if (
     process.env.VERCEL ||
     process.env.SUPABASE_ENV !== "local" ||
@@ -48,9 +51,40 @@ export async function createStudioDatabase(t: {
       "create schema auth; create table auth.users(id uuid primary key);",
     );
     await control.query("select pg_advisory_lock(9240027,123)");
-    await sql.query(
-      readFileSync("supabase/migrations/20261216000100_studio.sql", "utf8"),
-    );
+    if (allMigrations) {
+      await sql.query(`
+        alter table auth.users add column email text,add column created_at timestamptz default now(),
+          add column email_confirmed_at timestamptz default now(),add column is_anonymous boolean default false;
+        create function auth.uid() returns uuid language sql as $$select null::uuid$$;
+      `);
+      for (const migration of readdirSync("supabase/migrations")
+        .filter((name) => name.endsWith(".sql"))
+        .sort())
+        await sql.query(
+          readFileSync("supabase/migrations/" + migration, "utf8"),
+        );
+    } else {
+      await sql.query(
+        readFileSync("supabase/migrations/20261216000100_studio.sql", "utf8"),
+      );
+      await sql.query(
+        readFileSync("supabase/migrations/20261216000400_weekly.sql", "utf8"),
+      );
+      await sql.query(
+        readFileSync(
+          "supabase/migrations/20261216000410_studio_budget.sql",
+          "utf8",
+        ),
+      );
+      for (const name of [
+        "000500_library",
+        "000550_video_progress",
+        "000620_studio_modes",
+      ])
+        await sql.query(
+          readFileSync("supabase/migrations/20261216" + name + ".sql", "utf8"),
+        );
+    }
   } finally {
     await sql.end();
     await control.query("select pg_advisory_unlock(9240027,123)");

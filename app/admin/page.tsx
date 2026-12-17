@@ -30,6 +30,23 @@ export default async function AdminPage() {
       >
         Studio Paco →
       </a>
+      {member.role === "admin" && (
+        <a
+          style={{
+            display: "inline-block",
+            marginTop: 24,
+            marginInlineStart: 16,
+            padding: 18,
+            color: "#091436",
+            background: "#FFFAEE",
+            borderRadius: 18,
+            fontWeight: 700,
+          }}
+          href="/admin/rentabilite"
+        >
+          Rentabilité →
+        </a>
+      )}
     </main>
   );
 }

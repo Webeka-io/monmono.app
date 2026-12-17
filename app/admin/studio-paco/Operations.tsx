@@ -31,6 +31,9 @@ import {
 } from "./common";
 import { Suspend } from "./Dashboard";
 import Tiktok from "./Tiktok";
+import { Automation } from "./Automation";
+import { VocalBudget } from "./VocalBudget";
+import { MakePairing } from "./MakePairing";
 
 const make = "https://eu1.make.com/1026124/scenarios/9240027";
 const consoles = {
@@ -548,14 +551,15 @@ function Guide() {
         <li>
           Applique les migrations en local, vérifie les prérequis, teste la
           prévisualisation. Après autorisation, déploie l’API et contrôle sur
-          monmono.app les chemins exacts, la clé obligatoire, les réponses sans
-          cache ni redirection.
+          www.monmono.app les chemins exacts, la clé obligatoire, les réponses
+          sans cache ni redirection.
         </li>
         <li>
           Dans le scénario 9240027, associe uniquement au module 3 une connexion
           HTTP par clé d’API, en-tête <code>X-Paco-Key</code>, domaine
-          monmono.app. Utilise la clé dédiée du Studio. Protège les journaux.
-          Les autres appels HTTP gardent leurs jetons temporaires ou URL signée.
+          www.monmono.app. Utilise la clé dédiée du Studio. Protège les
+          journaux. Les autres appels HTTP gardent leurs jetons temporaires ou
+          URL signée.
         </li>
         <li>
           En diagnostic, contrôle la date et la chaîne YouTube. Mets le module 1
@@ -607,6 +611,9 @@ export function SettingsPanel() {
   const ready = s.slots.filter((x) => slotState(s, x) === "Prêt").length;
   return (
     <>
+      {admin && s.settings.makePairing && <MakePairing key={s.userId} />}
+      {admin && <VocalBudget key={s.userId} />}
+      {admin && <Automation />}
       <section className="card stack">
         <div className="row spread">
           <h2>
@@ -627,9 +634,7 @@ export function SettingsPanel() {
           </div>
           <div className="tile">
             <h3>Contrôle Make reçu</h3>
-            <p>
-              {lastCheck ? when(lastCheck.created_at) : "Aucun contrôle reçu"}
-            </p>
+            <p>{lastCheck ? when(lastCheck.created_at) : "Non vérifié"}</p>
           </div>
           <div className="tile">
             <h3>Publié</h3>
@@ -649,6 +654,22 @@ export function SettingsPanel() {
           Dernier appel de diffusion ·{" "}
           {lastRun ? when(lastRun) : "aucun appel reçu"}
         </p>
+        {(!lastCheck ||
+          Date.parse(s.now) - Date.parse(lastCheck.created_at) >= 604800000 ||
+          ![
+            "auth",
+            "accounts",
+            "schema",
+            "storage",
+            "schedule",
+            "day_matches",
+          ].every((k) => lastCheck.checks[k] === true)) && (
+          <p className="warn">
+            Précontrôle Make manquant, trop ancien ou incomplet. Vérifie la
+            connexion du module 3 et les comptes, puis contrôle le mode
+            preflight à 18 h, diffusion coupée.
+          </p>
+        )}
         {lastCheck && (
           <details>
             <summary>Résultats du dernier contrôle</summary>
@@ -716,11 +737,11 @@ export function SettingsPanel() {
           ))}
         </section>
         <section className="card stack">
-          <h2>Production</h2>
+          <h2>Configuration locale de Next.js</h2>
           <p>Charte v2 · 16 décembre 2026</p>
           <p>
-            Kit privé ·{" "}
-            {kit ? "signalé comme disponible" : "disponibilité non confirmée"}
+            Kit local sur le serveur Next.js ·{" "}
+            {kit ? "fichiers présents" : "disponibilité non confirmée"}
           </p>
           <p>Voix ElevenLabs · Mon Mono - Paco</p>
           <p>
@@ -734,7 +755,7 @@ export function SettingsPanel() {
         </section>
       </div>
       <section className="card stack">
-        <h2>Configuration</h2>
+        <h2>Variables du serveur Next.js</h2>
         {missing.length ? (
           <>
             <p>Éléments absents ou à vérifier</p>

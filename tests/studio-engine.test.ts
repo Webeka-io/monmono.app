@@ -1,3 +1,4 @@
+import { aligned, reserved, studioEnv } from "./studio-voice-fixture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -107,30 +108,25 @@ test("Prises officielles · budget avant synthèse, cache par phrase et échec f
     signal: new AbortController().signal,
     charge: async (n: number) => {
       calls.push("charge-" + n);
+      return reserved();
     },
   };
   const provider = {
-    key: "simulation",
-    id: "2obo5BDZJao0uNveDo1G",
-    send: async (url: string | URL | Request, init?: RequestInit) => {
+    env: studioEnv(),
+    send: async (_url: string | URL | Request, init?: RequestInit) => {
       calls.push("requête");
-      assert.match(String(url), /\/2obo5BDZJao0uNveDo1G\/with-timestamps\?/);
-      const { text, language_code } = JSON.parse(String(init?.body));
-      assert.equal(language_code, "fr");
-      if (text !== "Oui.") return new Response(null, { status: 429 });
-      return Response.json({
-        audio_base64: "A".repeat(128),
-        alignment: {
-          characters: ["O", "u", "i", "."],
-          character_start_times_seconds: [0, 0.1, 0.2, 0.3],
-          character_end_times_seconds: [0.1, 0.2, 0.3, 0.4],
-        },
-      });
+      const { text } = JSON.parse(String(init?.body));
+      return text === "Oui."
+        ? Response.json(aligned(text))
+        : new Response(null, { status: 429 });
     },
   };
   const yes = { kind: "answer" as const, text: "Oui." };
   await assert.rejects(
-    prepareVoice(yes, options, cache, { ...provider, id: "autre" }),
+    prepareVoice(yes, options, cache, {
+      ...provider,
+      env: { ...provider.env, ELEVENLABS_VOICE_ID: "autre" },
+    }),
     /substitution/,
   );
   await assert.rejects(
@@ -153,7 +149,7 @@ test("Prises officielles · budget avant synthèse, cache par phrase et échec f
   assert.deepEqual(calls, ["charge-4", "requête"]);
   await assert.rejects(
     prepareVoice({ ...yes, text: "Non." }, options, cache, provider),
-    /429/,
+    /Gateway interrompue/,
   );
   assert.deepEqual(calls, ["charge-4", "requête", "charge-4", "requête"]);
 });

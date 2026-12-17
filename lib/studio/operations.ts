@@ -1,3 +1,4 @@
+import { reconcileStudio } from "../../worker/studio-reconcile";
 import { captions } from "./captions";
 import { createHash, randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -21,6 +22,7 @@ import {
 import { createUpload, signExport, signPoster, exportExists } from "./storage";
 import { fingerprint } from "./fingerprint";
 import { parisWindow, validExternalId } from "./make-http";
+import { decide, destinations, program, recordReview } from "./weekly-review";
 
 type Result = Omit<Reply, "snapshot">;
 type Db = PoolClient;
@@ -48,12 +50,14 @@ async function one(
   return rows[0];
 }
 async function checkRole(db: Db, who: Member, command: Command) {
-  const m = await one(
-    db,
+  const {
+    rows: [m],
+  } = await db.query(
     "select role from studio.studio_members where user_id=$1 for share",
     [who.userId],
   );
   if (
+    !m ||
     m.role !== who.role ||
     (!editors.has(command.action) && m.role !== "admin")
   )
@@ -135,7 +139,12 @@ async function revision(
   );
   return { episodeId };
 }
-async function create(db: Db, who: Member, rubric: Rubric, content: Content) {
+export async function createDraft(
+  db: Db,
+  who: Member,
+  rubric: Rubric,
+  content: Content,
+) {
   const { id } = await one(
     db,
     "insert into studio.paco_episodes(rubric,created_by,created_at) values ($1,$2,clock_timestamp()) returning id",
@@ -150,6 +159,7 @@ async function queue(
   originalId?: string,
 ) {
   const v = await sourceVersion(db, versionId);
+  await requireManual(db, v);
   const kind = originalId ? "import" : "render";
   const dedup = createHash("sha256")
     .update(
@@ -185,6 +195,24 @@ async function queue(
     "Nombre maximal d’essais atteint. Corrigez la version.",
   );
 }
+async function requireManual(
+  db: Db,
+  v: { id: string; created_by: string | null },
+) {
+  if (
+    !v.created_by ||
+    (
+      await db.query(
+        "select id from studio.paco_proposals where version_id=$1",
+        [v.id],
+      )
+    ).rowCount
+  )
+    throw new StudioError(
+      "Utilisez Ma semaine pour une version préparée automatiquement.",
+      409,
+    );
+}
 async function playable(
   db: Db,
   versionId: string,
@@ -195,13 +223,20 @@ async function playable(
   const v = await sourceVersion(db, versionId, eligible);
   const asset = await one(
     db,
-    `select a.* from studio.paco_assets a join studio.paco_versions v on v.id=a.version_id
- where a.id=$1 and v.episode_id=$2 and a.kind='export' and a.verified and a.technical->'ok'='true'::jsonb
- and a.technical->>'sha256'=a.sha256 and exists(select from studio.paco_render_jobs where output_id=a.id and state='done')`,
-    [assetId, v.episode_id],
+    `select a.* from studio.paco_assets a
+ join studio.paco_render_jobs j on j.output_id=a.id and j.version_id=a.version_id and j.state='done'
+ where a.id=$1 and a.version_id=$2 and a.kind='export' and a.verified and a.technical->'ok'='true'::jsonb
+ and a.path=a.version_id::text||'/'||a.id::text||'.mp4'
+ and a.technical->>'sha256'=a.sha256
+ and coalesce(a.technical->>'fingerprint',$3)=$3
+ and coalesce(a.technical->>'jobId',j.id::text)=j.id::text
+ and coalesce(a.technical->>'versionId',a.version_id::text)=a.version_id::text
+ for share of j`,
+    [assetId, v.id, v.fingerprint],
     "Export vérifié introuvable.",
   );
   if (eligible) {
+    await requireManual(db, v);
     if (asset.test_only)
       throw new StudioError(
         "Les médias de démonstration sont exclus de la diffusion.",
@@ -282,11 +317,7 @@ async function schedule(db: Db, approvalId: string, day: string) {
       "update studio.tiktok_consents set revoked_at=now() where version_id=$1 and revoked_at is null and day<>$2",
       [v.id, day],
     );
-  for (const [platform, account] of Object.entries(accounts))
-    await db.query(
-      `insert into studio.paco_deliveries(slot_id,platform,account_id) values($1,$2,$3) on conflict(slot_id,platform) do nothing`,
-      [id, platform, account],
-    );
+  await destinations(db, id);
 }
 
 const hosts = {
@@ -363,12 +394,23 @@ async function apply(
   db: Db,
   who: Member,
   c: Command,
+  now: () => Date,
   generated?: Content,
 ): Promise<Result> {
   const actor = who.userId;
   switch (c.action) {
+    case "automation":
+      await db.query(
+        `update studio.paco_settings set preparation=$1,notifications=$2,prepare_at=$3,remind_at=$4,updated_by=$5,updated_at=now() where singleton`,
+        [c.preparation, c.notifications, c.prepare_at, c.remind_at, actor],
+      );
+      break;
+    case "attest":
+    case "correct":
+    case "replace":
+      return decide(db, who, c, now());
     case "create":
-      return create(db, who, c.rubric, emptyContent(c.topic, c.rubric));
+      return createDraft(db, who, c.rubric, emptyContent(c.topic, c.rubric));
     case "plan": {
       await db.query("select pg_advisory_xact_lock(9240027,7)");
       const prior = await db.query(
@@ -380,7 +422,9 @@ async function apply(
       );
       const ids: string[] = [];
       for (const item of batch.reverse())
-        ids.push((await create(db, who, item.rubric, item.content)).episodeId);
+        ids.push(
+          (await createDraft(db, who, item.rubric, item.content)).episodeId,
+        );
       return { episodeId: ids.at(-1) };
     }
     case "restore":
@@ -404,6 +448,10 @@ async function apply(
       if (!next || !next.topic.trim())
         throw new StudioError("Renseignez le sujet de la vidéo.");
       await invalidate(db, who, current.id);
+      await db.query(
+        `update studio.paco_proposals set state='blocked',reason='Modification manuelle. Poursuivez depuis l’éditeur.',lease_token=null,lease_until=null,updated_at=now() where version_id=$1`,
+        [current.id],
+      );
       return revision(db, who, current.episode_id, next, current.revision + 1);
     }
     case "upload": {
@@ -459,19 +507,16 @@ async function apply(
           );
         return { url, poster };
       }
-      await one(
-        db,
-        `delete from studio.paco_previews where version_id=$1 and asset_id=$2 and user_id=$3
-    and opened_at>now()-interval '30 minutes' and clock_timestamp()>=opened_at+($4::int * interval '1 millisecond') returning user_id`,
-        [...params, asset.duration_ms],
-        "Regardez l’aperçu en entier avant de confirmer la relecture.",
-      );
-      const { id } = await one(
-        db,
-        "insert into studio.paco_reviews(version_id,asset_id,user_id,sha256) values ($1,$2,$3,$4) returning id",
-        [...params, asset.sha256],
-      );
-      return { reviewId: id };
+      return {
+        reviewId: await recordReview(
+          db,
+          actor,
+          c.versionId,
+          c.assetId,
+          asset.sha256,
+          asset.duration_ms,
+        ),
+      };
     }
     case "approve":
       await approve(db, who, c.reviewIds);
@@ -484,6 +529,10 @@ async function apply(
       );
       await sourceVersion(db, row.version_id);
       await invalidate(db, who, row.version_id);
+      await db.query(
+        "update studio.paco_proposals set state='ready',updated_at=now() where version_id=$1 and state='scheduled'",
+        [row.version_id],
+      );
       break;
     }
     case "schedule":
@@ -567,8 +616,22 @@ async function apply(
           [c.userId, c.role],
         );
       if (c.role !== "admin") {
+        await db.query("delete from studio.paco_previews where user_id=$1", [
+          c.userId,
+        ]);
+        // Free only uncommitted dates. A demoted reviewer cannot leave a
+        // weekly proposal permanently scheduled against a revoked approval.
         await db.query(
-          "update studio.paco_approvals set revoked_at=now() where user_id=$1 and revoked_at is null",
+          `with removed as (
+             delete from studio.paco_slots s using studio.paco_approvals a
+             where s.approval_id=a.id and s.frozen_at is null and a.user_id=$1
+             returning s.version_id
+           ) update studio.paco_proposals set state='ready',updated_at=now()
+             where state='scheduled' and version_id in (select version_id from removed)`,
+          [c.userId],
+        );
+        await db.query(
+          "update studio.paco_approvals set revoked_at=clock_timestamp() where user_id=$1 and revoked_at is null",
           [c.userId],
         );
         await db.query(
@@ -580,18 +643,39 @@ async function apply(
   }
   return {};
 }
-export async function execute(who: Member, c: Command): Promise<Result> {
+export async function execute(
+  who: Member,
+  c: Command,
+  now: () => Date = () => new Date(),
+  signal?: AbortSignal,
+): Promise<Result> {
+  if (c.action === "reconcileStudio") {
+    await transaction((db) => checkRole(db, who, c));
+    await reconcileStudio("app", signal ?? AbortSignal.timeout(10000));
+    return {};
+  }
+  if (c.action === "program")
+    return {
+      results: await program(who, c, now, (db) => checkRole(db, who, c)),
+    };
   let generated: Content | undefined;
   if (c.action === "generate") {
     const v = await transaction(async (db) => {
       await checkRole(db, who, c);
       return sourceVersion(db, c.versionId);
     });
-    generated = await generateContent(v.content, v.rubric, c.part, who.userId);
+    generated = await generateContent(
+      v.content,
+      v.rubric,
+      c.part,
+      who.userId,
+      v.id,
+      signal,
+    );
   }
   return transaction(async (db) => {
     await checkRole(db, who, c);
-    const result = await apply(db, who, c, generated);
+    const result = await apply(db, who, c, now, generated);
     const detail =
       c.action === "member"
         ? c.userId + " " + c.role

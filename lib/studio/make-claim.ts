@@ -3,8 +3,12 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { accounts, type Rubric, type Content, type Delivery } from "./types";
 import { captionWithTags, validateContent } from "./content";
-import { fingerprint } from "./fingerprint";
-import { rateLimit, transaction } from "./db";
+import { fingerprint, reviewFingerprint } from "./fingerprint";
+import { exactRender } from "./weekly-review";
+import { captions } from "./captions";
+import { rateLimit, transaction, StudioError } from "./db";
+import { manifestHash, pacoVoiceId } from "./kit";
+import { makeDigest } from "./make-pairing";
 import {
   authorizeClaim,
   readForm,
@@ -12,6 +16,7 @@ import {
   json,
   makeError,
   tokenHash,
+  verifyToken,
   validateSignedExport,
   parisWindow,
   lowerUuid,
@@ -38,6 +43,14 @@ type Batch = {
   fingerprint: string;
   path: string;
   sha256: string;
+  versionId: string;
+  assetId: string;
+  jobId: string;
+  userId: string;
+  reviewId: string;
+  attestation: string | null;
+  technical: Record<string, unknown>;
+  duration_ms: number;
 };
 type Target = Delivery & { eligible: boolean };
 
@@ -93,6 +106,9 @@ async function preflight(form: Form, services: MakeServices) {
         and to_regclass('studio.paco_assets') is not null
         and to_regclass('studio.paco_deliveries') is not null
         and to_regclass('studio.paco_attempts') is not null
+        and to_regclass('studio.paco_attestations') is not null
+        and to_regclass('studio.paco_decisions') is not null
+        and to_regclass('studio.paco_proposals') is not null
         and to_regclass('studio.paco_runs') is not null as schema
         from studio.paco_settings where singleton`);
     const settings = state.rows[0];
@@ -118,7 +134,8 @@ async function preflight(form: Form, services: MakeServices) {
 async function loadBatch(db: PoolClient, day: string) {
   const { rows } = await db.query<Batch>(
     `
-    select s.id,s.frozen_at,s.paused,v.content,v.fingerprint,e.rubric,a.path,a.sha256
+    select s.id,s.frozen_at,s.paused,v.content,v.fingerprint,e.rubric,a.path,a.sha256,a.duration_ms,a.technical,
+      v.id as "versionId",a.id as "assetId",p.user_id as "userId",r.id as "reviewId",j.id as "jobId",t.fingerprint as attestation
       from studio.paco_slots s
       join studio.paco_versions v on v.id=s.version_id
       join studio.paco_episodes e on e.id=v.episode_id and e.current_version_id=v.id
@@ -127,10 +144,23 @@ async function loadBatch(db: PoolClient, day: string) {
       join studio.studio_members m on m.user_id=p.user_id and m.role='admin'
       join studio.paco_assets a on a.id=p.asset_id and a.sha256=p.sha256 and a.kind='export'
         and a.technical->'ok'='true'::jsonb and a.technical->>'sha256'=a.sha256 and a.verified and not a.test_only and a.duration_ms between 3000 and 90000
-      join studio.paco_versions source on source.id=a.version_id and source.episode_id=e.id
-      join studio.paco_reviews r on r.id=p.review_id and r.version_id=v.id and r.asset_id=a.id and r.sha256=a.sha256
+        and a.version_id=v.id and a.path=v.id::text||'/'||a.id::text||'.mp4'
+      join studio.paco_reviews r on r.id=p.review_id and r.version_id=v.id and r.asset_id=a.id and r.sha256=a.sha256 and r.user_id=p.user_id
+      join studio.paco_render_jobs j on j.version_id=v.id and j.output_id=a.id and j.state='done'
+        and coalesce(a.technical->>'fingerprint',v.fingerprint)=v.fingerprint
+        and coalesce(a.technical->>'jobId',j.id::text)=j.id::text
+        and coalesce(a.technical->>'versionId',v.id::text)=v.id::text
+      left join studio.paco_attestations t on t.review_id=r.id
      where s.day=$1 and s.scheduled_at=(s.day+time '18:00') at time zone 'Europe/Paris'
-       and exists (select 1 from studio.paco_render_jobs j where j.output_id=a.id and j.state='done')
+       and ( (v.created_by is not null and t.review_id is null and not exists(select from studio.paco_proposals where version_id=v.id))
+         or (t.job_id=j.id and j.kind='render' and t.sources and t.rights and t.youtube and exists(
+           select from studio.paco_proposals q join studio.paco_decisions d on d.proposal_id=q.id
+           where q.episode_id=e.id and q.version_id=v.id and q.asset_id=a.id and q.job_id=j.id and q.state='scheduled'
+             and d.decision='approve' and d.user_id=r.user_id and d.asset_id=a.id and d.version_id=v.id and d.day=s.day
+             and d.attestations->>'reviewId'=r.id::text and d.attestations->>'fingerprint'=t.fingerprint
+         )))
+       and not exists (select from studio.paco_render_jobs x where x.version_id=v.id and
+         (x.state in ('running','queued') or x.created_at>r.created_at))
        and not exists (
           select 1 from studio.paco_slots dispatched
           join studio.paco_approvals previous on previous.id=dispatched.approval_id
@@ -236,6 +266,23 @@ async function tiktok(
   }
 }
 
+// Bind this installation to the account that requested personal review.
+// An imported file or a later administrator cannot take the weekly route.
+export function ownerApproved(
+  slot: Pick<Batch, "userId" | "technical" | "attestation">,
+  ownerHash: string | undefined,
+) {
+  return (
+    !!ownerHash &&
+    verifyToken(slot.userId, ownerHash) &&
+    !!slot.attestation &&
+    slot.technical.kit === manifestHash &&
+    slot.technical.voiceId === pacoVoiceId &&
+    slot.technical.voice === "Mon Mono - Paco" &&
+    slot.technical.outroFrames === 138
+  );
+}
+
 async function claim(form: Form, services: MakeServices) {
   if (!services.isLive()) return { action: "skip", reason: "disabled" };
   return transaction(async (db) => {
@@ -260,8 +307,7 @@ async function claim(form: Form, services: MakeServices) {
     )
       return skip("account_mismatch");
     const now = parisWindow(services.now());
-    if (form.day !== now.day || (!now.open && !now.closed))
-      return skip("outside_schedule");
+    if (form.day !== now.day || !now.open) return skip("outside_schedule");
     const settings = await db.query(
       "select enabled,paused from studio.paco_settings where singleton for share",
     );
@@ -270,9 +316,35 @@ async function claim(form: Form, services: MakeServices) {
     const slot = await loadBatch(db, form.day);
     if (!slot) return skip("no_approved_episode");
     if (slot.paused) return skip("suspended");
-    if (now.closed && !slot.frozen_at) return skip("outside_schedule");
     if (
-      validateContent(slot.content, form.day, slot.rubric).length ||
+      (process.env.PACO_MAKE_PAIRING === "enabled" ||
+        process.env.PACO_REVIEWER_SHA256 !== undefined) &&
+      !ownerApproved(slot, process.env.PACO_REVIEWER_SHA256)
+    )
+      return skip("invalid_approval");
+    const binding = {
+      versionId: slot.versionId,
+      assetId: slot.assetId,
+      jobId: slot.jobId,
+      sha256: slot.sha256,
+      contentHash: slot.fingerprint,
+    };
+    if (
+      (slot.attestation !== null &&
+        (!exactRender(binding, slot.technical) ||
+          reviewFingerprint({
+            ...binding,
+            userId: slot.userId,
+            reviewId: slot.reviewId,
+          }) !== slot.attestation)) ||
+      validateContent(
+        slot.content,
+        form.day,
+        slot.rubric,
+        services.now(),
+        slot.attestation !== null,
+      ).length ||
+      captions(slot.content.subtitles, slot.duration_ms).error ||
       fingerprint(slot.content) !== slot.fingerprint ||
       !/^[a-f0-9]{64}$/.test(slot.sha256)
     )
@@ -325,11 +397,7 @@ async function claim(form: Form, services: MakeServices) {
       return skip("export_unavailable");
     }
     const clock = parisWindow(services.now());
-    if (
-      !services.isLive() ||
-      form.day !== clock.day ||
-      (!clock.open && !(clock.closed && slot.frozen_at))
-    )
+    if (!services.isLive() || form.day !== clock.day || !clock.open)
       return skip("outside_schedule");
 
     const response: Record<string, object> = {};
@@ -376,9 +444,26 @@ async function claim(form: Form, services: MakeServices) {
   }, "make");
 }
 
+// A configured server key always takes priority. The pairing path only accepts
+// a 32-byte key, never the digest that the Studio stores.
+export async function authenticateMake(
+  req: Request,
+  env: Record<string, string | undefined> = process.env,
+  readDigest = makeDigest,
+) {
+  if (env.PACO_MAKE_KEY !== undefined || env.PACO_MAKE_PAIRING !== "enabled")
+    return authorizeClaim(req, env.PACO_MAKE_KEY);
+  const sent = req.headers.get("x-paco-key");
+  if (!sent || !/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(sent))
+    throw new StudioError("invalid_key", 401);
+  const digest = await readDigest();
+  if (!digest || !verifyToken(sent, digest))
+    throw new StudioError("invalid_key", 401);
+}
+
 export async function makeClaim(req: Request, services: MakeServices) {
   try {
-    authorizeClaim(req, process.env.PACO_MAKE_KEY);
+    await authenticateMake(req);
     const form = await readForm(req, schema);
     await rateLimit("claim", 120);
     const result =
