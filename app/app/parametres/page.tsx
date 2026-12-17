@@ -3,7 +3,7 @@ import { CookieControls } from "@/components/marketing/CookieControls";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Download, LogOut, ShieldCheck } from "lucide-react";
+import { ArrowRight, Download, LogOut, ShieldCheck } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { ProfileFields } from "@/components/ProfileFields";
 import { Reminders } from "@/components/Reminders";
@@ -278,7 +278,12 @@ export default function Settings() {
           );
         }}
       >
-        <h2>Mon profil</h2>
+        <div className="row spread">
+          <h2>Mon profil</h2>
+          <Link className="link" href="/app/suivi">
+            Mon suivi <ArrowRight aria-hidden size={18} />
+          </Link>
+        </div>
         <p>{email}</p>
         <ProfileFields profile={profile} update={set} />
         <small>

@@ -46,8 +46,7 @@ const tabs = [
   ["/app/videos", "Mes vidéos", Clapperboard],
   ["/app/progression", "Ma progression", Route],
 ] as const;
-function Navigation() {
-  const path = usePathname();
+function Navigation({ path }: { path: string }) {
   const { data } = useStudent();
   return (
     <header className="top">
@@ -134,7 +133,7 @@ function Invitation() {
   if (!guest)
     return imported ? (
       <p role="status" className="panel">
-        Ton résultat est enregistré dans ta progression.
+        Ton résultat est enregistré dans ton suivi.
       </p>
     ) : null;
   const x = exercises.find((x) => x.id === guest.exercise_id);
@@ -186,12 +185,15 @@ export function StudentProvider({
   children: React.ReactNode;
   welcome?: boolean;
 }) {
+  const path = usePathname();
+  const onRoad = path === "/app/progression";
+  const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
   const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
   // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
   useEffect(() => {
-    if (welcome) return;
+    if (welcome || onRoad) return;
     try {
       const pending = sessionStorage.getItem("monmono-import-offer");
       if (pending === initial.userId) {
@@ -204,7 +206,7 @@ export function StudentProvider({
     } catch {
       /* Le stockage navigateur est facultatif. */
     }
-  }, [welcome, initial.userId]);
+  }, [welcome, onRoad, initial.userId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
@@ -231,7 +233,7 @@ export function StudentProvider({
     };
   }, []);
   useEffect(() => {
-    if (welcome) return;
+    if (welcome || onRoad) return;
     const controller = new AbortController();
     let pending = false;
     let timer: number | undefined;
@@ -288,7 +290,7 @@ export function StudentProvider({
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [welcome, initial.userId, initial.billing.trialUntil]);
+  }, [welcome, onRoad, initial.userId, initial.billing.trialUntil]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",
@@ -366,16 +368,16 @@ export function StudentProvider({
             </form>
           </div>
         ) : (
-          <Navigation />
+          !onRoad && <Navigation path={path} />
         )}
-        <main className={welcome ? "welcome stack" : "workspace stack"}>
-          {error && (
+        <main className={onRoad ? undefined : layout}>
+          {!onRoad && error && (
             <p className="panel" role="alert">
               {error}
             </p>
           )}
-          <Invitation />
-          {welcome ? (
+          {!onRoad && <Invitation />}
+          {welcome || onRoad ? (
             children
           ) : (
             <ReminderProvider userId={current.userId} offer={offer}>

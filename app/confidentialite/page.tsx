@@ -88,15 +88,17 @@ export default function PrivacyPage() {
         <h2>Si tu dictes un message</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
-          l’effacer avant l’envoi. Quand tu choisis « Transcrire avec OpenAI »,
-          Mon Mono transmet le son à OpenAI via Vercel AI Gateway pour obtenir
-          le texte. Tu peux le corriger ou l’effacer. La transcription seule ne
-          déclenche aucune analyse.
+          l’effacer avant l’envoi. Pour le transcrire, Mon Mono envoie le son à
+          OpenAI via Vercel AI Gateway. Tu peux relire et corriger le texte ou
+          choisir « Envoyer le vocal à Paco » pour lui transmettre directement
+          la transcription avec ton éventuel brouillon.
         </p>
         <p>
-          Mon Mono ne conserve pas le fichier audio. Le texte peut rester dans
-          ton brouillon ou ton bilan. Les délais de conservation chez les
-          prestataires restent à confirmer pour ce pilote.
+          Tu peux réécouter le vocal dans la conversation jusqu’à ce que tu
+          quittes ou recharges la page. Mon Mono ne stocke pas le son sur ses
+          serveurs. Seul le texte peut rester dans ton fil, ton brouillon ou ton
+          bilan. Les délais de conservation chez les prestataires restent à
+          confirmer pour ce pilote.
         </p>
       </section>
       <section id="paco-vocal" className="panel stack">

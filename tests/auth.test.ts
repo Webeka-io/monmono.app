@@ -67,6 +67,8 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
   for (const path of [
     "/bienvenue",
     "/app/debrief",
+    "/app/progression",
+    "/app/suivi",
     "/app/entrainement/cycliste",
   ]) {
     assert.equal(internalPath(path), path);

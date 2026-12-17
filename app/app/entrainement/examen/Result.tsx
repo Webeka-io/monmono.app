@@ -97,12 +97,13 @@ export function Result({
               </p>
             )}
           </>
-        ) : (
+        ) : review.outcome === "passed" ? (
           <p>
-            {review.outcome === "passed"
-              ? "Bravo pour cette étape ! Tu peux retrouver tes bilans dans Ma progression."
-              : "Tu peux revenir ici quand tu auras reçu le résultat."}
+            Bravo pour cette étape ! Tu peux retrouver tes bilans dans{" "}
+            <Link href="/app/suivi">Mon suivi</Link>.
           </p>
+        ) : (
+          <p>Tu peux revenir ici quand tu auras reçu le résultat.</p>
         )}
         <button className="secondary" onClick={() => edit(true)}>
           Modifier mon retour

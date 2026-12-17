@@ -36,7 +36,7 @@ export default function Practice({ exercise }: { exercise: Exercise }) {
           <ActivityVideo kind="exercise" id={exercise.id} />
         )}
       </section>
-      <Link className="secondary" href="/app/progression">
+      <Link className="secondary" href="/app/suivi">
         Retour à mon suivi
       </Link>
     </div>

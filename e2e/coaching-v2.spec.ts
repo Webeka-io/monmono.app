@@ -105,7 +105,8 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByText(/prise de décision/)).toBeVisible();
     await expect(page.getByText(/Ta leçon a lieu aujourd’hui/)).toHaveCount(0);
-    await page.getByRole("link", { name: "Ma progression" }).click();
+    await page.getByRole("link", { name: "Paramètres" }).click();
+    await page.getByRole("link", { name: "Mon suivi" }).click();
     await page.locator("summary").filter({ hasText: "C2 ·" }).click();
     const row = page
       .locator("article")

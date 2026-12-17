@@ -217,7 +217,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       remaining: 0,
       offer: true,
     });
-    await page.goto(origin + "/app/progression");
+    await page.goto(origin + "/app/suivi");
     await page
       .getByRole("button", { name: /Voir mon historique complet/ })
       .click();
@@ -264,7 +264,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     await page.goto(origin + "/premium?billing=cancelled");
     await expect(
       page.getByRole("link", { name: "Reprendre mon activité" }),
-    ).toHaveAttribute("href", "/app/progression");
+    ).toHaveAttribute("href", "/app/suivi");
     await page.goto(origin + "/premium?billing=returned");
     expect(await balance()).toMatchObject({ plan: "free", remaining: 0 });
     await page.goto("about:blank");
@@ -307,7 +307,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       page.getByRole("heading", { name: "Bienvenue dans Premium !" }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Reprendre mon activité" }).click();
-    await expect(page).toHaveURL(origin + "/app/progression");
+    await expect(page).toHaveURL(origin + "/app/suivi");
     await page.goto(origin + "/app/parametres#mon-abonnement");
     const sub = page.locator("#mon-abonnement");
     await expect(

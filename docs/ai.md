@@ -33,6 +33,8 @@ Les en-têtes `x-paco-task` et `x-paco-model` donnent la tâche et le modèle de
 
 ## Garanties et limites du parcours
 
+Dans `/app/paco`, « Envoyer le vocal à Paco » lance la transcription puis envoie son texte avec le brouillon éventuel. Le navigateur garde le son en mémoire pour le réécouter dans la bulle jusqu’à la fermeture ou au rechargement du fil. Seul le texte figure dans l’historique. « Relire avant l’envoi » ou un dépassement de la limite ouvre le texte modifiable sans appeler le chat. Après une erreur du chat, réessayer la même question réutilise la transcription et l’identifiant du tour.
+
 - `lib/ai/safety.ts` contient le contrat commun de Paco. `lib/ai/prompts.ts` versionne séparément conversation, débrief, révision et oral. Les messages sont des données. Le modèle ne dispose ni d’outil, ni de permission de lecture ou d’écriture. Les requêtes sur des règles reconnues reçoivent uniquement la fiche fournie par le serveur avec son ID et l’URL du catalogue, ou une invitation à demander au moniteur. Les fiches ne peuvent être utilisées dans ce canal que durant 90 jours à compter du contrôle documentaire. Renouveler la vérification à chaque changement et avant l’expiration. Le barème de l’oral se fonde sur [l’article 28 de l’arrêté](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000045902421) contrôlé le 16 décembre 2026. La demande d’heures additionne les durées déclarées, les leçons sans durée sont signalées. En cas d’urgence signalée, le dialogue s’interrompt avec le [112](https://www.service-public.gouv.fr/particuliers/vosdroits/F33954). Voir [Sources](sources.md).
 - `lib/ai/context.ts` sélectionne le stade, la boîte, l’objectif actif, quelques faits confirmés, les trois dernières leçons et au plus six messages de la révision courante. Une correction de profil exclut les anciens messages du contexte. Supprimer le fil dans les paramètres et retirer séparément les notes validées pour les oublier. Les identifiants de compte, noms de profil et coordonnées d’authentification restent hors contexte. Un filtre réduit les données personnelles dans les textes libres. Comme la détection de conduite en cours, de règles ou de consignes indésirables, ce filtre est heuristique. N’inclure aucun nom de tiers ni donnée sensible. Évaluer les formulations adverses et les réponses réelles avant ouverture.
 - `POST /api/chat` accepte seulement un UUID de tour, le fil du compte et la question (1 200 caractères). Une clé par utilisateur, tour et rôle évite les doublons. Le serveur lit l’historique sous RLS. Les deux messages du tour sont réservés ensemble. Le flux NDJSON propose les textes par phrases contrôlées. Seul l’événement `done` confirme la réponse terminée et persistée. Après une coupure, réessayer avec le même UUID et texte. Une réponse terminée est relue sans nouveau débit. Après une interruption confirmée, préparer un nouvel envoi demande une action explicite et une nouvelle référence. Une attente de deux minutes ne garantit pas la restitution du crédit.
@@ -48,12 +50,14 @@ Les en-têtes `x-paco-task` et `x-paco-model` donnent la tâche et le modèle de
 pnpm exec tsx --test tests/ai*.test.ts
 # Avec Supabase local, Next sur le port 3000 et les clés IA absentes
 pnpm exec tsx --env-file=.env.local --test tests/ai.integration.ts
-pnpm exec playwright test e2e/ai.spec.ts e2e/ai-priority.spec.ts
+pnpm exec playwright test e2e/ai.spec.ts e2e/ai-priority.spec.ts e2e/voice-message.spec.ts
 ```
 
 Le contrôle audio génère deux flux avec FFmpeg quand il est installé. Les tests simulent un refus de permission du navigateur et une interruption de réponse fournisseur. L’intégration utilise une vraie session Supabase locale et des Route Handlers Next sans fournisseur payant. Le test Playwright crée et efface un compte pilote temporaire, vérifie les réponses sans IA et capture un signal synthétique avec le vrai MediaRecorder du navigateur. La transcription HTTP est simulée pour contrôler la révocation de l’URL du son et l’édition du texte avant analyse.
 
 Sur la prévisualisation autorisée, vérifier avec les prestataires actifs et des données de test l’accès aux modèles, les sorties structurées, la coupure réseau, les quotas et le renouvellement des fiches. Contrôler aussi le microphone sur Safari iOS et Chromium Android, la transcription française, le refus d’accès et le nettoyage des journaux.
+
+Le test des messages vocaux utilise le micro simulé de Chromium et son enregistreur natif. Il simule la transcription et le chat pour vérifier la réécoute, la reprise après erreur et la correction avant envoi.
 
 ## Références techniques
 

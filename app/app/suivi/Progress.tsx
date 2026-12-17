@@ -242,7 +242,7 @@ export default function Progression({
   const total = sessions.reduce((sum, l) => sum + (l.minutes || 0), 0);
   return (
     <>
-      <h1>Ma progression</h1>
+      <h1>Mon suivi</h1>
       <section className="panel stack">
         <h2>
           <Flag /> Prochain objectif

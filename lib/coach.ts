@@ -317,6 +317,31 @@ export function activeGoal(data: Data): Goal | null {
   return evidence(data).goal;
 }
 
+export type PracticeState = "resolved" | "active" | "unknown";
+
+/** Reuse the same pass as activeGoal and openDifficulties, without quiz results or drafts. */
+export function practiceProgress(
+  data: Data,
+): ReadonlyMap<Skill, PracticeState> {
+  const { goal, obstacles, resolved } = evidence(cleanFollowUps(data));
+  const active = new Set(obstacles.map(({ skill }) => skill));
+  if (goal) active.add(goal.skill);
+
+  const states = new Map<Skill, PracticeState>();
+  for (const skill of skillList(data.profile.gearbox)) {
+    if (skill === "stress" || skill === "examen") continue;
+    states.set(
+      skill,
+      active.has(skill)
+        ? "active"
+        : resolved.has(skill)
+          ? "resolved"
+          : "unknown",
+    );
+  }
+  return states;
+}
+
 export function exerciseFor(
   skill: Skill,
   gearbox: Gearbox,

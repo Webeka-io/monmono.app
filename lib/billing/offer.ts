@@ -44,7 +44,7 @@ export const contexts: Record<
     title: "Retrouve tes bilans et suis tes progrès depuis ta première leçon.",
     cta: "Découvrir le suivi Premium",
     alternative: "Garder mon aperçu",
-    href: "/app/progression",
+    href: "/app/suivi",
   },
   exam: {
     title: "Entraîne-toi à répondre à l’oral avec Paco.",

@@ -163,7 +163,7 @@ export default async function Objective({
         <Link href={"/app/debrief?objectif=" + id} className="secondary">
           Noter ma conduite et mon ressenti
         </Link>
-        <Link href="/app/progression" className="link">
+        <Link href="/app/suivi" className="link">
           Revoir mes leçons
         </Link>
       </section>

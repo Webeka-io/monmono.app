@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Mic, Square, Trash2 } from "lucide-react";
+import { Mic, Send, Square, Trash2 } from "lucide-react";
 import {
   PacoBalance,
   quotaReached,
@@ -36,17 +36,38 @@ type Dictation = {
   quotas: ReturnType<typeof usePacoQuotas>;
   onText: (text: string) => void;
   onActive?: (active: boolean) => void;
+  chat?: {
+    hasDraft: boolean;
+    onSend: (text: string, clip: Blob) => void;
+  };
 };
-export function Voice({ onText, onActive, quotas }: Dictation) {
+export function Voice(props: Dictation) {
   const { data, userId } = useStudent();
   if (!data.profile.ai) return null;
+  return <RecordVoice key={userId} {...props} userId={userId} />;
+}
+
+export function VoicePlayer({ clip, label }: { clip: Blob; label: string }) {
+  const playback = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    const audio = playback.current;
+    if (!audio) return;
+    const url = URL.createObjectURL(clip);
+    audio.src = url;
+    return () => {
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      URL.revokeObjectURL(url);
+    };
+  }, [clip]);
   return (
-    <RecordVoice
-      key={userId}
-      quotas={quotas}
-      onText={onText}
-      onActive={onActive}
-      userId={userId}
+    <audio
+      controls
+      controlsList="nodownload"
+      aria-label={label}
+      ref={playback}
+      className="tw:block tw:w-full"
     />
   );
 }
@@ -55,6 +76,7 @@ function RecordVoice({
   quotas,
   onText,
   onActive,
+  chat,
   userId,
 }: Dictation & { userId: string }) {
   const exhausted =
@@ -65,7 +87,6 @@ function RecordVoice({
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [clip, setClip] = useState<{ blob: Blob; id: string } | null>(null);
-  const playback = useRef<HTMLAudioElement>(null);
   const capture = useRef<Capture | null>(null);
   const controller = useRef<AbortController | null>(null);
   const transcription = useRef<AbortController | null>(null);
@@ -95,20 +116,6 @@ function RecordVoice({
       close(capture.current);
     };
   }, [userId]);
-
-  useEffect(() => {
-    if (!clip || !playback.current) return;
-    const url = URL.createObjectURL(clip.blob);
-    // The audio element only receives the object URL for its own clip.
-    const player = playback.current;
-    player.src = url;
-    return () => {
-      player.pause();
-      player.removeAttribute("src");
-      player.load();
-      URL.revokeObjectURL(url);
-    };
-  }, [clip]);
 
   function finish() {
     close(capture.current);
@@ -204,7 +211,7 @@ function RecordVoice({
     }
   }
 
-  async function send() {
+  async function transcribe(direct: boolean) {
     if (
       exhausted ||
       !clip ||
@@ -230,7 +237,8 @@ function RecordVoice({
       const reply = await res.json();
       if (signal.aborted) return;
       if (res.ok && typeof reply.text === "string" && reply.text.trim()) {
-        onText(reply.text);
+        if (direct && chat) chat.onSend(reply.text.trim(), clip.blob);
+        else onText(reply.text.trim());
         setClip(null);
       } else setError(reply.error || "Transcription indisponible.");
     } catch {
@@ -261,9 +269,11 @@ function RecordVoice({
                 À l’arrêt uniquement. Enregistre jusqu’à {limits.seconds} s (
                 {(limits.bytes / 1e6).toLocaleString("fr-FR")} Mo). À ta
                 demande, OpenAI transcrit ton vocal en français via Vercel AI
-                Gateway. Mon Mono ne garde pas le son. Les prestataires ont
-                leurs propres règles de conservation. Tu pourras corriger le
-                texte.
+                Gateway. Les prestataires ont leurs propres règles de
+                conservation.{" "}
+                {chat
+                  ? "Paco reçoit le texte. Tu peux réécouter le son jusqu’à ce que tu quittes ou recharges la page."
+                  : "Mon Mono ne garde pas le son. Tu pourras corriger le texte."}
               </p>
               <button
                 type="button"
@@ -298,29 +308,38 @@ function RecordVoice({
           )}
           {clip && (
             <>
-              <audio
-                controls
-                aria-label="Écouter mon vocal"
-                ref={playback}
-                className="tw:w-full"
-              />
+              <VoicePlayer clip={clip.blob} label="Écouter mon vocal" />
               <small>
-                La transcription utilise une dictée. Une question ou une analyse
-                demandée ensuite se décompte séparément. Tes minutes d’appel
-                restent intactes.
+                {chat
+                  ? "La transcription utilise une dictée et la réponse de Paco une question. Tes minutes d’appel restent intactes."
+                  : "La transcription utilise une dictée. Une question ou une analyse demandée ensuite se décompte séparément. Tes minutes d’appel restent intactes."}
               </small>
-              <div className="row">
+              {pending && <span role="status">Transcription…</span>}
+              <div className={chat ? "stack" : "row"}>
+                {chat && (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={pending || exhausted}
+                    onClick={() => transcribe(true)}
+                  >
+                    <Send size={16} aria-hidden />
+                    {chat.hasDraft
+                      ? "Envoyer le texte et le vocal"
+                      : "Envoyer le vocal à Paco"}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="secondary"
                   disabled={pending || exhausted}
-                  onClick={send}
+                  onClick={() => transcribe(false)}
                 >
-                  {pending ? "Transcription…" : "Transcrire avec OpenAI"}
+                  {chat ? "Relire avant l’envoi" : "Transcrire avec OpenAI"}
                 </button>
                 <button
                   type="button"
-                  className="secondary"
+                  className={chat ? "link" : "secondary"}
                   onClick={() => {
                     transcription.current?.abort();
                     transcription.current = null;
