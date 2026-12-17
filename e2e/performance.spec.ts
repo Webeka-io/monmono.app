@@ -78,18 +78,50 @@ for (const saveData of [true, false]) {
 test("Un changement de compte dans un autre onglet invalide l’espace au retour", async ({
   page,
 }) => {
-  await withStudent(page, async () => {
-    await page.goto("/app");
-    await expect(
-      page.getByRole("link", { name: "Raconter ma leçon" }),
-    ).toBeVisible();
-    const res = await page.request.post("/auth/logout", {
-      headers: { origin: localOrigin },
-      maxRedirects: 0,
+  for (const screen of ["Accueil", "Paco"]) {
+    await test.step(screen, async () => {
+      await withStudent(page, async () => {
+        await page.goto("/app");
+        const link = page.getByRole("link", { name: "Raconter ma leçon" });
+        await expect(link).toBeVisible();
+        // Le lien de l’accueil est rendu côté serveur. Exercer l’onglet déjà
+        // interactif avant de simuler la déconnexion depuis l’autre onglet.
+        await page.locator('nav a[href="/app/paco"]').click();
+        const draft = page.getByRole("textbox", {
+          name: "Message",
+          exact: true,
+        });
+        await draft.fill("Brouillon privé");
+        await expect(draft).toHaveValue("Brouillon privé");
+        if (screen === "Accueil") {
+          await page.goBack();
+          await expect(page).toHaveURL(localOrigin + "/app");
+          await expect(link).toBeVisible();
+        }
+        const res = await page.request.post("/auth/logout", {
+          headers: { origin: localOrigin },
+          maxRedirects: 0,
+        });
+        expect(res.status()).toBe(303);
+        const check = page.waitForResponse(
+          (r) =>
+            r.url() === localOrigin + "/api/billing/status" &&
+            r.request().method() === "POST",
+          { timeout: 12000 },
+        );
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        expect((await check).status()).toBe(403);
+        if (screen === "Accueil")
+          await expect(page).toHaveURL(localOrigin + "/connexion");
+        else
+          await expect(page).toHaveURL(
+            localOrigin + "/connexion?next=%2Fapp%2Fpaco",
+          );
+        await expect(draft).toHaveCount(0);
+        await expect(
+          page.locator("nav[aria-label='Espace élève']"),
+        ).toHaveCount(0);
+      });
     });
-    expect(res.status()).toBe(303);
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await expect(page).toHaveURL(localOrigin + "/connexion");
-    await expect(page.locator("nav[aria-label='Espace élève']")).toHaveCount(0);
-  });
+  }
 });
