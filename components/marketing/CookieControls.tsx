@@ -160,7 +160,10 @@ export function CookieControls({ banner = false }: { banner?: boolean }) {
             aria-describedby={description}
             onClose={() => {
               setOpen(false);
-              trigger.current?.focus({ preventScroll: true });
+              // L’événement close peut arriver après le prochain geste clavier.
+              // Respecter le nouveau focus si la personne a déjà navigué.
+              if (document.activeElement === document.body)
+                trigger.current?.focus({ preventScroll: true });
             }}
           >
             {controls}

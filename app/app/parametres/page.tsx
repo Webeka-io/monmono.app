@@ -9,6 +9,7 @@ import { ProfileFields } from "@/components/ProfileFields";
 import { Reminders } from "@/components/Reminders";
 import { forgetPush } from "@/lib/pwa-client";
 import { Memory } from "@/components/Memory";
+import { PacoChoice } from "@/components/PacoConsent";
 import { Subscription } from "./Subscription";
 import { PremiumDiscovery } from "@/components/PremiumInvite";
 import { VoicePrivacy } from "./VoicePrivacy";
@@ -34,7 +35,13 @@ function PacoStatus() {
     })
       .then(async (response) => (response.ok ? response.json() : null))
       .then((status) => {
-        if (!request.signal.aborted) setServices(status);
+        if (
+          !request.signal.aborted &&
+          aiLabels.every(
+            ([key]) => typeof status?.[key]?.configured === "boolean",
+          )
+        )
+          setServices(status);
       })
       .catch(() => {
         if (!request.signal.aborted) setServices(null);
@@ -49,8 +56,7 @@ function PacoStatus() {
             ? "Tu as autorisé les fonctions IA."
             : "Tu n’as pas autorisé les fonctions IA."}
         </strong>{" "}
-        Enregistre tes préférences pour donner ou retirer ton accord. Le bilan
-        manuel et l’autocorrection restent possibles.
+        Le bilan manuel et l’autocorrection restent possibles.
       </p>
       <details>
         <summary>Disponibilité des services de Paco</summary>
@@ -196,8 +202,9 @@ function Account() {
             Supprimer ton compte arrête immédiatement ton abonnement et ton
             accès, même s’il reste du temps payé. Cette action efface
             définitivement ton compte, tes leçons, tes résultats et tes
-            échanges. Pense à exporter tes données. Pour arrêter uniquement les
-            prochains prélèvements, va dans{" "}
+            échanges. Les pièces comptables obligatoires restent conservées
+            pendant la durée légale. Pense à exporter tes données. Pour arrêter
+            uniquement les prochains prélèvements, va dans{" "}
             <a href="#mon-abonnement">Mon abonnement</a>.
           </p>
           <label>
@@ -223,7 +230,7 @@ function Account() {
   );
 }
 export default function Settings() {
-  const { userId, email, billing, data, save, rights, busy } = useStudent();
+  const { userId, email, billing, data, save, busy } = useStudent();
   const [profile, set] = useState(data.profile);
   const [saved, notice] = useState(false);
   const status = useSearchParams().get("billing");
@@ -243,7 +250,6 @@ export default function Settings() {
         email={email}
         initial={billing}
         discovery={<PremiumDiscovery />}
-        chatLimit={rights.chatLimit}
         portalError={status === "error"}
       />
       <form
@@ -280,26 +286,17 @@ export default function Settings() {
           depuis.
         </small>
         <h2>Mes préférences</h2>
-        <label>
-          <input
-            type="checkbox"
-            checked={profile.ai}
-            onChange={(e) => set({ ...profile, ai: e.target.checked })}
-          />{" "}
-          Autoriser l’IA pour mes questions et l’analyse de mes leçons
-        </label>
-        <p className="muted">
-          OpenAI reçoit ta question ou ton récit et les extraits utiles de ton
-          suivi. La discussion inclut aussi tes derniers échanges. Pour corriger
-          une réponse libre à l’oral, Paco compare ton texte aux critères de la
-          question. Il ne note jamais le geste.
-        </p>
-        <p className="muted">
-          Si tu demandes une transcription, OpenAI reçoit ton vocal. Mon Mono
-          efface le son après traitement. Tu peux modifier le texte avant de
-          l’envoyer. Évite les noms et coordonnées.
-        </p>
-        <PacoStatus />
+        <PacoChoice
+          accepted={profile.ai}
+          onChange={(ai) => set({ ...profile, ai })}
+        />
+        {profile.ai !== data.profile.ai && (
+          <p role="status">
+            Enregistre tes préférences pour{" "}
+            {profile.ai ? "activer" : "désactiver"} l’IA.
+          </p>
+        )}
+        {profile.ai === data.profile.ai && <PacoStatus />}
         <label>
           <input
             type="checkbox"

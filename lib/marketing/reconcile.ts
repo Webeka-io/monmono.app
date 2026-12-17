@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
 import { z } from "zod";
-import { offer } from "../billing/offer";
-import { billingConfig, type BillingConfig } from "../billing/policy";
+import { catalogue } from "../billing/catalogue";
+import {
+  billingConfig,
+  offerForPrice,
+  type BillingConfig,
+} from "../billing/policy";
 import { stripeProvider } from "../billing/stripe";
 import { marker, matchesPrice, ref } from "../billing/stripe-subscription";
 import { capiConfig } from "./config";
@@ -70,12 +74,14 @@ async function evidence(
     ref(first.parent?.subscription_details?.subscription) !== subscription
   )
     return "stripe_history";
+  const term = offerForPrice(config, state.price_id);
   if (
+    !term ||
     first.status !== "paid" ||
-    first.currency !== offer.currency ||
-    first.amount_paid !== offer.cents ||
+    first.currency !== "eur" ||
+    first.amount_paid !== catalogue[term].cents ||
     first.amount_remaining !== 0 ||
-    first.total !== offer.cents ||
+    first.total !== catalogue[term].cents ||
     first.amount_paid_off_stripe ||
     first.post_payment_credit_notes_amount
   )
@@ -131,6 +137,7 @@ async function evidence(
     user,
     session: createHash("sha256").update(session.id).digest("hex"),
     invoice,
+    amount: String(first.amount_paid),
     paid_at: new Date(paid * 1000).toISOString(),
   };
 }

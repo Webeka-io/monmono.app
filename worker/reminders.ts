@@ -3,7 +3,10 @@ import type { PoolClient } from "pg";
 import { z } from "zod";
 import { authConfig } from "../app/auth/config";
 import { production, transaction } from "../lib/studio/db";
+import { fingerprint } from "../lib/studio/fingerprint";
 import { exportExists } from "../lib/studio/storage";
+import type { Content } from "../lib/studio/types";
+import { exactRender } from "../lib/studio/weekly-review";
 
 type Mail = { adminId: string; subject: string; text: string };
 type Day = {
@@ -115,19 +118,45 @@ async function due(db: PoolClient, monday: string, now: Date) {
     [monday, now],
   );
   if (!rows.length) return null;
-  const days = await db.query<Day>(
+  const days = await db.query<
+    Day & {
+      versionId: string;
+      contentHash: string;
+      content: Content | null;
+      assetId: string;
+      jobId: string;
+      technical: Record<string, unknown> | null;
+    }
+  >(
     `
-    select d.day::text,p.state,s.day is not null as occupied,a.path,a.sha256,a.test_only
+    select d.day::text,p.state,s.day is not null as occupied,a.path,a.sha256,a.test_only,
+      v.id as "versionId",v.fingerprint as "contentHash",v.content,j.id as "jobId",a.id as "assetId",a.technical
     from (select $1::date+i as day from generate_series(0,6) i) d
     left join studio.paco_slots s on s.day=d.day
     left join studio.paco_proposals p on p.day=d.day and p.monday=$1
-    left join studio.paco_episodes e on e.id=p.episode_id and e.current_version_id=p.version_id
-    left join studio.paco_render_jobs j on j.id=p.job_id and j.version_id=e.current_version_id and j.state='done'
+    left join studio.paco_episodes e on e.id=p.episode_id and e.rubric=p.rubric and e.current_version_id=p.version_id
+    left join studio.paco_versions v on v.id=e.current_version_id and v.episode_id=e.id
+    left join studio.paco_render_jobs j on j.id=p.job_id and j.version_id=v.id and j.state='done' and j.kind='render'
+      and not exists(select from studio.paco_render_jobs x where x.version_id=v.id and x.state in ('running','queued'))
     left join studio.paco_assets a on a.id=j.output_id and a.id=p.asset_id and a.version_id=j.version_id
       and a.kind='export' and a.verified and a.technical->>'ok'='true'
     order by d.day`,
     [monday],
   );
+  // Recheck the binding on both reads, including after object storage I/O.
+  // The bytes can be intact even though the reviewed script has changed.
+  for (const d of days.rows) {
+    if (
+      d.state === "ready" &&
+      (!d.sha256 ||
+        !d.content ||
+        !d.technical ||
+        d.path !== d.versionId + "/" + d.assetId + ".mp4" ||
+        fingerprint(d.content) !== d.contentHash ||
+        !exactRender({ ...d, sha256: d.sha256 }, d.technical))
+    )
+      d.path = null;
+  }
   return { days: days.rows, notifications: rows[0].notifications };
 }
 

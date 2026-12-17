@@ -1,12 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { offerName, parisTime } from "@/lib/billing/presentation";
 import { Manage } from "./Action";
 import { settings, type Details } from "./Terms";
 import s from "./premium.module.css";
 
 type Status = Pick<Details, "billing" | "activity">;
-export type Outcome = "cancelled" | "error" | "returned";
+export type Outcome = "cancelled" | "error" | "returned" | "pending";
 const login =
   "/connexion?next=" + encodeURIComponent("/premium?billing=returned");
 
@@ -81,6 +82,7 @@ export default function Return({
 
   const { billing, activity } = verified;
   const abandoned = outcome === "cancelled";
+  const inProgress = outcome === "pending" && !billing.subscribed;
   const success = outcome === "returned" && billing.active;
   const title = signIn
     ? "Reconnecte-toi pour vérifier ton paiement."
@@ -90,9 +92,11 @@ export default function Return({
         ? "Bienvenue dans Premium !"
         : abandoned
           ? "Paiement annulé"
-          : outcome === "error"
-            ? "Paiement à vérifier"
-            : "Vérification en cours";
+          : inProgress
+            ? "Paiement déjà en cours"
+            : outcome === "error"
+              ? "Paiement à vérifier"
+              : "Vérification en cours";
 
   return (
     <section className={s.result} aria-live="polite" aria-atomic="true">
@@ -111,7 +115,18 @@ export default function Return({
         <p>Un instant, on vérifie ton abonnement auprès de Stripe.</p>
       ) : success ? (
         <>
-          <p>Ton abonnement est actif. Tu peux reprendre là où tu en étais.</p>
+          <p>
+            {offerName(billing.offerCode)} est actif. Tu peux reprendre là où tu
+            en étais.
+          </p>
+          {billing.end && !billing.pending && (
+            <p>
+              {billing.cancellation
+                ? "Accès Premium jusqu’au "
+                : "Échéance le "}
+              {parisTime(billing.end)}
+            </p>
+          )}
           <Link className={s.primary} prefetch={false} href={activity}>
             Reprendre mon activité
           </Link>
@@ -123,6 +138,15 @@ export default function Return({
         <>
           {abandoned ? (
             <p>Tu as quitté le paiement. Tu peux continuer ton activité.</p>
+          ) : inProgress ? (
+            <p>
+              Si tu as déjà payé, vérifie{" "}
+              <Link prefetch={false} href={settings}>
+                ton abonnement
+              </Link>
+              . Sinon, reprends la même durée ou attends 24 heures avant de
+              changer d’offre.
+            </p>
           ) : (
             <p>
               On ne peut pas encore confirmer ce paiement. Ne paie pas à
@@ -161,7 +185,7 @@ export default function Return({
           >
             Reprendre mon activité
           </Link>
-          {abandoned &&
+          {(abandoned || inProgress) &&
             !billing.subscribed &&
             !billing.pilot &&
             billing.checkout && (

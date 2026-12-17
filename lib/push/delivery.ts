@@ -78,7 +78,8 @@ export async function readFacts(
   }
   const limits = quotaFor(plan, "exercise");
   const exerciseAvailable =
-    facts.exerciseCount < limits.daily && facts.minuteCount < limits.perMinute;
+    facts.exerciseCount < (limits.daily ?? 0) &&
+    facts.minuteCount < limits.perMinute;
   let videos: RuleInput["videos"] = [];
   if (
     facts.settings.topics.includes("video") &&

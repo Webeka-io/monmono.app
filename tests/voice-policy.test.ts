@@ -44,7 +44,7 @@ test("Vocal · aucun mode payant sans preuve de coupure, simulation locale seule
   assert.equal(realVoiceReady(), false);
   assert.equal(allowance("free"), 120);
   assert.equal(allowance("premium"), 1200);
-  assert.equal(allowance("pilot", {}), 0);
+  assert.equal(allowance("pilot", {}), 1200);
   assert.equal(allowance("pilot", { PACO_VOICE_PILOT_SECONDS: "300" }), 300);
   assert.equal(
     targetSchema.safeParse({ mode: "question", profile: "intrus" }).success,

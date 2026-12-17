@@ -1,10 +1,13 @@
+import { availability } from "@/lib/ai/costs";
 import { identity, readData } from "@/lib/server";
-import { billingOptions, publicMembership, permissions } from "@/lib/access";
+import { billingOptions, publicMembership } from "@/lib/access";
 import { gatewaySettings } from "@/lib/ai/config";
 import { audioConfig } from "@/lib/ai/audio";
 import { authorizedVoice } from "@/lib/vocal/policy";
 import { voiceBudget } from "@/lib/vocal/ledger";
-import { commerceLinks, billingConfig } from "./policy";
+import { commerceLinks, billingConfig, enabledOffers } from "./policy";
+import { quotaRules } from "./quotas";
+import type { OfferCode } from "./catalogue";
 import { currentIntent, activityFor } from "./intent";
 import { stripeProvider } from "./stripe";
 
@@ -37,13 +40,20 @@ export async function getPremiumPage() {
     billing.status = "unavailable";
   }
   const config = billingConfig();
-  if (billing.checkout && config)
-    billing.checkout = await stripeProvider(config)
-      .validatePrice()
-      .catch(() => false);
-  const free = permissions("free"),
-    full = permissions("premium");
-  const chat = !!gatewaySettings("chat") && !!full.perMinute;
+  let availableOffers: OfferCode[] = [];
+  if (billing.checkout && config) {
+    const stripe = stripeProvider(config);
+    const enabled = enabledOffers(config);
+    const valid = await Promise.all(
+      enabled.map((code) => stripe.validatePrice(code).catch(() => false)),
+    );
+    availableOffers = enabled.filter((_, index) => valid[index]);
+    billing.checkout = availableOffers.length > 0;
+  }
+  const free = quotaRules("free"),
+    full = quotaRules("premium");
+  const budget = await availability();
+  const chat = budget.text && !!gatewaySettings("chat") && !!full.perMinute;
   const video = !!(
     profile?.ready &&
     process.env.PACO_APP_ENABLED === "true" &&
@@ -55,15 +65,19 @@ export async function getPremiumPage() {
     userId,
     billing,
     context: intent.context,
+    selectedOffer: intent.offer,
+    termsVersion: config?.termsVersion,
+    availableOffers,
     activity: activityFor(
       intent,
       billing.active || billing.pilot || !!billing.trialUntil,
     ),
-    voice: authorizedVoice(userId ?? "") && !!voiceBudget(),
+    voice: budget.voice && authorizedVoice(userId ?? "") && !!voiceBudget(),
     video,
-    dictation: !!audioConfig() && !!full.transcribeLimit && !!full.perMinute,
-    chatFree: chat ? free.chatLimit : 0,
-    chatPremium: chat ? full.chatLimit : 0,
+    dictation: budget.audio && !!audioConfig() && !!full.perMinute,
+    chat,
+    analysis: budget.text && !!gatewaySettings("analysis") && !!full.perMinute,
+    limits: { free, paid: full },
     ...commerceLinks(),
     analytics: !!profile?.analytics && process.env.PILOT_ANALYTICS !== "false",
     ready: !!profile?.ready,

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Client } from "pg";
 import { z } from "zod";
 import { authConfig } from "../app/auth/config";
+import { closeStudioPools } from "../lib/studio/db";
 import { storageReady } from "../lib/studio/storage";
 import { createStudioDatabase } from "../tests/studio-database";
 import { processJob, takeJob } from "./jobs";
@@ -67,15 +68,25 @@ async function simulate() {
     await db.query(
       "update studio.paco_settings set preparation=true, notifications=false, paused=true, enabled=false",
     );
+    // Two schedulers on Friday, then resume from persistent state without
+    // retaining any pooled connection or in-memory job.
+    await Promise.all([
+      weeklyTick(friday, generate),
+      weeklyTick(friday, generate),
+    ]);
+    await closeStudioPools();
     for (let i = 0; i < 8; i++) {
       await weeklyTick(friday, generate);
       const job = await takeJob();
       if (job) console.info(job.content.topic, await processJob(job));
     }
-    await weeklyTick(sunday, generate);
+    await Promise.all([
+      weeklyTick(sunday, generate),
+      weeklyTick(sunday, generate),
+    ]);
     const proposals = (
       await db.query(`select p.day::text,p.rubric,p.state,p.reason,
-      v.content,a.path,a.duration_ms,a.sha256,a.test_only,a.srt,a.vtt,a.poster_path
+      v.content,a.path,a.duration_ms,a.sha256,a.test_only,a.srt,a.vtt,a.poster_path,a.technical
       from studio.paco_proposals p left join studio.paco_versions v on v.id=p.version_id
       left join studio.paco_assets a on a.id=p.asset_id order by p.day`)
     ).rows;
@@ -103,7 +114,22 @@ async function simulate() {
       reminders[0]?.message ?? "Aucun rappel interne",
       "· 0 créneau · 0 envoi",
     );
-    if (reminders.length !== 1 || reminders[0].ready !== 7)
+    if (
+      reminders.length !== 1 ||
+      reminders[0].ready !== 7 ||
+      proposals.length !== 7 ||
+      new Set(proposals.map((p) => p.day)).size !== 7 ||
+      new Set(proposals.map((p) => p.sha256)).size !== 7 ||
+      proposals.some(
+        (p) =>
+          p.state !== "ready" ||
+          p.technical?.ok !== true ||
+          p.sha256 !== p.technical.sha256 ||
+          !p.poster_path ||
+          !p.vtt ||
+          !p.srt,
+      )
+    )
       process.exitCode = 1;
   } finally {
     for (const fn of cleanup) await fn();

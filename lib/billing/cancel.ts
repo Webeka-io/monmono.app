@@ -5,7 +5,7 @@ import { z } from "zod";
 import { admin } from "@/lib/server";
 import { post, reply } from "@/lib/student-server";
 import { limitBilling } from "./limit";
-import { offer } from "./offer";
+import { catalogue, codes, isOffer } from "./catalogue";
 import { billingConfig, billingScope, type BillingConfig } from "./policy";
 import { stripeProvider, type Snapshot } from "./stripe";
 import {
@@ -34,7 +34,9 @@ export const changeSchema = {
   }),
   reactivate: z.strictObject({
     ...confirmation,
-    priceCents: z.literal(offer.cents),
+    priceCents: z
+      .int()
+      .refine((cents) => codes.some((code) => catalogue[code].cents === cents)),
   }),
 };
 
@@ -225,12 +227,21 @@ export async function changeRenewal(req: Request, kind: Action) {
     const db = admin();
     const { data, error } = await db
       .from("entitlements")
-      .select("subscription_id")
+      .select("subscription_id,offer_code")
       .eq("user_id", me.userId)
       .eq("stripe_mode", mode)
       .maybeSingle();
     if (error) throw Error("billing_read");
     if (!data?.subscription_id) return changed();
+    if (kind === "reactivate") {
+      const code = data.offer_code ?? "premium_1m";
+      if (
+        !isOffer(code) ||
+        !("priceCents" in me.body) ||
+        me.body.priceCents !== catalogue[code].cents
+      )
+        return changed();
+    }
     const row = await requestChange(
       db,
       me.userId,

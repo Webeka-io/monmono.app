@@ -8,8 +8,8 @@ Les deux canaux sont **désactivés par défaut**. Aucun envoi réel ni aucune a
 | ---------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Navigateur | `PageView`             | Une vue de l’accueil ou de la page publique Premium réellement affichée. Pas de vue sur les retours Stripe, pages privées, modales ou changements d’ancre |
 | Serveur    | `CompleteRegistration` | Une fois par nouveau compte après confirmation de l’adresse. Aucune valeur financière                                                                     |
-| Serveur    | `InitiateCheckout`     | Une fois par session Checkout Premium validée au départ vers Stripe. Valeur du panier de 9,99 EUR                                                         |
-| Serveur    | `Subscribe`            | Première facture réellement payée, abonnement actif et droits enregistrés. Une fois par nouvel abonné, pour le montant vérifié de 9,99 EUR                |
+| Serveur    | `InitiateCheckout`     | Une fois par session Checkout Premium validée au départ vers Stripe. Total du panier vérifié en EUR                                                         |
+| Serveur    | `Subscribe`            | Première facture réellement payée, abonnement actif et droits enregistrés. Une fois par nouvel abonné, pour le montant TTC vérifié en EUR                |
 
 Une session réutilisée conserve son contexte d’origine. La retrouver depuis un autre appareil ne déclenche aucun nouvel événement et ne lui attribue pas le paiement. Le serveur relit Stripe après la [synchronisation de facturation](billing.md). Une page de succès, un clic ou `checkout.session.completed` seul ne prouve aucun encaissement. Le rapprochement fonctionne même si l’onglet est fermé. Le contrôle croise la session d’origine, les périodes payées du compte et les factures du client Stripe. Un historique ambigu ou incomplet exclut la conversion. Aucun renouvellement, retour d’ancien abonné, remboursement, compte offert ou paiement de test ne crée une acquisition. Ne jamais additionner les valeurs du panier et de l’abonnement.
 
@@ -28,7 +28,7 @@ Une session réutilisée conserve son contexte d’origine. La retrouver depuis 
 
 ## Déploiement et arrêt
 
-Appliquer les migrations dans l’ordre en environnement isolé. `20261216001200_meta.sql` dépend des migrations Premium. Garder le schéma `marketing_private` hors Data API. La fonction `public.marketing_action` est réservée au rôle serveur. Ne pas ouvrir les ventes Stripe pour tester Meta.
+Appliquer les migrations dans l’ordre en environnement isolé. `20261216001200_meta.sql` dépend des migrations Premium. `20261217000300_invoices.sql` ajoute le contrôle du total de chaque panier et de chaque premier règlement. Les montants admissibles proviennent du catalogue mensuel, trimestriel ou semestriel, sans conversion en moyenne mensuelle. Le rapprochement conserve une association au canal Meta uniquement en présence d’un clic et d’un consentement vérifié. Le retrait, l’expiration et l’effacement du compte suppriment la possibilité de rattacher cette conversion au canal. Le tableau de bord utilise alors « Non attribué ». Garder le schéma `marketing_private` hors Data API. La fonction `public.marketing_action` est réservée au rôle serveur. Ne pas ouvrir les ventes Stripe pour tester Meta.
 
 Dans Vercel, réserver les réglages suivants à **Production**, puis redéployer le projet concerné et actualiser l’environnement du processus d’exploitation. Le serveur vérifie `VERCEL`, `VERCEL_ENV`, `SUPABASE_ENV`, l’origine `APP_URL=https://www.monmono.app` et le projet Supabase de production. Les environnements locaux et les previews restent exclus.
 

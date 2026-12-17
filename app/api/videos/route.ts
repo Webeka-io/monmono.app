@@ -44,7 +44,9 @@ export async function POST(req: Request) {
       reserveUsage(me.userId, user.plan, "exercise"),
     );
     return reply(
-      me.body.action === "play" || me.body.action === "answer"
+      me.body.action === "play" ||
+        me.body.action === "answer" ||
+        me.body.action === "retry"
         ? view
         : { ok: true },
     );

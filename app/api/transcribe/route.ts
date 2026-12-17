@@ -1,9 +1,11 @@
+import { availability } from "@/lib/ai/costs";
+import { withUsageBudget } from "@/lib/ai/coach-budget";
 import { z } from "zod";
 import { proofHeaders, ProviderIssue } from "@/lib/ai/issues";
 import { audioConfig, inspectAudio, transcribe } from "@/lib/ai/audio";
 import { authorized, consent, failure, json, reserve } from "@/lib/ai/server";
 import { boundedBody, InvalidInput } from "@/lib/ai/request";
-import { getPlan } from "@/lib/access";
+import { getPlan, permissions } from "@/lib/access";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -11,10 +13,13 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   return authorized(req, async (account) => {
     const config = audioConfig();
+    const rights = permissions(await getPlan(account.userId));
     if (
       !(await consent(account)) ||
-      (await getPlan(account.userId)) === "free" ||
-      !config
+      !rights.voice ||
+      !rights.perMinute ||
+      !config ||
+      !(await availability()).audio
     ) {
       return failure("Transcription indisponible. Tu peux écrire ton récit.");
     }
@@ -40,29 +45,33 @@ export async function POST(req: Request) {
       .nullable()
       .safeParse(req.headers.get("x-paco-request"));
     if (!requestId.success) throw new InvalidInput();
+    const body = await boundedBody(
+      req,
+      config.limits.bytes + 8192,
+      "multipart/form-data",
+    );
+    const audio = await body
+      .formData()
+      .then((form) => {
+        const file = form.get("audio");
+        if (!(file instanceof File) || [...form].length !== 1)
+          throw new InvalidInput();
+        return inspectAudio(file, config.limits);
+      })
+      .catch(() => null);
+    if (!audio) throw new InvalidInput();
     const usage = await reserve(
       account.userId,
       "transcribe",
       requestId.data ?? undefined,
+      new Uint8Array(await audio.data.arrayBuffer()),
     );
     try {
-      const body = await boundedBody(
-        req,
-        config.limits.bytes + 8192,
-        "multipart/form-data",
-      );
-      const audio = await body
-        .formData()
-        .then((form) => {
-          const file = form.get("audio");
-          if (!(file instanceof File) || [...form].length !== 1)
-            throw new InvalidInput();
-          return inspectAudio(file, config.limits);
-        })
-        .catch(() => null);
-      if (!audio) throw new InvalidInput();
       if (!(await consent(account))) throw new InvalidInput();
-      const text = await transcribe(audio, config, req.signal);
+      const text = await withUsageBudget(usage, () =>
+        transcribe(audio, config, req.signal),
+      );
+      req.signal.throwIfAborted();
       await usage.commit(Math.ceil(audio.duration));
       return json({ text }, 200, proofHeaders("transcribe", config.model));
     } catch (e) {

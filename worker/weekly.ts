@@ -44,7 +44,11 @@ type Seed = {
   fingerprint: string;
   content: Content;
 };
-type Work = Proposal & { lease_token: string; seed?: Content };
+type Work = Proposal & {
+  lease_token: string;
+  revisions: number;
+  seed?: Content;
+};
 const worker = <T>(fn: (db: PoolClient) => Promise<T>) =>
   transaction(fn, "worker");
 
@@ -109,7 +113,7 @@ async function reconcile(now: Date) {
       (
         await db.query(`
  select p.id,p.job_id,j.state,j.error,a.id as asset_id,a.path,a.sha256,a.test_only,
- a.technical, v.fingerprint as "contentHash", v.id as "versionId",a.id as "assetId",p.job_id as "jobId",
+ a.technical,v.content,v.fingerprint as "contentHash", v.id as "versionId",a.id as "assetId",p.job_id as "jobId",
  a.verified and a.kind='export' and a.technical->>'ok'='true' and e.current_version_id=p.version_id
  and a.version_id=j.version_id and a.version_id=p.version_id and j.kind='render' as valid
  from studio.paco_proposals p join studio.paco_render_jobs j on j.id=p.job_id
@@ -121,6 +125,8 @@ async function reconcile(now: Date) {
   for (const r of renders) {
     const ok =
       r.valid &&
+      r.path === r.versionId + "/" + r.assetId + ".mp4" &&
+      fingerprint(r.content) === r.contentHash &&
       exactRender(r, r.technical) &&
       (!r.test_only || process.env.SUPABASE_ENV === "local") &&
       (await exportExists(r.path, r.sha256));
@@ -177,7 +183,9 @@ async function claim(now: Date) {
  lease_token=gen_random_uuid(),lease_until=$1::timestamptz+interval '10 minutes',updated_at=$1
  where id=(select id from studio.paco_proposals where state='queued' and next_try<=$1 and attempts<3
  and not exists(select from studio.paco_proposals where state='writing') order by day limit 1 for update skip locked)
- returning *,day::text as day`,
+ returning *,day::text as day,
+   (select count(*)::int from studio.paco_decisions d where d.proposal_id=paco_proposals.id
+       and d.decision in ('correct','reject')) as revisions`,
       [now],
     );
     if (!work) return { clock };
@@ -203,15 +211,23 @@ async function claim(now: Date) {
     return { clock, work, history };
   });
 }
+async function checkWriter(db: PoolClient, w: Work, now: Date) {
+  const { rowCount } = await db.query(
+    `select 1 from studio.paco_proposals p cross join studio.paco_settings s
+      where p.id=$1 and p.state='writing' and p.lease_token=$2 and p.lease_until>$3
+        and (p.day+time '18:00') at time zone 'Europe/Paris'>$3 and s.singleton and s.preparation
+        and not exists(select from studio.paco_slots where day=p.day)
+      for update of p for share of s`,
+    [w.id, w.lease_token, now],
+  );
+  if (!rowCount)
+    throw new StudioError(
+      "Rédaction suspendue. Vérifiez la préparation, le bail et la date proposée.",
+    );
+}
 async function enqueue(w: Work, c: Content, model: string, now: Date) {
   await worker(async (db) => {
-    const leased = await db.query(
-      `select 1 from studio.paco_proposals p where id=$1 and state='writing' and lease_token=$2
- and not exists(select from studio.paco_slots where day=p.day)
- and exists(select from studio.paco_settings where preparation) for update`,
-      [w.id, w.lease_token],
-    );
-    if (!leased.rowCount) return;
+    await checkWriter(db, w, now);
     let episodeId = w.episode_id,
       revision = 1;
     if (episodeId) {
@@ -279,12 +295,20 @@ export async function weeklyTick(
   generate: typeof generateEpisode = generateEpisode,
   capture?: Parameters<typeof remind>[2],
 ) {
+  const started = Date.now();
+  const current = () =>
+    new Date(now.getTime() + Math.max(0, Date.now() - started));
   await reconcile(now);
   const { clock, work: w, history } = await claim(now);
   if (clock.reminder) await remind(clock.monday, now, capture);
   if (!w) return;
   try {
     if (generate === generateEpisode) await productionChecks(false);
+    // A correction or replacement restarts the retry counter. Bind its
+    // provider keys to the durable human decision sequence, while keeping
+    // the same aggregate label and preserving original request keys.
+    const revision = w.revisions ? "/revision-" + w.revisions : "";
+    const scope = "week/" + w.id + revision + "/" + w.attempts;
     const result = await generate({
       day: w.day,
       rubric: w.rubric,
@@ -292,7 +316,7 @@ export async function weeklyTick(
       seed: w.attempts === 1 || w.instruction ? w.seed : undefined,
       correction: w.instruction || undefined,
       history: history ?? [],
-      ...billing("week/" + w.id + "/" + w.attempts),
+      ...billing(scope, undefined, (db) => checkWriter(db, w, current())),
       signal: AbortSignal.timeout(480000),
     });
     const c = contentSchema.parse(result.content);
@@ -304,7 +328,7 @@ export async function weeklyTick(
       throw new StudioError("Preuves de travail invalides.");
     const [error] = validatePrivateContent(c, w.day, w.rubric, now);
     if (error) throw new AstraTopicError(error);
-    await enqueue(w, c, result.model, now);
+    await enqueue(w, c, result.model, current());
   } catch (error) {
     const retry = error instanceof AstraTopicError && w.attempts < 3;
     const reason =

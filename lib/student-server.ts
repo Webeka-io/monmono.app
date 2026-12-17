@@ -52,6 +52,19 @@ export async function bootstrap(welcome = false) {
     .order("created_at", { ascending: false })
     .limit(rights.fullHistory ? 1000 : 1);
   if (error) throw Error("ATTEMPTS_READ");
+  let previewFiles: string[] | undefined;
+  if (
+    process.env.PACO_RECAP_LOCAL_DIR &&
+    process.env.SUPABASE_ENV === "local" &&
+    !process.env.VERCEL
+  ) {
+    const { authorize } = await import("./studio/admin");
+    const reviewer = await authorize(undefined, true).catch(() => null);
+    if (reviewer?.userId === userId) {
+      const { recapIndex } = await import("./library/recap-preview");
+      previewFiles = (await recapIndex().catch(() => [])).map((x) => x.file);
+    }
+  }
   return {
     userId,
     email,
@@ -61,6 +74,7 @@ export async function bootstrap(welcome = false) {
     attempts,
     rights,
     billing,
+    ...(previewFiles?.length && { previewFiles }),
     voiceEnabled: voiceMode() !== "off",
   };
 }

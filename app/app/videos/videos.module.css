@@ -60,12 +60,10 @@ h1.videoTitle {
   border-radius: 20px;
   text-decoration: none;
 }
-.card img,
 .feature img {
   background: var(--cyan);
   border-radius: 12px;
 }
-.card > span,
 .feature > span {
   display: grid;
   gap: 0.3rem;
@@ -95,4 +93,274 @@ h1.videoTitle {
   font-size: clamp(1.2rem, 4vw, 1.8rem);
   font-style: italic;
   letter-spacing: -0.04em;
+}
+
+.banner,
+.resume,
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.banner {
+  border-radius: 22px;
+  background: var(--cyan);
+  overflow: hidden;
+  padding: 0 clamp(16px, 4vw, 36px);
+}
+.banner div {
+  padding-block: 20px;
+}
+.banner p {
+  font-size: 0.96rem;
+  margin-top: 5px;
+}
+.banner img {
+  align-self: flex-end;
+  padding-top: 6px;
+  height: 124px;
+  width: 125px;
+  object-position: center bottom;
+}
+.stats {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #41536f;
+}
+.explore,
+.empty {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: clamp(14px, 3vw, 23px);
+  display: grid;
+  gap: 16px;
+}
+.empty {
+  justify-items: start;
+}
+.filters {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: 12px;
+}
+.explore label {
+  font-size: 0.9rem;
+}
+.explore select {
+  text-overflow: ellipsis;
+}
+.quick {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.quick button,
+.explore .clear,
+.sectionTitle button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.quick button {
+  background: #f3f6f9;
+  border-radius: 22px;
+  padding: 7px;
+  border: 1px solid transparent;
+  line-height: 1.22;
+}
+.quick button:hover,
+.card:hover {
+  border-color: var(--navy);
+}
+.quick button[aria-pressed="true"] {
+  background: var(--navy);
+  color: white;
+}
+.explore .clear {
+  justify-self: start;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.resume {
+  background: var(--navy);
+  color: white;
+  justify-content: flex-start;
+  border-radius: 18px;
+  padding: 16px;
+  text-decoration: none;
+}
+.resume:hover {
+  color: var(--cyan);
+}
+.resume span,
+.card .info {
+  display: grid;
+  gap: 4px;
+}
+.resume svg {
+  color: var(--cyan);
+}
+.sectionTitle h2 {
+  scroll-margin-top: 100px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sectionTitle h2 svg {
+  margin: 0;
+  color: var(--navy);
+}
+.sectionTitle span,
+.sectionTitle button {
+  flex-shrink: 0;
+  color: #3e516b;
+  font-size: 0.9rem;
+}
+.sectionTitle button {
+  min-width: 44px;
+  gap: 2px;
+  border-radius: 22px;
+}
+.sectionTitle button:hover {
+  background: #daf6ff;
+}
+.topic {
+  display: grid;
+  gap: 8px;
+}
+.topic h2 {
+  font-size: clamp(1.11rem, 2.4vw, 1.3rem);
+}
+.topic:first-of-type {
+  margin-top: 5px;
+}
+.grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.card {
+  gap: 13px;
+  border-radius: 18px;
+  padding: 10px;
+  box-shadow: 0 2px #0914360b;
+}
+.card .info {
+  flex: 1;
+}
+.info small {
+  font-size: 0.84rem;
+  line-height: 1.3;
+  color: #435370;
+}
+.info small:first-child {
+  font-weight: bold;
+  color: #175379;
+}
+.info strong {
+  letter-spacing: -0.025em;
+}
+.card .poster {
+  width: 75px;
+  flex-shrink: 0;
+  align-self: stretch;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--cyan);
+  position: relative;
+  min-height: 102px;
+  display: block;
+}
+.poster img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster img[src*="paco-conseil"] {
+  object-position: center bottom;
+  object-fit: cover;
+}
+.poster span {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  border-radius: 6px;
+  color: white;
+  background: var(--navy);
+  padding: 1px 5px;
+  font-weight: bold;
+  font-size: 0.75rem;
+}
+.card .play {
+  margin-right: 4px;
+}
+@media (max-width: 680px) {
+  .filters,
+  .quick {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters label:first-child {
+    grid-column: 1/-1;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+  }
+  .banner img {
+    width: 27%;
+    height: 109px;
+  }
+  .banner p {
+    font-size: 0.88rem;
+  }
+  .filters {
+    gap: 9px;
+  }
+  .explore select {
+    padding: 8px;
+    font-size: 0.98rem;
+  }
+  .quick button {
+    font-size: 0.85rem;
+  }
+  .feature {
+    padding: 12px;
+  }
+  .feature img {
+    max-width: 32%;
+    height: auto;
+  }
+  .topic h2 {
+    font-size: 1.1rem;
+  }
+  .card strong {
+    font-size: 0.98rem;
+  }
+  .card .poster {
+    width: 64px;
+    min-height: 93px;
+  }
+}
+@media (max-width: 360px) {
+  .card {
+    gap: 10px;
+  }
+  .card .play {
+    display: none;
+  }
+  .quick button {
+    font-size: 0.82rem;
+  }
+  .feature {
+    font-size: 0.9rem;
+  }
+  .stats {
+    font-size: 0.85rem;
+  }
 }

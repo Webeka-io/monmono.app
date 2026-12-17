@@ -141,10 +141,12 @@ test("Mes vidéos · isolement, reprise, quota unique, retrait et historique", a
     const seenForPush = async () =>
       (await eligibleVideos(user.userId, user.plan, user.profile))[0].seen;
     assert.equal(await seenForPush(), false);
-    for (const plan of ["free"] as const)
-      await assert.rejects(videoMedia({ ...user, plan }, ref, "question"), {
-        status: 403,
-      });
+    const free = { ...user, plan: "free" as const };
+    assert.ok((await videoMedia(free, ref, "question")).sha256);
+    await assert.rejects(
+      videoAction(free, { action: "retry", choice: 0, ...ref }, reserve),
+      { status: 403 },
+    );
     for (const part of ["correction", "master", "poster"] as const)
       await assert.rejects(videoMedia(user, ref, part), { status: 403 });
     assert.ok((await videoMedia(user, ref, "question")).sha256);
@@ -186,6 +188,22 @@ test("Mes vidéos · isolement, reprise, quota unique, retrait et historique", a
       { status: 403 },
     );
     await assert.rejects(videoAction(user, watch, reserve), { status: 403 });
+    assert.equal(
+      (await videoAction(free, { action: "retry", ...ref }, reserve)).part,
+      "question",
+    );
+    assert.ok((await videoMedia(free, ref, "question")).sha256);
+    assert.equal(
+      (await videoAction(free, { action: "retry", ...ref, choice: 0 }, reserve))
+        .result?.correct,
+      false,
+    );
+    assert.equal(
+      (await videoAction(free, { action: "play", ...ref }, reserve)).result
+        ?.correct,
+      true,
+    );
+    assert.equal(billed, 1);
     assert.ok((await videoMedia(user, ref, "correction")).sha256);
     await assert.rejects(videoMedia(other, ref, "correction"), { status: 403 });
     await videoAction(
@@ -321,6 +339,28 @@ test("Mes vidéos · douze défis en base, tous les choix après 30 s sans corre
         assert.equal(billed, ++expected);
       }
     }
+    const free = { ...students[0], plan: "free" as const };
+    const today = await videoCatalogue(free);
+    assert.equal(today.videos.length, 1);
+    const blocked = (await videoCatalogue(students[0])).videos.find(
+      (v) => v.id !== today.videos[0].id,
+    )!;
+    await assert.rejects(videoMedia(free, blocked, "question"), {
+      status: 403,
+    });
+    await assert.rejects(
+      videoAction(
+        free,
+        { action: "play", id: blocked.id, version: blocked.version },
+        reserve,
+      ),
+      { status: 403 },
+    );
+    t.mock.timers.tick(86400000);
+    assert.notEqual(
+      (await videoCatalogue(free)).videos[0].id,
+      today.videos[0].id,
+    );
     const { rows } = await db.query(
       "select count(*)::int attempts, count(*) filter(where correct)::int successes from studio.paco_video_progress",
     );

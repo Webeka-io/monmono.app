@@ -50,6 +50,7 @@ import { Dashboard, Calendar, Library } from "./Dashboard";
 import { Editor, Preview, ApprovalQueue } from "./Editor";
 import { Deliveries, Stats, SettingsPanel } from "./Operations";
 import { Week } from "./Week";
+import { RecapGallery, type PreviewCard } from "./RecapGallery";
 import { Classroom } from "./Classroom";
 import "./studio.css";
 import "./week.css";
@@ -74,7 +75,13 @@ type Popup =
   | { kind: "schedule"; version?: Version; day?: string };
 type Notice = { text: string; error: boolean };
 
-export default function Studio({ initial }: { initial: Snapshot }) {
+export default function Studio({
+  initial,
+  previews = [],
+}: {
+  initial: Snapshot;
+  previews?: PreviewCard[];
+}) {
   const params = useSearchParams();
   const [s, set] = useState(initial);
   const [page, show] = useState<Area>(() =>
@@ -569,7 +576,12 @@ export default function Studio({ initial }: { initial: Snapshot }) {
                 monday={params.get("semaine")}
               />
             )}
-            {page === "classroom" && admin && <Classroom />}
+            {page === "classroom" && admin && (
+              <>
+                {!!previews.length && <RecapGallery items={previews} />}
+                <Classroom />
+              </>
+            )}
             {page === "home" && <Dashboard plan={startPlan} />}
             {page === "episodes" && <Library plan={startPlan} />}
             {page === "calendar" && (

@@ -11,8 +11,23 @@ function excerpt(text: string) {
   return redact(text).slice(0, 240);
 }
 
-export function context(data: Data, revision: number, messages: Message[]) {
+export function context(
+  data: Data,
+  revision: number,
+  messages: Message[],
+  personalized = true,
+) {
   const { stage, gearbox } = data.profile;
+  if (!personalized)
+    return {
+      stage,
+      gearbox,
+      dernierObjectif: null,
+      difficultés: [],
+      faits: [],
+      leçons: [],
+      échanges: [],
+    };
   const goal = activeGoal(data);
   return {
     stage,

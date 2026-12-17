@@ -111,8 +111,7 @@ test("Mes vidéos · question isolée, lecture mobile, reprise et retrait", asyn
           .update(await readFile(filename))
           .digest("hex");
       }
-      const model = "gpt-6.3-astra",
-        hash = libraryFingerprint(d, media, model);
+      const model = "gpt-6.3-astra";
       const student = emptyData();
       student.profile.ready = true;
       student.profile.gearbox = "auto";
@@ -132,28 +131,47 @@ test("Mes vidéos · question isolée, lecture mobile, reprise et retrait", asyn
         "insert into studio.studio_members(user_id,role) values($1,'admin')",
         [author],
       );
-      await db.query(
-        "insert into studio.paco_library_items(id,collection_id,brief,priority) values($1,$2,$3,1)",
-        [brief.id, collectionId, brief],
-      );
-      await db.query(
-        "insert into studio.paco_library_versions(id,episode_id,revision,dossier,model,media,test_only,fingerprint) values($1,$2,1,$3,$4,$5,false,$6)",
-        [version, brief.id, d, model, media, hash],
-      );
-      const {
-        rows: [review],
-      } = await db.query(
-        "insert into studio.paco_library_reviews(user_id,version_id,fingerprint,sources,scene,rights) values($1,$2,$3,true,true,true) returning id",
-        [author, version, hash],
-      );
-      await db.query(
-        "insert into studio.paco_library_decisions(user_id,version_id,decision,review_id) values($1,$2,'approve',$3)",
-        [author, version, review.id],
-      );
-      await db.query(
-        "update studio.paco_library_items set current_id=$1,published_id=$1,published_at=now(),state='approved' where id=$2",
-        [version, brief.id],
-      );
+      async function allow(
+        brief: (typeof catalogue)[number],
+        version: string,
+        media: ReturnType<typeof testMedia>,
+        d: ReturnType<typeof testDossier>,
+      ) {
+        const hash = libraryFingerprint(d, media, model);
+        await db.query(
+          "insert into studio.paco_library_items(id,collection_id,brief,priority) values($1,$2,$3,1)",
+          [brief.id, collectionId, brief],
+        );
+        await db.query(
+          "insert into studio.paco_library_versions(id,episode_id,revision,dossier,model,media,test_only,fingerprint) values($1,$2,1,$3,$4,$5,false,$6)",
+          [version, brief.id, d, model, media, hash],
+        );
+        const {
+          rows: [review],
+        } = await db.query(
+          "insert into studio.paco_library_reviews(user_id,version_id,fingerprint,sources,scene,rights) values($1,$2,$3,true,true,true) returning id",
+          [author, version, hash],
+        );
+        await db.query(
+          "insert into studio.paco_library_decisions(user_id,version_id,decision,review_id) values($1,$2,'approve',$3)",
+          [author, version, review.id],
+        );
+        await db.query(
+          "update studio.paco_library_items set current_id=$1,published_id=$1,published_at=now(),state='approved' where id=$2",
+          [version, brief.id],
+        );
+      }
+      await allow(brief, version, media, d);
+      for (const other of [
+        catalogue[7],
+        catalogue[8],
+        catalogue[10],
+        catalogue[11],
+      ]) {
+        const id = randomUUID(),
+          dossier = testDossier(other);
+        await allow(other, id, testMedia(dossier, id), dossier);
+      }
       await db.query("update studio.paco_library set enabled=true");
       const src =
         url + "/api/videos?id=" + brief.id + "&version=" + version + "&part=";
@@ -174,8 +192,58 @@ test("Mes vidéos · question isolée, lecture mobile, reprise et retrait", asyn
       expect(session.ok()).toBe(true);
       for (const part of ["correction", "master", "poster"])
         expect((await page.request.get(src + part)).status()).toBe(403);
-      await page.goto(url + "/app/videos");
-      await page.getByRole("link", { name: /piéton se rapproche/ }).click();
+      await page.goto(url + "/app/videos?theme=priorites");
+      const theme = page.getByRole("combobox", { name: "Thème", exact: true });
+      await expect(theme).toHaveValue("priorites");
+      await expect(
+        page.getByRole("heading", { name: "Priorités et intersections" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: /piéton se rapproche/ }),
+      ).toHaveCount(0);
+      await page
+        .getByRole("combobox", { name: "Format" })
+        .selectOption("examen");
+      await expect(page).toHaveURL(/theme=priorites&format=examen/);
+      await expect(
+        page.getByText("Aucune vidéo disponible avec ces filtres."),
+      ).toBeVisible();
+      await page
+        .getByRole("button", { name: "Voir toutes mes vidéos" })
+        .click();
+      await expect(page).toHaveURL(url + "/app/videos");
+      for (const width of [320, 1366, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await expect(
+          page.getByRole("heading", { name: "Contrôles et angles morts" }),
+        ).toBeVisible();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          window.scrollTo(0, 0);
+        });
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+        if (process.env.PACO_CAPTURE === "true" && width > 320)
+          await page.screenshot({
+            path: test.info().outputPath("videos-themes-" + width + ".png"),
+            fullPage: true,
+          });
+      }
+      await theme.selectOption("anticipation");
+      await page.getByRole("button", { name: "À découvrir" }).click();
+      await expect(page).toHaveURL(/theme=anticipation&suivi=nouveau/);
+      const card = page.getByRole("link", { name: /piéton se rapproche/ });
+      const target =
+        "/app/videos?id=paco-app-10&theme=anticipation&suivi=nouveau";
+      await expect(card).toHaveAttribute("href", target);
+      await card.click();
+      await expect(page).toHaveURL(url + target);
+      await expect(
+        page
+          .locator("main")
+          .getByRole("link", { name: "Mes vidéos", exact: true }),
+      ).toHaveAttribute("href", "/app/videos?theme=anticipation&suivi=nouveau");
       const video = page.locator("video");
       await expect(video).toHaveAttribute("src", /part=question/);
       await video.evaluate(async (v: HTMLVideoElement) => {

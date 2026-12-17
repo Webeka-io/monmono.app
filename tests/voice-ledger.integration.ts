@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { prepareQuotas, migrateQuotas } from "./quota-fixtures";
 import { Pool } from "pg";
 import { createStudioDatabase } from "./studio-database";
 import {
@@ -19,9 +19,8 @@ test("Paco Vocal · secondes, réservations, alertes et rapprochement sur une ba
   await createStudioDatabase(t);
   const db = new Pool({ connectionString: process.env.PACO_DATABASE_URL });
   try {
-    await db.query(
-      readFileSync("supabase/migrations/20261216000700_voice.sql", "utf8"),
-    );
+    await prepareQuotas(db);
+    await migrateQuotas(db);
     const query = async (q: string, args: unknown[] = []) =>
       (await db.query(q, args)).rows;
     const one = async (q: string, args: unknown[] = []) =>
@@ -208,6 +207,16 @@ test("Paco Vocal · secondes, réservations, alertes et rapprochement sur une ba
       (await reserve(a, free, { ...budget, perSecond: 0 })).error,
       "budget",
     );
+    const pilot: Credit = { plan: "pilot", limit: 1200 };
+    assert.equal((await call(a, pilot, 11)).remaining, 1189);
+    assert.equal(
+      (await reserve(a, { ...free, limit: 121 })).error,
+      "forbidden",
+    );
+    assert.equal(
+      (await reserve(a, { ...pilot, limit: 1201 })).error,
+      "forbidden",
+    );
     assert.equal((await call(a, free, 0)).remaining, 120);
     assert.equal((await call(a, free, 45)).remaining, 75);
     assert.equal((await call(a, free, 75)).remaining, 0);
@@ -250,6 +259,7 @@ test("Paco Vocal · secondes, réservations, alertes et rapprochement sur une ba
     now = Date.parse("2031-02-28T22:59:49Z");
     assert.equal((await read(c, premium)).maxSeconds, 11);
     tick(12);
+    assert.equal((await read(a, pilot)).remaining, 1200);
     assert.equal((await reserve(a)).error, "quota");
     assert.equal((await reserve(b, premium)).error, "quota");
     assert.equal((await read(c, premium)).remaining, 1188);

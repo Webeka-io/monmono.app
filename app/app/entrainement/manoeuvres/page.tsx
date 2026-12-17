@@ -1,3 +1,4 @@
+import { ActivityVideo } from "@/components/ActivityVideo";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { frenchDate } from "@/lib/model";
@@ -114,6 +115,7 @@ export default async function Manoeuvres({
           <b>À demander à ton moniteur</b>« {card.avecMonMoniteur} »
         </p>
         <Sources urls={[card.source]} />
+        <ActivityVideo kind="manoeuvre" id={card.id} />
       </section>
       <Practice
         key={card.id}

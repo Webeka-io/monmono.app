@@ -1,5 +1,5 @@
+import { withUsageBudget } from "@/lib/ai/coach-budget";
 import { context } from "@/lib/ai/context";
-import { getPlan } from "@/lib/access";
 import { suggestions } from "@/lib/ai/catalogue";
 import { proofHeaders } from "@/lib/ai/issues";
 import { resolveGateway } from "@/lib/ai/config";
@@ -22,24 +22,31 @@ export async function POST(req: Request) {
     const caution = guard(text + " " + (clarification || ""));
     if (caution?.stop || caution?.rejected) return failure(caution.text, 422);
     const config = resolveGateway("analysis");
-    const usage = await reserve(userId, "analysis", input.data.requestId);
+    const usage = await reserve(
+      userId,
+      "analysis",
+      input.data.requestId,
+      JSON.stringify([input.data.lessonId, text, clarification ?? ""]),
+    );
     try {
-      const ctx = context(snapshot.data, snapshot.revision, []);
+      const ctx = context(
+        snapshot.data,
+        snapshot.revision,
+        [],
+        usage.plan !== "free",
+      );
       const catalogue = await suggestions(
         account,
-        await getPlan(userId),
+        usage.plan,
         snapshot.data,
         text + " " + (clarification || ""),
       );
       if ((await consent(account))?.revision !== snapshot.revision)
         throw new InvalidInput();
-      const { analysis, tokens } = await analyze(
-        ctx,
-        text,
-        clarification,
-        req.signal,
-        catalogue,
+      const { analysis, tokens } = await withUsageBudget(usage, () =>
+        analyze(ctx, text, clarification, req.signal, catalogue),
       );
+      req.signal.throwIfAborted();
       await usage.commit(tokens);
       return json(analysis, 200, proofHeaders("analysis", config.model));
     } catch (error) {

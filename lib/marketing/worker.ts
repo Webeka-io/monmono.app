@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { offer } from "../billing/offer";
+import { codes, catalogue } from "../billing/catalogue";
 import {
   canonical,
   capiConfig,
@@ -9,11 +9,7 @@ import {
 } from "./config";
 
 const maxAge = 6 * 86400; // Keep a day's margin on Meta's seven-day limit.
-// The v2 queue admits only a verified checkout or an invoice with amount_paid
-// exactly 999 EUR cents. It does not store a price per event. Stop dispatch
-// if the catalogue changes until a new queue contract preserves that evidence.
-const paidCents = 999;
-const currency = "eur";
+const allowed = new Set(codes.map((c) => catalogue[c].cents));
 const maxClaims = 25;
 const maxAttempts = 5;
 const lease = z.object({ id: z.uuidv4(), lease: z.uuidv4() });
@@ -26,6 +22,7 @@ const conversion = lease
       "Subscribe",
     ]),
     event_time: z.int().positive(),
+    amount: z.int().positive().optional(),
     url: z.enum(["/", "/premium"]),
     ua: z.string().regex(uaPattern),
     fbc: z.string().regex(fbcPattern).optional(),
@@ -39,7 +36,9 @@ const conversion = lease
       !!(row.fbc || row.fbp) &&
       row.ua.trim().length > 0 &&
       !/\bstripe\b/i.test(row.ua) &&
-      (row.event_name === "CompleteRegistration" || row.url === "/premium"),
+      (row.event_name === "CompleteRegistration"
+        ? row.amount === undefined
+        : row.url === "/premium" && allowed.has(row.amount ?? 0)),
   );
 type Conversion = z.infer<typeof conversion>;
 type Transport = (url: string, options: RequestInit) => Promise<Response>;
@@ -52,14 +51,14 @@ type Credentials = NonNullable<ReturnType<typeof capiConfig>>;
 function payload({
   event_name,
   event_id,
+  amount,
   event_time,
   url,
   ua,
   fbp,
   fbc,
 }: Conversion) {
-  // Checkout and the first invoice are both verified against this single,
-  // full-price offer before insertion. Never serialize a queue row directly.
+  // Send only the total verified for that session. Never serialize a queue row directly.
   return {
     event_name,
     event_id,
@@ -71,8 +70,8 @@ function payload({
       ? {}
       : {
           custom_data: {
-            value: paidCents / 100,
-            currency: currency.toUpperCase(),
+            value: amount! / 100,
+            currency: "EUR",
           },
         }),
   };
@@ -125,8 +124,7 @@ export async function dispatchConversions(
 ) {
   const credentials = capiConfig(env);
   const counts = { accepted: 0, failed: 0, retry: 0 };
-  if (!credentials || offer.cents !== paidCents || offer.currency !== currency)
-    return { enabled: false, ...counts };
+  if (!credentials) return { enabled: false, ...counts };
 
   for (let i = 0; i < maxClaims; i++) {
     const raw = await store("claim");

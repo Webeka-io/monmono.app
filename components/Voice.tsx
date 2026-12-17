@@ -2,6 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Trash2 } from "lucide-react";
+import {
+  PacoBalance,
+  quotaReached,
+  refreshBalances,
+  type usePacoQuotas,
+} from "./PacoBalance";
 import { useStudent } from "@/components/Student";
 import { acquireMicrophone } from "@/lib/ai/microphone";
 import type { AudioLimits } from "@/lib/ai/audio";
@@ -24,15 +30,17 @@ function close(capture: Capture | null) {
 }
 
 type Dictation = {
+  quotas: ReturnType<typeof usePacoQuotas>;
   onText: (text: string) => void;
   onActive?: (active: boolean) => void;
 };
-export function Voice({ onText, onActive }: Dictation) {
-  const { data, plan, userId } = useStudent();
-  if (!data.profile.ai || plan === "free") return null;
+export function Voice({ onText, onActive, quotas }: Dictation) {
+  const { data, userId } = useStudent();
+  if (!data.profile.ai) return null;
   return (
     <RecordVoice
       key={userId}
+      quotas={quotas}
       onText={onText}
       onActive={onActive}
       userId={userId}
@@ -41,10 +49,13 @@ export function Voice({ onText, onActive }: Dictation) {
 }
 
 function RecordVoice({
+  quotas,
   onText,
   onActive,
   userId,
 }: Dictation & { userId: string }) {
+  const exhausted =
+    quotaReached(quotas?.transcribe) || quotas?.transcribe.configured !== true;
   const [limits, setLimits] = useState<AudioLimits | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -104,7 +115,7 @@ function RecordVoice({
   }
 
   async function record() {
-    if (!limits || pending || recording) return;
+    if (exhausted || !limits || pending || recording) return;
     setError("");
     setPending(true);
     const signal = controller.current?.signal;
@@ -180,7 +191,7 @@ function RecordVoice({
   }
 
   async function send() {
-    if (!clip || pending) return;
+    if (exhausted || !clip || pending) return;
     setPending(true);
     setError("");
     const form = new FormData();
@@ -195,23 +206,29 @@ function RecordVoice({
       });
       const reply = await res.json();
       if (res.ok && reply.text) {
-        if (!signal?.aborted) onText(reply.text);
+        if (!signal?.aborted) {
+          onText(reply.text);
+          setClip(null);
+        }
       } else setError(reply.error || "Transcription indisponible.");
     } catch {
       if (!signal?.aborted)
         setError("Transcription interrompue. Réessaie ou écris ton récit.");
     } finally {
       form.delete("audio");
-      setClip(null);
+      if (!signal?.aborted) refreshBalances();
       setPending(false);
     }
   }
 
   return (
     <div className="stack">
+      {quotas && (limits || exhausted) && (
+        <PacoBalance quotas={quotas} resource="transcribe" />
+      )}
       {limits && (
         <>
-          {!recording && !clip && (
+          {!exhausted && !recording && !clip && (
             <>
               <p className="muted tw:text-sm">
                 À l’arrêt uniquement. Enregistre jusqu’à {limits.seconds} s (
@@ -258,11 +275,16 @@ function RecordVoice({
                 ref={playback}
                 className="tw:w-full"
               />
+              <small>
+                La transcription utilise une dictée. Une question ou une analyse
+                demandée ensuite se décompte séparément. Tes minutes d’appel
+                restent intactes.
+              </small>
               <div className="row">
                 <button
                   type="button"
                   className="secondary"
-                  disabled={pending}
+                  disabled={pending || exhausted}
                   onClick={send}
                 >
                   {pending ? "Transcription…" : "Transcrire avec OpenAI"}
@@ -283,7 +305,7 @@ function RecordVoice({
           )}
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && !exhausted && <p role="alert">{error}</p>}
     </div>
   );
 }

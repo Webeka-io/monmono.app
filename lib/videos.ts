@@ -24,6 +24,11 @@ export const videoCommand = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("catalogue") }),
   z.strictObject({ action: z.literal("play"), ...target }),
   z.strictObject({
+    action: z.literal("retry"),
+    ...target,
+    choice: z.int().min(0).max(2).optional(),
+  }),
+  z.strictObject({
     action: z.literal("answer"),
     ...target,
     choice: z.int().min(0).max(2),
@@ -60,6 +65,7 @@ export type VideoCard = Pick<
 export type Activity = { id: string; title: string; skill: Skill };
 export type StudentVideos = { videos: VideoCard[]; activities: Activity[] };
 export type Player = {
+  replaying?: boolean;
   part: "master" | "question" | "correction";
   transcript: string;
   vtt: string;

@@ -42,6 +42,8 @@ export function resolveGateway(
       ...credentials,
     };
   }
+  if (env.VERCEL_ENV === "production" || env.SUPABASE_ENV === "production")
+    throw new ProviderIssue("configuration");
   const provider = "gateway" as const;
   const model =
     feature === "chat" ? env.PACO_CHAT_MODEL : env.PACO_ANALYSIS_MODEL;

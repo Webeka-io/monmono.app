@@ -4,6 +4,7 @@ import {
   claimTurn,
   voiceBudgetAvailable,
   withVoiceBudget,
+  withUsageBudget,
 } from "@/lib/ai/coach-budget";
 import { directReply } from "@/lib/ai/direct";
 import { InvalidInput } from "@/lib/ai/request";
@@ -111,42 +112,56 @@ export async function POST(req: Request) {
         throw Error("VOICE_CLOSED");
       signal.throwIfAborted();
     }
-    return await withVoiceBudget(async () => {
-      await stillActive();
-      const user = (await transcribe(audio, config, signal)).trim();
-      if (
-        !user ||
-        user.length > 600 ||
-        /^\[?(?:bruit|silence|musique)\]?[.!]?$/iu.test(user)
-      )
-        return silence();
-      try {
-        const result = await voiceAnswer(
-          input,
-          context,
-          user,
-          Math.ceil((expires - Date.now()) / 1000),
-          async (system, prompt) => {
+    return await withUsageBudget(
+      {
+        id: key,
+        userId,
+        plan,
+        tier:
+          credit.plan === "free" && plan === "premium" ? "trial" : credit.plan,
+        feature: "voice",
+      },
+      () =>
+        withVoiceBudget(async () => {
+          await stillActive();
+          const user = (await transcribe(audio, config, signal)).trim();
+          if (
+            !user ||
+            user.length > 600 ||
+            /^\[?(?:bruit|silence|musique)\]?[.!]?$/iu.test(user)
+          )
+            return silence();
+          try {
+            const result = await voiceAnswer(
+              input,
+              context,
+              user,
+              Math.ceil((expires - Date.now()) / 1000),
+              async (system, prompt) => {
+                await stillActive();
+                return directReply(system, prompt, signal);
+              },
+            );
+            if (result.stop || result.finish) {
+              await voiceLedger(userId, credit, budget, {
+                action: "finish",
+                id,
+              });
+              return reply({ user, ...result, audio: "" });
+            }
+            signal.throwIfAborted();
+            const speech = await synthesize(result.answer, signal, stillActive);
             await stillActive();
-            return directReply(system, prompt, signal);
-          },
-        );
-        if (result.stop || result.finish) {
-          await voiceLedger(userId, credit, budget, { action: "finish", id });
-          return reply({ user, ...result, audio: "" });
-        }
-        signal.throwIfAborted();
-        const speech = await synthesize(result.answer, signal, stillActive);
-        await stillActive();
-        return reply({ user, ...result, audio: speech });
-      } catch {
-        // Preserve the learner’s own words after a model or synthesis failure.
-        // Never replay a provider call or publish a partial reply as spoken.
-        await stillActive();
-        await voiceLedger(userId, credit, budget, { action: "finish", id });
-        return reply({ user, answer: "", audio: "" });
-      }
-    });
+            return reply({ user, ...result, audio: speech });
+          } catch {
+            // Preserve the learner’s own words after a model or synthesis failure.
+            // Never replay a provider call or publish a partial reply as spoken.
+            await stillActive();
+            await voiceLedger(userId, credit, budget, { action: "finish", id });
+            return reply({ user, answer: "", audio: "" });
+          }
+        }),
+    );
   } catch (error) {
     return error instanceof InvalidInput
       ? reply({ message: "Vérifie le format de ton message vocal." }, 400)

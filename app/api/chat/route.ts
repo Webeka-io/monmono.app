@@ -1,3 +1,5 @@
+import { availability } from "@/lib/ai/costs";
+import { withUsageBudget } from "@/lib/ai/coach-budget";
 import { chat, gatewaySettings } from "@/lib/ai/provider";
 import { context } from "@/lib/ai/context";
 import { claim, lookup, recent } from "@/lib/ai/history";
@@ -10,14 +12,13 @@ import {
   failure,
   json,
   privateHeaders,
-  reserve,
 } from "@/lib/ai/server";
 import { replyStream } from "@/lib/ai/stream";
 import { readData } from "@/lib/server";
 import { suggestions } from "@/lib/ai/catalogue";
 import { proofHeaders } from "@/lib/ai/issues";
 import { resolveGateway } from "@/lib/ai/config";
-import { getPlan } from "@/lib/access";
+import { getPlan, reserveUsage } from "@/lib/access";
 
 export const maxDuration = 60;
 
@@ -35,7 +36,7 @@ export async function GET(req: Request) {
         status,
         content,
       })),
-      configured: !!gatewaySettings("chat"),
+      configured: !!gatewaySettings("chat") && (await availability()).text,
     });
   });
 }
@@ -60,15 +61,16 @@ export async function POST(req: Request) {
     const config = resolveGateway("chat");
     const plan = await getPlan(account.userId);
     const [messages, catalogue] = await Promise.all([
-      recent(account, 6),
+      plan === "free" ? [] : recent(account, 6),
       suggestions(account, plan, snapshot.data, text),
     ]);
     const ctx = context(
       snapshot.data,
       snapshot.revision,
       messages.filter((m) => m.id !== id),
+      plan !== "free",
     );
-    const usage = await reserve(account.userId, "chat");
+    const usage = await reserveUsage(account.userId, plan, "chat", id, text);
     const generation = new AbortController();
     let finish: Awaited<ReturnType<typeof claim>> | undefined;
     let response: Awaited<ReturnType<typeof chat>>;
@@ -76,11 +78,13 @@ export async function POST(req: Request) {
       finish = await claim(account.userId, id, text, snapshot.revision, prior);
       if ((await consent(account))?.revision !== snapshot.revision)
         throw new InvalidInput();
-      response = await chat(
-        ctx,
-        text,
-        AbortSignal.any([req.signal, generation.signal]),
-        catalogue,
+      response = await withUsageBudget(usage, () =>
+        chat(
+          ctx,
+          text,
+          AbortSignal.any([req.signal, generation.signal]),
+          catalogue,
+        ),
       );
     } catch (error) {
       // Only initialization failures reach this path. No stream exists yet.
@@ -89,21 +93,23 @@ export async function POST(req: Request) {
     }
     const { result, source } = response;
     const save = finish;
-    const stream = replyStream({
-      source,
-      automatic: ctx.gearbox !== "manual",
-      signal: req.signal,
-      usage,
-      stop: () => generation.abort(),
-      interrupted: () => save("", "interrupted"),
-      async complete(answer) {
-        if ((await result.finishReason) !== "stop")
-          throw new Error("interrupted");
-        const tokens = (await result.totalUsage).totalTokens;
-        await save(answer, "complete");
-        await usage.recordChatUnits(tokens);
-      },
-    });
+    const stream = await withUsageBudget(usage, async () =>
+      replyStream({
+        source,
+        automatic: ctx.gearbox !== "manual",
+        signal: req.signal,
+        usage,
+        stop: () => generation.abort(),
+        interrupted: () => save("", "interrupted"),
+        async complete(answer) {
+          if ((await result.finishReason) !== "stop")
+            throw new Error("interrupted");
+          const tokens = (await result.totalUsage).totalTokens;
+          await save(answer, "complete");
+          await usage.recordChatUnits(tokens);
+        },
+      }),
+    );
     return new Response(stream, {
       headers: {
         ...privateHeaders,

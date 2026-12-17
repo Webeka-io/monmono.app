@@ -55,7 +55,13 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
         BILLING_SALES_ENABLED: "true",
         STRIPE_SECRET_KEY: key,
         STRIPE_WEBHOOK_SECRET: secret,
-        STRIPE_PRICE_ID: "price_test",
+        STRIPE_MODE: "test",
+        STRIPE_PRICE_PREMIUM_1M: "price_test",
+        STRIPE_PRICE_PREMIUM_3M: "price_quarter",
+        STRIPE_PRICE_PREMIUM_6M: "price_half",
+        STRIPE_ACCOUNT_ID: "acct_localtest",
+        BILLING_CGV_URL: "https://terms.invalid/",
+        BILLING_CGV_VERSION: "test-v1",
         STRIPE_PRODUCT_ID: "prod_test",
         PACO_APP_ENABLED: "false",
         PACO_PUBLISH_ENABLED: "false",
@@ -143,11 +149,29 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
         body: "<meta charset=utf-8><title>Simulation</title><p>Simulation locale de la redirection Checkout. Aucun paiement.</p>",
       }),
     );
+    const pay = (
+      offer: string,
+      extra: Record<string, string> = {},
+      accept = true,
+    ) =>
+      page.request.post(origin + "/api/billing/checkout", {
+        headers,
+        form: {
+          student: user,
+          offer,
+          confirm: "pay-" + offer,
+          ...(accept ? { terms: "accepted" } : {}),
+          termsVersion: "test-v1",
+          ...extra,
+        },
+        maxRedirects: 0,
+      });
+    expect((await pay("premium_1m")).status()).toBe(401);
     await page.goto(origin + "/premium");
     for (const width of [320, 390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: 880 });
       await expect(
-        page.getByRole("button", { name: /Passer à Premium/ }),
+        page.getByRole("button", { name: "Choisir 3 mois à 24,99 €" }),
       ).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -155,12 +179,39 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       await shot("premium-" + width);
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: /Passer à Premium/ }).click();
+    await page
+      .getByRole("button", { name: "Choisir 3 mois à 24,99 €" })
+      .click();
     await expect(page).toHaveURL(/connexion\?next=/);
     await page.getByLabel("Adresse e-mail").fill(email);
     await page.getByLabel("Mot de passe", { exact: true }).fill(password);
     await click("Me connecter");
     await expect(page).toHaveURL(origin + "/premium");
+    await expect(
+      page.getByRole("link", {
+        name: /Retrouver mon choix · 3 mois à 24,99 €/,
+      }),
+    ).toBeVisible();
+    expect(stripe.sessions()).toBe(0);
+    expect((await pay("premium_3m", { price: "1" })).status()).toBe(400);
+    expect(
+      (await pay("premium_3m", { termsVersion: "expired" })).status(),
+    ).toBe(400);
+    expect((await pay("premium_3m", {}, false)).status()).toBe(400);
+    expect(stripe.customers()).toBe(0);
+    await click("Choisir 3 mois à 24,99 €");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("24,99 € TTC aujourd’hui");
+    const terms = dialog.getByRole("checkbox");
+    await expect(terms).not.toBeChecked();
+    await click("Continuer vers Stripe");
+    await expect(dialog).toBeVisible();
+    await terms.check();
+    await page.keyboard.press("Escape");
+    await click("Choisir 3 mois à 24,99 €");
+    await expect(terms).not.toBeChecked();
+    await page.keyboard.press("Escape");
+    expect(stripe.sessions()).toBe(0);
     expect(await balance()).toMatchObject({
       plan: "free",
       remaining: 0,
@@ -173,11 +224,14 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     await shot("premium-invitation");
     await click("Découvrir le suivi Premium");
     await expect(page).toHaveURL(origin + "/premium");
-    await page.getByRole("button", { name: /Passer à Premium/ }).click();
+    await page
+      .getByRole("button", { name: "Choisir 6 mois à 39,99 €" })
+      .click();
     await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(dialog).toContainText("39,99 € TTC aujourd’hui");
     await shot("premium-recapitulatif-test");
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: /Passer à Premium/ }).click();
+    await page.getByRole("button", { name: "Choisir 1 mois à 9,99 €" }).click();
     expect(stripe.sessions()).toBe(0);
     await page.route(origin + "/api/billing/checkout", async (route) => {
       const res = await route.fetch({ maxRedirects: 0 });
@@ -189,15 +243,22 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
         body: "<meta charset=utf-8><title>Redirection simulée</title><p>Simulation locale de la redirection Checkout. Aucun paiement.</p>",
       });
     });
+    await expect(dialog).toContainText("9,99 € TTC aujourd’hui");
+    await terms.check();
     await click("Continuer vers Stripe");
     await expect(page).toHaveTitle("Redirection simulée");
-    const pay = () =>
-      page.request.post(origin + "/api/billing/checkout", {
-        headers,
-        form: { student: user, confirm: "999-monthly" },
-        maxRedirects: 0,
-      });
-    await Promise.all([pay(), pay()]);
+    const [same, different] = await Promise.all([
+      pay("premium_1m"),
+      pay("premium_6m"),
+    ]);
+    expect(same.status()).toBe(303);
+    expect(same.headers().location).toBe("https://checkout.stripe.com/test");
+    expect(different.status()).toBe(303);
+    expect(different.headers().location).toMatch(/\/premium\?billing=pending$/);
+    await page.goto(origin + "/premium?billing=pending");
+    await expect(
+      page.getByRole("heading", { name: "Paiement déjà en cours" }),
+    ).toBeVisible();
     expect(stripe.customers()).toBe(1);
     expect(stripe.sessions()).toBe(1);
     await page.goto(origin + "/premium?billing=cancelled");
@@ -215,7 +276,12 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
         api_version: Stripe.API_VERSION,
         livemode: false,
         data: {
-          object: { object, livemode: false, customer: stripe.customer },
+          object: {
+            object,
+            id: stripe[object],
+            livemode: false,
+            customer: stripe.customer,
+          },
         },
       });
       const signature = new Stripe(key).webhooks.generateTestHeaderString({
@@ -247,18 +313,22 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     await expect(
       sub.getByText("Renouvellement automatique actif"),
     ).toBeVisible();
-    await click("Résilier mon abonnement");
+    await expect(
+      sub.getByText("Premium 1 mois", { exact: true }),
+    ).toBeVisible();
+    await click("Résilier votre contrat");
     await click("Garder mon abonnement");
     await expect(
       sub.getByText("Renouvellement automatique actif"),
     ).toBeVisible();
     const cancel = async () => {
-      await click("Résilier mon abonnement");
+      await click("Résilier votre contrat");
       await click("Confirmer la résiliation");
       await expect(
         sub.getByText("Renouvellement désactivé", { exact: true }),
       ).toBeVisible();
       await expect(sub.getByText(/Prochain prélèvement/)).toHaveCount(0);
+      await expect(sub.getByText(/Accès Premium jusqu’au/)).toBeVisible();
       expect(
         (await page.request.get(origin + "/api/billing/receipt")).status(),
       ).toBe(200);

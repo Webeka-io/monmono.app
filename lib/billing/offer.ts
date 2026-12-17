@@ -1,9 +1,10 @@
+import { catalogue, type OfferCode } from "./catalogue";
 // Display and policy share a catalogue. No entry here grants access.
 export const offer = {
   trialDays: 7,
   free: 120,
   premium: 1200,
-  cents: 999,
+  cents: catalogue.premium_1m.cents,
   currency: "eur",
   price: "9,99 €",
 } as const;
@@ -59,6 +60,7 @@ export const contexts: Record<
   },
 };
 export type Membership = {
+  offerCode?: OfferCode | null;
   trialUntil?: string | null;
   checkout: boolean;
   portal: boolean;

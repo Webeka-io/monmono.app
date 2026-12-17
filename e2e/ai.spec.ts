@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { admin } from "./helpers";
+import { studentBalances } from "../tests/student-balances";
 import { inspectAudio } from "../lib/ai/audio";
 import { emptyData, dataSchema, today } from "../lib/model";
 
@@ -94,6 +95,11 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
     expect(result.prepared).toEqual(today());
     // Only the microphone and the transcription service are simulated. The
     // browser's MediaRecorder still produces an actual audio container.
+    const balances = studentBalances(false);
+    balances.analysis.configured = false;
+    await page.route("**/api/quotas", (route) =>
+      route.fulfill({ json: balances }),
+    );
     const limits = { seconds: 20, bytes: 4_000_000 };
     let sent = 0;
     await page.route("**/api/transcribe", async (route) => {
@@ -164,6 +170,83 @@ test("Paco sans prestataire, relecture du suivi et préparation persistante", as
       "J’ai réussi à me garer.",
     );
     expect((await snapshot()).draft?.story).toBe("J’ai réussi à me garer.");
+
+    // Simulate an interrupted request, then the last unit consumed on another
+    // device. Neither an empty balance nor a retry must discard the draft.
+    const ids: string[] = [];
+    const interrupted = randomUUID();
+    const text = "Comment mieux anticiper la sortie du giratoire ?";
+    const limitsBefore = studentBalances(false);
+    Object.assign(limitsBefore.chat, { warning: true, remaining: 1 });
+    Object.assign(limitsBefore.chat.day!, { used: 29, remaining: 1 });
+    const limitsAfter = studentBalances(false, true);
+    await page.route("**/api/quotas", (route) =>
+      route.fulfill({ json: ids.length >= 2 ? limitsAfter : limitsBefore }),
+    );
+    await page.route("**/api/chat", (route) => {
+      const req = route.request();
+      if (req.method() === "GET")
+        return route.fulfill({
+          json: {
+            configured: true,
+            conversationId: user_id,
+            messages: [
+              {
+                id: interrupted,
+                role: "user",
+                status: "complete",
+                content: text,
+              },
+              {
+                id: interrupted,
+                role: "assistant",
+                status: "interrupted",
+                content: "",
+              },
+            ],
+          },
+        });
+      ids.push(req.postDataJSON().id);
+      if (ids.length === 1)
+        return route.fulfill({
+          status: 503,
+          json: { error: "Incident de simulation." },
+        });
+      return route.fulfill({
+        status: 429,
+        json: {
+          code: "quota",
+          error: "Dernière question déjà utilisée.",
+          balance: limitsAfter.chat,
+        },
+      });
+    });
+    await page.goto("/app/paco");
+    await expect(page.getByText(/au moins 80/)).toBeVisible();
+    const draft = page.getByRole("textbox", {
+      name: "Ta question",
+      exact: true,
+    });
+    await page
+      .getByRole("button", { name: "Préparer un nouvel envoi" })
+      .click();
+    await expect(draft).toHaveValue(text);
+    await expect(page.getByText(/Un nouvel envoi utilisera/)).toBeVisible();
+    expect(ids).toHaveLength(0);
+    await page.getByRole("button", { name: "Envoyer à Paco" }).click();
+    await expect(page.getByText("Incident de simulation.")).toBeVisible();
+    await expect(draft).toHaveValue(text);
+    await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+    await expect(
+      page.getByText(/Limite atteinte.*15 janvier 2027/),
+    ).toBeVisible();
+    await expect(draft).toHaveValue(text);
+    await expect(
+      page.getByRole("button", { name: "Réessayer", exact: true }),
+    ).toBeDisabled();
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[0]).not.toBe(interrupted);
   } finally {
     await db.auth.admin.deleteUser(user_id);
   }

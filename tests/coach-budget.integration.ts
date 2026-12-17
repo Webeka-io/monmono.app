@@ -33,7 +33,7 @@ test("Coach direct · les plafonds ne se renouvellent ni à minuit ni à la remi
   assert.equal(await voiceBudgetAvailable(), true);
   const id = randomUUID(),
     key = randomUUID();
-  const onlyOne = async (fn: () => Promise<void>) => {
+  const onlyOne = async (fn: () => Promise<unknown>) => {
     const results = await Promise.allSettled(Array.from({ length: 6 }, fn));
     assert.equal(results.filter((r) => r.status === "fulfilled").length, 1);
   };

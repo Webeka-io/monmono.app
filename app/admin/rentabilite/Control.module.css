@@ -1,0 +1,61 @@
+.wrap {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wrap article,
+.wrap details {
+  padding: 1rem;
+  border-radius: 16px;
+  border: 1px solid #d6dbe4;
+  background: #fff;
+  min-width: 0;
+}
+.wrap strong,
+.wrap small {
+  display: block;
+}
+.wrap p {
+  margin: 0.6em 0;
+  line-height: 1.55;
+}
+.wrap summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.grid,
+.wrap form {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr));
+}
+.wrap form {
+  padding: 12px 0;
+  align-items: end;
+}
+.wrap label,
+.wrap form button {
+  min-width: 0;
+  display: block;
+  font-weight: 600;
+}
+.wrap input:not([type="checkbox"]),
+.wrap select {
+  width: 100%;
+  display: block;
+  padding: 10px;
+  border: 1px solid #7086a6;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+  background: white;
+}
+.wrap button {
+  border: 2px solid #08153a;
+  cursor: pointer;
+  background: #ff722b;
+  color: #08153a;
+  border-radius: 18px;
+  padding: 10px;
+}

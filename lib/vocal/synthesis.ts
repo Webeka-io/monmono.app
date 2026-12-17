@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import agent from "../../config/paco-vocal-v1.json";
+import { measureSpeech } from "../ai/costs";
 import { reserveEleven } from "../ai/coach-budget";
 
 const { voice_id: voice, model_id: model } = agent.conversation_config.tts;
@@ -106,7 +107,7 @@ export async function synthesize(
   await stillActive?.();
   signal.throwIfAborted();
   // Reserve one full credit per UTF-16 code unit even on discounted plans.
-  await reserveEleven(phrase.length);
+  const attempt = await reserveEleven(phrase.length);
   signal.throwIfAborted();
   const response = await fetch(
     base + "text-to-speech/" + voice + "?output_format=mp3_44100_128",
@@ -130,6 +131,7 @@ export async function synthesize(
   ).catch(() => {
     throw Error("VOICE_TTS");
   });
+  await measureSpeech(attempt, response);
   if (!response.ok || response.redirected)
     throw Error("VOICE_TTS_" + response.status);
   if (!/^audio\/(mpeg|mp3)\b/i.test(response.headers.get("content-type") ?? ""))

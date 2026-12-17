@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import type { PoolClient } from "pg";
 import { libraryLimits } from "../lib/library/limits";
 import { StudioError, transaction } from "../lib/studio/db";
 
 type Provider = "astra" | "search" | "voice";
+type Guard = (db: PoolClient) => Promise<void>;
 type Usage = {
   model: string;
   inputTokens: number;
@@ -54,6 +56,7 @@ export async function reserveCost(
     characters?: number;
     usd?: number;
     manual?: boolean;
+    beforeReserve?: Guard;
   } = {},
 ) {
   const { dailyLimit, monthlyLimit } = limits(provider);
@@ -79,6 +82,7 @@ export async function reserveCost(
   const role = options.manual ? "admin" : "worker";
   await transaction(async (db) => {
     await db.query("select pg_advisory_xact_lock(9240027,41)");
+    await options.beforeReserve?.(db);
     const {
       rows: [r],
     } = await db.query(
@@ -170,7 +174,7 @@ export async function reserveCost(
     }, role);
   };
 }
-export function billing(scope: string, now?: Date) {
+export function billing(scope: string, now?: Date, beforeReserve?: Guard) {
   const pending = new Map<string, Awaited<ReturnType<typeof reserveCost>>>();
   return {
     async reserve(kind: "astra" | "search", phase: string, units: number) {
@@ -180,6 +184,7 @@ export function billing(scope: string, now?: Date) {
         await reserveCost(kind, key, units, now, {
           label: scope.split("/").slice(0, 2).join("/"),
           manual: scope.startsWith("manual/"),
+          beforeReserve,
           usd: units * (kind === "search" ? 0.01 : allowance(phase)),
         }),
       );

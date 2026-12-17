@@ -1,6 +1,7 @@
 import "server-only";
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText } from "ai";
+import { measure } from "./costs";
 import { reserveOpenAI } from "./coach-budget";
 import { resolveGateway } from "./config";
 import { asIssue, ProviderIssue } from "./issues";
@@ -54,14 +55,17 @@ export function directOptions(
       )
         throw new ProviderIssue("configuration");
       abortSignal.throwIfAborted();
-      await reserveOpenAI("text", ceiling(init.body, voice));
+      const id = await reserveOpenAI("text", ceiling(init.body, voice));
       abortSignal.throwIfAborted();
-      return fetch(url, {
-        ...init,
-        signal: abortSignal,
-        cache: "no-store",
-        redirect: "error",
-      });
+      return measure(
+        id,
+        await fetch(url, {
+          ...init,
+          signal: abortSignal,
+          cache: "no-store",
+          redirect: "error",
+        }),
+      );
     },
   });
   return {

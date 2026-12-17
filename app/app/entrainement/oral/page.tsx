@@ -4,6 +4,7 @@ import type { OralView } from "@/lib/v2/oral";
 import styles from "./oral.module.css";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
+import { refreshBalances } from "@/components/PacoBalance";
 import { useStudent } from "@/components/Student";
 import { stopNotice } from "@/lib/ai/stop";
 import type { OralCommand } from "@/lib/v2/oral-contract";
@@ -138,7 +139,7 @@ function OralPractice({ userId }: { userId: string }) {
         if (
           cmd?.action === "answer" &&
           cmd.kind === "ai" &&
-          [403, 429, 503].includes(err.status)
+          [403, 503].includes(err.status)
         )
           setAi(false);
       } else
@@ -146,6 +147,7 @@ function OralPractice({ userId }: { userId: string }) {
           "Enregistrement non confirmé. Vérifie ta connexion puis recharge ta session.",
         );
     } finally {
+      if (cmd?.action === "answer" && cmd.kind === "ai") refreshBalances();
       if (!abort.signal.aborted) setBusy(false);
     }
   }
@@ -241,6 +243,7 @@ function OralPractice({ userId }: { userId: string }) {
                 key={session.step}
                 session={session}
                 ai={ai}
+                onActivated={() => setAi(true)}
                 draft={draft}
                 edit={edit}
                 move={move}

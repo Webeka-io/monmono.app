@@ -13,6 +13,7 @@ import { stripeFixture } from "./stripe-fixture";
 function simulation(t: TestContext) {
   const config: BillingConfig = {
     mode: "live",
+    account: "acct_localtest",
     key: "sk_live_" + randomUUID().replaceAll("-", ""),
     price: "price_month",
     product: "prod_premium",
@@ -71,6 +72,10 @@ function simulation(t: TestContext) {
   t.after(() => assert.equal(network.mock.callCount(), 0));
   const stripe = new Stripe(config.key);
   const resources = Stripe.resources;
+  t.mock.method(resources.Accounts.prototype, "retrieve", async () => ({
+    object: "account",
+    id: config.account,
+  }));
   t.mock.method(
     resources.Customers.prototype,
     "retrieve",
@@ -150,6 +155,7 @@ test("Premier règlement vérifié après activation différée, date Stripe et 
       input: {
         user: row.user,
         invoice: row.invoice,
+        amount: "999",
         session: createHash("sha256").update(checkout.id).digest("hex"),
         paid_at: new Date(paid * 1000).toISOString(),
       },
@@ -286,3 +292,51 @@ test("Le travail est borné par pages et interdit en test et sans configuration"
   assert.equal(skipped, 50);
   assert.deepEqual(reads, [{}, { after: rows.at(-1)!.user }]);
 });
+
+for (const [months, code, cents] of [
+  [3, "premium_3m", 2499],
+  [6, "premium_6m", 3999],
+] as const) {
+  test(
+    "Le premier règlement de " +
+      months +
+      " mois reprend le total vérifié de la facture",
+    async (t) => {
+      const { run, checkout, subscription, intent, invoice, config } =
+        simulation(t);
+      const id = "price_" + code;
+      config.prices = { [code]: id };
+      const item = subscription.items.data[0];
+      item.current_period_end =
+        item.current_period_start + (months === 3 ? 90 : 182) * 86400;
+      Object.assign(item.price, {
+        id,
+        unit_amount: cents,
+        unit_amount_decimal: String(cents),
+      });
+      item.price.recurring.interval_count = months;
+      Object.assign(checkout.line_items.data[0].price, item.price);
+      checkout.metadata.price = subscription.metadata.price = id;
+      checkout.amount_total =
+        intent.amount_received =
+        intent.latest_charge.amount =
+          cents;
+      for (const f of [subscription.latest_invoice, invoice]) {
+        f.amount_paid =
+          f.amount_due =
+          f.total =
+          f.payments.data[0].amount_paid =
+            cents;
+        const line = f.lines.data[0];
+        line.period.end = item.current_period_end;
+        line.pricing.price_details.price = id;
+        line.amount = cents;
+      }
+      const [payment] = await run();
+      assert.equal(payment.action, "subscribe");
+      assert.equal(payment.input.amount, String(cents));
+      checkout.amount_total = 999;
+      assert.equal((await run())[0].action, "skip");
+    },
+  );
+}

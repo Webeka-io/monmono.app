@@ -563,26 +563,77 @@ body {
     width: 92%;
     padding-top: 1.4rem;
   }
+  /* A dedicated column keeps Paco's face, finger and elbows clear of the
+     actions. The source has transparent margins on either side. */
   .student .hero-card {
-    padding: 1.35rem 1.1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 48%;
+    padding: 1rem 1rem 1.3rem;
+    row-gap: 0.6rem;
   }
   .student .hero-card > div {
-    max-width: 100%;
-    gap: 0.85rem;
+    display: contents;
   }
-  .student .hero-card > div > :not(.primary) {
-    max-width: 65%;
+  .student .hero-card h1 {
+    grid-area: 1 / 1;
+    align-self: end;
+    font-size: clamp(1.48rem, 6.7vw, 2rem);
+  }
+  .student .hero-card p {
+    grid-area: 2 / 1;
+    line-height: 1.32;
   }
   .student .hero-card > img {
-    height: min(33vw, 132px);
-    right: -10%;
-    bottom: 4.7rem;
+    grid-area: 1 / 2 / 3 / 3;
+    position: static;
+    justify-self: center;
+    align-self: end;
+    width: 161%;
+    max-width: 366px;
+    height: auto;
+    margin-right: -6%;
+    margin-bottom: -0.65rem;
+    pointer-events: none;
+  }
+  .student .hero-card > div > :not(h1, p) {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding-inline: 0.5rem;
+    z-index: 1;
   }
   .student .hero-card .primary {
-    width: 100%;
-    margin-top: 0.6rem;
     font-size: 0.9rem;
-    padding-inline: 0.6rem;
+  }
+  .student .hero-card .secondary {
+    background: var(--cream);
+  }
+  .student .greeting img {
+    width: clamp(108px, 35%, 152px);
+    max-height: none;
+    object-fit: contain;
+  }
+  .student .greeting h1 {
+    font-size: clamp(1.38rem, 6vw, 1.8rem);
+  }
+  .student .row:has(> img[src*="paco-"]) {
+    display: grid;
+    grid-template-columns: 35% minmax(0, 1fr);
+    gap: 0.8rem;
+  }
+  .student .row > img[src*="paco-"] {
+    width: 100%;
+    height: auto;
+    object-fit: contain;
+  }
+  .student .row > img[src*="paco-conseil"] {
+    width: 158%;
+    margin-left: -27%;
+    max-width: none;
+  }
+  .student .result img {
+    width: clamp(86px, 31%, 145px);
+    object-fit: contain;
+    flex-shrink: 0;
   }
   .student .fields {
     grid-template-columns: 1fr;
@@ -600,12 +651,6 @@ body {
     width: min(100%, 160px);
     font-size: 0.875rem;
     min-height: 44px;
-  }
-  .student .hero-card > div > :not(.primary) {
-    max-width: 62%;
-  }
-  .student .hero-card .primary {
-    margin-top: 0.25rem;
   }
   .student .dashboard .quote {
     padding: 0.75rem 1rem;

@@ -32,6 +32,7 @@ export type VoiceContext = {
   cards?: VoiceCard[];
 };
 export type VoiceInfo = {
+  limit?: number;
   mode: "off" | "mock" | "test" | "live";
   plan: "free" | "pilot" | "premium";
   label: string;

@@ -117,16 +117,39 @@ export async function POST(req: Request) {
         key: body.key,
       });
       if (state.error || !state.session) {
-        const conflict = state.error === "busy" || state.error === "replay";
-        return reply(
+        if (state.error === "consent" || state.error === "forbidden")
+          return unauth();
+        if (state.error === "busy" || state.error === "replay")
+          return reply(
+            {
+              code: state.error,
+              message: "Un appel a déjà été demandé. Reviens à la préparation.",
+            },
+            409,
+          );
+        if (state.error !== "quota" && state.error !== "rate")
+          return unavailableReply();
+        const limited = state.error === "rate";
+        const retry = limited
+          ? 60
+          : credit.end
+            ? Math.ceil((Date.parse(credit.end) - Date.now()) / 1000)
+            : null;
+        const response = reply(
           {
-            message: conflict
-              ? "Un appel a déjà été demandé. Reviens à la préparation."
+            code: limited ? "rate_limit" : "quota",
+            remaining: state.remaining,
+            resetAt: credit.end ?? null,
+            message: limited
+              ? "Trop de tentatives. Réessaie dans une minute."
               : (describeVoice(credit, state, true, allowed, false, mode)
                   .message ?? unavailable),
           },
-          conflict ? 409 : 429,
+          429,
         );
+        if (retry && retry > 0)
+          response.headers.set("Retry-After", String(retry));
+        return response;
       }
       // A refused provider check before connection must never use student time.
       if (mode !== "mock") {

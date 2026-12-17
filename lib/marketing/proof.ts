@@ -77,7 +77,8 @@ export function browserSignals(
   return fbp || fbc ? { ua, fbp, fbc } : null;
 }
 type BrowserAction =
-  { action: "register" } | { action: "checkout"; id: string; created: number };
+  | { action: "register" }
+  | { action: "checkout"; id: string; created: number; amount: number };
 export async function capture(
   req: Request,
   user: string,
@@ -114,6 +115,7 @@ export async function capture(
         : {
             url: "/premium",
             session: digest(action.id),
+            amount: action.amount,
             created: new Date(action.created * 1000).toISOString(),
           };
     await marketing(action.action, { ref, user, ...signals, ...data });

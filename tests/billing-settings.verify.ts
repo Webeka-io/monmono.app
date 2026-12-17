@@ -7,10 +7,12 @@ import { existsSync } from "node:fs";
 import { readFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
-import { offer, type Membership } from "../lib/billing/offer";
+import { studentBalances } from "./student-balances";
+import { type Membership } from "../lib/billing/offer";
 
 const active: Membership = {
   checkout: false,
+  offerCode: "premium_3m",
   portal: true,
   subscribed: true,
   active: true,
@@ -39,7 +41,7 @@ async function run() {
     import {Subscription} from "./app/app/parametres/Subscription";
     createRoot(document.querySelector("#card")).render(
       <Subscription initial={window.snapshot} userId="fixture" email="eleve@example.invalid"
-        chatLimit={50} portalError={false} discovery={<button>Découvrir Premium</button>}/>
+        portalError={false} discovery={<button>Découvrir Premium</button>}/>
     );`,
       loader: "tsx",
       resolveDir: process.cwd(),
@@ -54,7 +56,8 @@ async function run() {
   const css =
     (await readFile("app/globals.css", "utf8")).replace(/^@import.*$/gm, "") +
     "\n" +
-    (await readFile("app/app/parametres/subscription.css", "utf8"));
+    (await readFile("app/app/parametres/subscription.css", "utf8")) +
+    (await readFile("components/paco-balance.css", "utf8"));
   const browser = await chromium.launch({
     executablePath:
       process.env.CHROMIUM_PATH ||
@@ -87,13 +90,44 @@ async function run() {
         return route.fulfill({ body: bundle, contentType: "text/javascript" });
       if (/^\/monmono\/[\w-]+\.woff$/.test(url.pathname))
         return route.fulfill({ path: "public" + url.pathname });
+      if (url.pathname === "/api/quotas") {
+        assert.equal(request.headers()["x-student"], "fixture");
+        return route.fulfill({
+          json: studentBalances(!state.active && !state.pilot),
+        });
+      }
       if (request.method() !== "POST") return route.abort();
+      if (url.pathname === "/api/billing/withdrawal") {
+        assert.equal(request.headers()["x-student"], "fixture");
+        const body = request.postDataJSON();
+        assert.ok(["submit", "status"].includes(body.action));
+        return route.fulfill({
+          json: {
+            available: true,
+            offer: state.offerCode,
+            version: 4,
+            ticket:
+              body.action === "submit"
+                ? {
+                    id: "fixture",
+                    at: "2027-01-14T11:00Z",
+                    state: "pending",
+                    mode: "test",
+                  }
+                : null,
+          },
+        });
+      }
       assert.equal(request.headers()["x-student"], "fixture");
       if (url.pathname === "/api/voice/session")
         return route.fulfill({
           json: {
             plan: state.active ? "premium" : "free",
             remaining: state.active ? 688 : 75,
+            label: state.active
+              ? "20 min incluses par mois"
+              : "2 min offertes à vie",
+            renewal: state.end,
             available: true,
           },
         });
@@ -105,7 +139,7 @@ async function run() {
       assert.deepEqual(request.postDataJSON(), {
         confirmed: true,
         periodEnd: state.end,
-        ...(action === "reactivate" ? { priceCents: offer.cents } : {}),
+        ...(action === "reactivate" ? { priceCents: 2499 } : {}),
       });
       if (fault === "offline") return route.abort();
       if (fault === "pending")
@@ -118,7 +152,7 @@ async function run() {
     });
     const button = (name: string) =>
       page.getByRole("button", { name, exact: true });
-    const cancel = button("Résilier mon abonnement");
+    const cancel = button("Résilier votre contrat");
     const check = button("Confirmer la résiliation");
     const start = async (next: Membership) => {
       state = next;
@@ -151,12 +185,19 @@ async function run() {
       await expect(
         page.locator("form[action='/api/billing/portal'] input[name=student]"),
       ).toHaveValue("fixture");
+      await expect(
+        page.getByText(/Prochain prélèvement de 24,99 € TTC/),
+      ).toBeVisible();
+      await expect(page.getByText("Premium 3 mois")).toBeVisible();
+      await expect(page.getByText("6 sur 30")).toBeVisible();
+      await expect(page.getByText(/au moins 80/)).toBeVisible();
+      await expect(button("Renoncer au contrat ici")).toBeVisible();
       await shot("actif");
       posts.length = 0;
       await cancel.focus();
       await page.keyboard.press("Enter");
       await expect(
-        page.getByRole("heading", { name: "Résilier mon abonnement" }),
+        page.getByRole("heading", { name: "Résilier votre contrat" }),
       ).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(check).toBeFocused();
@@ -178,6 +219,9 @@ async function run() {
         page.getByRole("link", { name: /justificatif/ }),
       ).toHaveAttribute("href", "/api/billing/receipt");
       assert.deepEqual(posts, ["cancel"]);
+      await expect(
+        page.getByText(/Accès Premium jusqu’au 17 janvier/),
+      ).toBeVisible();
       await shot("resilie");
       await button("Réactiver le renouvellement").click();
       await expect(page.getByText(/Aucun prélèvement immédiat/)).toBeVisible();
@@ -185,6 +229,12 @@ async function run() {
       await expect(page.getByText(/Renouvellement réactivé/)).toBeVisible();
       assert.deepEqual(posts, ["cancel", "reactivate"]);
     }
+    await button("Renoncer au contrat ici").click();
+    await button("Confirmer ma demande de rétractation").click();
+    await expect(
+      page.getByText("Demande de rétractation · Reçue"),
+    ).toBeVisible();
+    await expect(cancel).toBeVisible();
     await start({ ...active, portal: false, pilot: true });
     await expect(cancel).toBeVisible();
     await expect(button("Découvrir Premium")).toHaveCount(0);

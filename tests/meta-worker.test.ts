@@ -22,6 +22,7 @@ const env = {
   BILLING_LIVE_AUTHORIZED: "true",
   STRIPE_SECRET_KEY: "sk_live_" + fake(),
   STRIPE_PRICE_ID: "price_" + fake(),
+  STRIPE_ACCOUNT_ID: "acct_localtest",
   STRIPE_PRODUCT_ID: "prod_" + fake(),
   STRIPE_WEBHOOK_SECRET: "whsec_" + fake(),
 };
@@ -32,6 +33,7 @@ function claim(event_name = "Subscribe") {
     lease: randomUUID(),
     event_id: randomUUID(),
     event_name,
+    amount: event_name === "CompleteRegistration" ? undefined : 999,
     event_time: now - 120,
     url: event_name === "CompleteRegistration" ? "/" : "/premium",
     ua: "Mozilla/5.0 (Android 13) AppleWebKit/537.36",
@@ -269,4 +271,21 @@ test("Une exécution traite au plus 25 réservations", async () => {
   const h = harness(Array.from({ length: 26 }, () => claim()));
   assert.equal((await h.send()).accepted, 25);
   assert.equal(h.posts.length, 25);
+});
+
+test("CAPI · le trimestre et le semestre transmettent le total effectivement prélevé, un montant absent est bloqué", async () => {
+  const h = harness([
+    { ...claim("InitiateCheckout"), amount: 2499 },
+    { ...claim(), amount: 3999 },
+    { ...claim(), amount: 666 },
+    { ...claim(), amount: undefined },
+  ]);
+  assert.deepEqual(await h.send(), {
+    enabled: true,
+    accepted: 2,
+    failed: 2,
+    retry: 0,
+  });
+  assert.deepEqual(h.body()[0].custom_data, { currency: "EUR", value: 24.99 });
+  assert.deepEqual(h.body(1)[0].custom_data, { currency: "EUR", value: 39.99 });
 });

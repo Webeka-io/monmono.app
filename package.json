@@ -7,6 +7,8 @@
     "node": ">=22.16"
   },
   "scripts": {
+    "quotas:show": "tsx --env-file-if-exists=.env.local scripts/show-quotas.ts",
+    "stripe:catalogue": "tsx --env-file-if-exists=.env.local scripts/stripe-catalogue.ts",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
@@ -17,6 +19,7 @@
     "integration": "tsx --env-file=.env.local --test tests/*.integration.ts",
     "audit:v2": "node scripts/objectives-v2.mjs --check && tsx scripts/audit-v2.ts",
     "test:ia:preview": "tsx scripts/test-ia-preview.ts",
+    "studio:recaps": "tsx worker/recaps.ts",
     "studio:week": "tsx --env-file-if-exists=.env.local worker/simulate.ts",
     "studio:library": "tsx --env-file-if-exists=.env.local worker/library-cli.ts",
     "studio:worker": "tsx --env-file-if-exists=.env.local worker/runner.ts",

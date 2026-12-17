@@ -122,7 +122,7 @@ test("Essai Premium · sept jours sans achat, deux minutes à vie y compris apr�
     await page.goto(origin + "/premium");
     await expect(page.locator("main time")).toHaveAttribute("datetime", until);
     await expect(
-      page.getByRole("button", { name: /Passer à Premium/ }),
+      page.getByRole("button", { name: /Choisir [136] mois à/ }),
     ).toHaveCount(0);
     await page.getByRole("link", { name: "Voir ma formule" }).click();
     const sub = page.locator("#mon-abonnement");

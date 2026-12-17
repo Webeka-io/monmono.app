@@ -8,9 +8,9 @@ import { offer } from "@/lib/billing/offer";
 import { getPremiumPage } from "@/lib/billing/page";
 import { trialOpen } from "@/lib/billing/trial";
 import { configured } from "@/lib/server";
-import Action from "./Action";
+import Action, { Offers } from "./Action";
 import Return from "./Return";
-import { Renewal, settings, Terms, type Details } from "./Terms";
+import { settings, Terms, type Details } from "./Terms";
 import s from "./premium.module.css";
 
 export const dynamic = "force-dynamic";
@@ -88,7 +88,7 @@ function introduction({ billing, context, voice, video }: Details) {
     return (
       "Parle à Paco pendant " +
       paidMinutes +
-      " minutes par période payée pour préparer ta leçon ou en faire le bilan."
+      " minutes par mois pour préparer ta leçon ou en faire le bilan."
     );
   if (context === "debrief")
     return "Garde le fil de tes bilans pour voir ce que tu maîtrises et ce qu’il te reste à travailler.";
@@ -130,14 +130,6 @@ function Hero({
             </Link>
           </div>
         )}
-        {(!billing.pilot || member) && !discovery && (
-          <>
-            <p className={s.price}>
-              <strong>{offer.price}</strong> TTC / mois
-            </p>
-            {!member && <Renewal />}
-          </>
-        )}
         {billing.mode === "test" && (billing.checkout || member) && (
           <strong className={s.test}>Mode test · Aucun paiement réel</strong>
         )}
@@ -149,59 +141,59 @@ function Hero({
 
 const freeMinutes = offer.free / 60,
   paidMinutes = offer.premium / 60;
-function Compare({
-  details,
-  discovery,
-}: {
-  details: Details;
-  discovery: boolean;
-}) {
-  const { chatFree, chatPremium, voice, video, dictation } = details;
+function Compare({ details }: { details: Details }) {
+  const {
+    chat,
+    analysis,
+    dictation,
+    voice,
+    video,
+    limits: { free, paid },
+  } = details;
+  function amounts(rule: { day?: number | null; month: number | null }) {
+    if (!rule.month || rule.day === 0) return "Désactivé";
+    return (
+      (rule.day ? rule.day + " par jour et " : "") + rule.month + " par mois"
+    );
+  }
   const rows = [
-    ["Défi du jour, correction et débrief écrit", "Inclus", "Inclus"],
+    ["Débrief manuel et défi du jour", "Inclus", "Inclus"],
     [
       "Suivi",
-      "Dernier objectif et aperçu",
-      "Historique complet et progression personnalisée",
+      "Premier bilan, dernier objectif et progression de base",
+      "Historique complet, mémoire avec ton accord et exercices ciblés",
+    ],
+    ["Questions écrites à Paco", amounts(free.chat), amounts(paid.chat), !chat],
+    [
+      "Analyses IA et corrections de l’oral",
+      amounts(free.analysis) + " pour les leçons",
+      amounts(paid.analysis) + " au total",
+      !analysis,
     ],
     [
-      "Exercices",
-      "Sélection gratuite",
-      "Selon tes priorités et ta boîte de vitesses",
+      "Dictée de 90 s maximum",
+      free.transcribe.lifetime ? "Un essai par compte" : "Désactivée",
+      amounts(paid.transcribe),
+      !dictation,
     ],
-    ...(chatFree || chatPremium
-      ? [["Questions écrites à Paco", limit(chatFree), limit(chatPremium)]]
-      : []),
-    ...(dictation
-      ? [["Dictée", "Non incluse", "Transforme ta voix en texte à relire"]]
-      : []),
-    ...(voice
-      ? [
-          [
-            "Appels avec Paco",
-            freeMinutes + " minutes à vie par compte",
-            paidMinutes + " minutes par mois payé",
-          ],
-        ]
-      : []),
-    ...(video
-      ? [
-          [
-            "Vidéos",
-            "Vidéos gratuites et aperçus",
-            "Vidéos gratuites et vidéos réservées aux élèves",
-          ],
-        ]
-      : []),
+    [
+      "Appels avec Paco",
+      freeMinutes + " minutes à vie",
+      paidMinutes + " minutes par mois",
+      !voice,
+    ],
+    [
+      "Défis vidéo",
+      "Un nouveau défi par jour, à refaire à volonté",
+      "Catalogue publié et relectures",
+      !video,
+    ],
     [
       "Examen",
       "Activités gratuites",
       "Préparation ciblée et retour sur l’épreuve",
     ],
-  ];
-  function limit(n: number) {
-    return n ? "Jusqu’à " + n + " par jour" : "Non incluses";
-  }
+  ] as const;
   return (
     <section id="comparatif" className={s.compare}>
       <div className={s.example}>
@@ -229,23 +221,35 @@ function Compare({
           <tr>
             <th scope="col">Ton compte</th>
             <th scope="col">Gratuit</th>
-            <th scope="col">
-              {discovery
-                ? `Premium payant · ${offer.price} TTC/mois`
-                : "Premium"}
-            </th>
+            <th scope="col">Premium</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(([label, free, paid]) => (
+          {rows.map(([label, free, paid, unavailable]) => (
             <tr key={label}>
-              <th scope="row">{label}</th>
+              <th scope="row">
+                {label}
+                {unavailable && (
+                  <small className={s.unavailable}>
+                    Indisponible actuellement
+                  </small>
+                )}
+              </th>
               <td>{free}</td>
               <td>{paid}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      <p className={s.fineprint}>
+        Pour chaque fonction, la première limite atteinte s’applique. Les jours
+        et les mois gratuits suivent l’heure de Paris. En Premium, un nouveau
+        solde s’ouvre chaque mois à la date anniversaire, même si tu paies
+        plusieurs mois d’avance.
+      </p>
+      <p>
+        Tu peux toujours écrire ton bilan à la main. Aucun dépassement facturé.
+      </p>
     </section>
   );
 }
@@ -275,8 +279,8 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
         <details>
           <summary>Comment fonctionnent les minutes avec Paco&nbsp;?</summary>
           <p>
-            Tu as {paidMinutes} minutes à chaque période mensuelle payée, dès
-            l’activation puis au renouvellement. Pas de report ni de cumul avec
+            Tu as {paidMinutes} minutes par mois en Premium, même si ton
+            abonnement dure trois ou six mois. Pas de report ni de cumul avec
             les minutes offertes. Une fois les minutes épuisées, tu peux
             continuer par écrit. Aucun dépassement ne sera facturé. Au retour au
             gratuit, tu retrouves seulement les minutes offertes que tu n’avais
@@ -300,9 +304,11 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
           Quand serai-je prélevé et où trouver mes factures&nbsp;?
         </summary>
         <p>
-          Tu paies {offer.price} TTC à la souscription, puis chaque mois à la
-          même date, ou le dernier jour du mois si cette date n’existe pas. Pour
-          consulter tes factures sur Stripe, ouvre{" "}
+          Tu paies le total choisi à la souscription. Le même montant est
+          prélevé chaque mois, tous les trois mois ou tous les six mois. Si la
+          date n’existe pas, le prélèvement a lieu le dernier jour du mois. Pour
+          changer de durée, arrête le renouvellement et attends la fin de ton
+          accès payé. Pour consulter tes factures sur Stripe, ouvre{" "}
           <Link prefetch={false} href={settings}>
             Mon abonnement
           </Link>{" "}
@@ -316,7 +322,7 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
           <Link prefetch={false} href={settings}>
             Mon abonnement
           </Link>
-          , choisis « Résilier mon abonnement » puis confirme. Le renouvellement
+          , choisis « Résilier votre contrat » puis confirme. Le renouvellement
           s’arrête. Premium reste accessible jusqu’à la fin de la période payée.
           Tes bilans restent enregistrés et tu retrouves le suivi gratuit.
         </p>
@@ -355,7 +361,10 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
 export default async function Page({ searchParams }: Props) {
   const { billing } = await searchParams;
   const outcome =
-    billing === "returned" || billing === "error" || billing === "cancelled"
+    billing === "returned" ||
+    billing === "error" ||
+    billing === "cancelled" ||
+    billing === "pending"
       ? billing
       : null;
   const details = await getPremiumPage();
@@ -418,7 +427,8 @@ export default async function Page({ searchParams }: Props) {
         </div>
         {!outcome && (
           <div className={s.wrap}>
-            <Compare details={details} discovery={discovery} />
+            <Offers details={details} />
+            <Compare details={details} />
             <Faq details={details} discovery={discovery} />
           </div>
         )}

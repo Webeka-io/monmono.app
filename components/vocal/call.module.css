@@ -178,12 +178,12 @@
 .credit img {
   position: absolute;
   z-index: -1;
-  height: 130%;
-  max-width: 42%;
+  height: 96%;
+  width: 42%;
   object-fit: contain;
   object-position: bottom;
   right: 0;
-  bottom: -31%;
+  bottom: 0;
 }
 .kicker,
 .mock {
@@ -358,7 +358,7 @@
 }
 .portrait {
   position: relative;
-  width: min(48vw, 25dvh, 13.4rem);
+  width: min(56vw, 28dvh, 14.5rem);
   aspect-ratio: 1;
   border-radius: 50%;
   isolation: isolate;
@@ -576,7 +576,7 @@
     gap: 0.25rem;
   }
   .portrait {
-    width: min(38vw, 19dvh, 9rem);
+    width: min(48vw, 21dvh, 10.5rem);
   }
 }
 @media (max-height: 510px) {

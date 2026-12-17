@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { catalogue } from "../lib/billing/catalogue";
 import { stripeFixture } from "../tests/stripe-fixture";
 
 // Serves only the subset consumed by the installed SDK, on loopback. The
@@ -26,6 +27,18 @@ export async function simulateStripe(userId: string, origin: string) {
     "sub_" + suffix,
   );
   subscription.latest_invoice.id = "in_" + suffix;
+  Object.assign(subscription.latest_invoice, {
+    status_transitions: { paid_at: Math.floor(Date.now() / 1000) - 10 },
+    total_excluding_tax: null,
+    total_taxes: [],
+  });
+  Object.assign(intent.latest_charge, {
+    id: "ch_" + suffix,
+    payment_intent: intent.id,
+    amount_captured: 999,
+    captured: true,
+  });
+  Object.assign(subscription.metadata, { terms: "test-v1" });
   const portal = {
     id: "bpc_test",
     livemode: false,
@@ -48,7 +61,7 @@ export async function simulateStripe(userId: string, origin: string) {
     mode: "subscription",
     payment_method_types: ["card"],
     locale: "fr",
-    metadata: subscription.metadata,
+    metadata: { ...subscription.metadata, terms: "test-v1" },
     amount_total: 999,
     currency: "eur",
     success_url: origin + "/premium?billing=returned",
@@ -72,11 +85,33 @@ export async function simulateStripe(userId: string, origin: string) {
     const args = post ? new URLSearchParams(body) : url.searchParams;
     const owner = args.get("metadata[owner]") === customer.metadata.owner;
     const own = args.get("customer") === id;
-    if (path === "prices/price_test" && !post)
-      return reply({
-        ...price,
-        product: { id: price.product, livemode: false, active: true },
-      });
+    if (path === "account" && !post)
+      return reply({ id: "acct_localtest", object: "account" });
+    if (path.startsWith("prices/") && !post) {
+      const target = path.slice(7);
+      const item =
+        target === "price_test"
+          ? catalogue.premium_1m
+          : target === "price_quarter"
+            ? catalogue.premium_3m
+            : target === "price_half"
+              ? catalogue.premium_6m
+              : null;
+      if (item)
+        return reply({
+          ...price,
+          id: target,
+          unit_amount: item.cents,
+          unit_amount_decimal: String(item.cents),
+          recurring: { ...price.recurring, interval_count: item.months },
+          product: {
+            id: price.product,
+            name: "Mon Mono Premium",
+            livemode: false,
+            active: true,
+          },
+        });
+    }
     if (path === "customers" && post && owner) {
       created++;
       return reply(customer);
@@ -85,6 +120,8 @@ export async function simulateStripe(userId: string, origin: string) {
       if (req.method === "DELETE") return reply({ id, deleted: true });
       return reply(customer);
     }
+    if (path === "invoices" && !post && own)
+      return reply(list(subscribed ? [subscription.latest_invoice] : []));
     if (path === "subscriptions" && !post && own)
       return reply(list(subscribed ? [subscription] : []));
     if (path === "payment_intents/" + intent.id && !post) return reply(intent);
@@ -112,6 +149,8 @@ export async function simulateStripe(userId: string, origin: string) {
         );
       if (
         owner &&
+        args.get("metadata[terms]") === "test-v1" &&
+        args.get("metadata[price]") === price.id &&
         args.get("line_items[0][price]") === price.id &&
         args.get("line_items[0][quantity]") === "1" &&
         args.get("mode") === "subscription" &&
@@ -142,6 +181,8 @@ export async function simulateStripe(userId: string, origin: string) {
   await once(server, "listening");
   return {
     customer: id,
+    invoice: subscription.latest_invoice.id,
+    subscription: subscription.id,
     activate() {
       subscribed = true;
       session.status = "complete";

@@ -220,7 +220,7 @@ test("Oral · aucune fuite pendant un examen blanc, reprise après une correctio
     assert.equal(view(s).canHelp, false);
     assert.doesNotMatch(
       JSON.stringify(view(s)),
-      /expected|verdict|recognized|ranges|missing|score|source|correction|criteria/,
+      /expected|verdict|recognized|ranges|missing|score|source|correction|criteria|itemId|paco-app-/,
     );
     for (const action of ["hint", "rephrase", "next"] as const)
       assert.throws(() => checkMove(s, { ...step(s), action }));
@@ -231,6 +231,7 @@ test("Oral · aucune fuite pendant un examen blanc, reprise après une correctio
   const oralFeedback = next(rate(gesture, "known"));
   const card = view(snapshot(oralFeedback)).correction!;
   assert.equal(card.verdict, "correct");
+  assert.ok(!("itemId" in card));
   assert.deepEqual(card.recognized, ["vi-01.1"]);
   assert.equal(text.slice(card.ranges[0].start, card.ranges[0].end), text);
   assert.throws(() => rate(oralFeedback, "review"));
@@ -243,6 +244,10 @@ test("Oral · aucune fuite pendant un examen blanc, reprise après une correctio
     gesture: "known",
   });
   assert.equal(summary.review?.length, 3);
+  assert.deepEqual(
+    summary.review?.map((row) => row.itemId),
+    ["geste-vi-01", "vi-01", "ps-01"],
+  );
 });
 
 test("Oral · synonymes, accents, homonymes et négations contraires au verdict du modèle", () => {

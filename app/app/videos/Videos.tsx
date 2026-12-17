@@ -2,11 +2,43 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CheckCircle2, PlayCircle, RotateCcw } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import {
+  catalogueUrl,
+  selection,
+  groups,
+  progress,
+  byTheme,
+  unfinished,
+  type Selection,
+} from "./selection";
+import {
+  type LucideIcon,
+  Armchair,
+  Car,
+  Settings2,
+  Route,
+  Eye,
+  ScanEye,
+  Gauge,
+  Signpost,
+  Merge,
+  Milestone,
+  SquareParking,
+  Compass,
+  Heart,
+  Flag,
+  Bookmark,
+  ChevronRight,
+  ArrowLeft,
+  CheckCircle2,
+  PlayCircle,
+  RotateCcw,
+} from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { ReservedOption } from "@/components/PremiumInvite";
 import { CallButton } from "@/components/vocal/CallButton";
-import { skills } from "@/lib/catalog";
+import { skills, type Skill } from "@/lib/catalog";
 import {
   formats,
   feelings,
@@ -20,6 +52,7 @@ import {
   type VideoCommand,
 } from "@/lib/videos";
 import styles from "./videos.module.css";
+import { command, useCatalogue } from "./useCatalogue";
 
 const href = (v: VideoCard) => "/app/videos?id=" + v.id;
 const target = (v: VideoCard) => ({ id: v.id, version: v.version });
@@ -29,43 +62,6 @@ const time = (ms: number) =>
   Math.floor(ms / 60000) +
   ":" +
   String(Math.floor(ms / 1000) % 60).padStart(2, "0");
-
-async function command<T>(userId: string, body: VideoCommand): Promise<T> {
-  const res = await fetch("/api/videos", {
-    method: "POST",
-    cache: "no-store",
-    headers: { "content-type": "application/json", "x-student": userId },
-    body: JSON.stringify(body),
-    keepalive: body.action === "watch",
-  });
-  if (!res.ok)
-    throw Error(
-      res.status === 429
-        ? "Limite atteinte. Réessaie un peu plus tard."
-        : "La vidéo ou ta connexion est indisponible. Actualise la page.",
-    );
-  return res.json();
-}
-
-function useCatalogue(enabled = true) {
-  const { userId } = useStudent();
-  const [catalogue, set] = useState<StudentVideos | null>();
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    command<StudentVideos>(userId, { action: "catalogue" })
-      .then((rows) => {
-        if (active) set(rows);
-      })
-      .catch(() => {
-        if (active) set(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [userId, enabled]);
-  return catalogue;
-}
 
 export function LessonVideo() {
   const { rights, data } = useStudent();
@@ -114,23 +110,36 @@ function Suggestion({ videos }: { videos: VideoCard[] }) {
   );
 }
 
-function VideoLink({ video: v }: { video: VideoCard }) {
+function VideoLink({
+  video: v,
+  filters,
+}: {
+  video: VideoCard;
+  filters: Selection;
+}) {
   return (
-    <Link className={styles.card} prefetch={false} href={href(v)}>
-      <Image
-        unoptimized
-        src={
-          v.format === "defi"
-            ? "/monmono/paco-conseil.webp"
-            : source(v, "poster")
-        }
-        width={68}
-        height={98}
-        alt=""
-      />
-      <span>
+    <Link
+      className={styles.card}
+      prefetch={false}
+      href={catalogueUrl(filters, v.id)}
+    >
+      <span className={styles.poster}>
+        <Image
+          unoptimized
+          src={
+            v.format === "defi"
+              ? "/monmono/paco-conseil.webp"
+              : source(v, "poster")
+          }
+          width={68}
+          height={98}
+          alt=""
+        />
+        <span>{time(v.duration)}</span>
+      </span>
+      <span className={styles.info}>
         <small>
-          {formats[v.format]} · {v.group} · {time(v.duration)}
+          {formats[v.format]} · {v.group}
         </small>
         <strong>{v.title}</strong>
         {v.seen ? (
@@ -140,116 +149,256 @@ function VideoLink({ video: v }: { video: VideoCard }) {
         ) : v.answered ? (
           <small>Correction à voir</small>
         ) : v.position > 0 ? (
-          <progress
-            aria-label="Progression"
-            value={v.position}
-            max={v.duration}
-          />
+          <>
+            <small>Reprendre à {time(v.position)}</small>
+            <progress
+              aria-label="Progression"
+              value={v.position}
+              max={v.duration}
+            />
+          </>
         ) : null}
+        {v.saved && v.goal && (
+          <small>
+            <Bookmark size={14} /> {v.goal}
+            {v.feeling && " · " + feelings[v.feeling]}
+          </small>
+        )}
       </span>
+      <PlayCircle className={styles.play} size={23} aria-hidden />
     </Link>
   );
 }
+const icons: Record<Skill, LucideIcon> = {
+  installation: Armchair,
+  commandes: Car,
+  embrayage: Settings2,
+  trajectoire: Route,
+  controles: Eye,
+  anticipation: ScanEye,
+  allure: Gauge,
+  priorites: Signpost,
+  giratoires: RotateCcw,
+  insertion: Merge,
+  voies: Milestone,
+  manoeuvres: SquareParking,
+  autonomie: Compass,
+  stress: Heart,
+  examen: Flag,
+};
 
-function Library({ videos, activities }: StudentVideos) {
-  const [group, selectGroup] = useState(""),
-    [format, selectFormat] = useState(""),
-    [skill, selectSkill] = useState("");
-  const shown = videos.filter(
-    (v) =>
-      (!format || v.format === format) &&
-      (!group ||
-        v.group === group ||
-        (group === "EX" && v.format === "examen")) &&
-      (!skill || v.skill === skill),
-  );
-  const resumed = videos
-    .filter((v) => !v.seen && (v.position > 0 || v.answered))
-    .sort((a, b) => b.updatedAt!.localeCompare(a.updatedAt!));
-  const goals = videos.filter((v) => v.saved);
+function Browser({
+  videos,
+  filters,
+}: {
+  videos: VideoCard[];
+  filters: Selection;
+}) {
+  const sections = byTheme(videos, filters);
+  const visible = sections.flatMap((s) => s.cards);
+  const topics = byTheme(videos, {});
+  const active = Object.keys(filters).length > 0;
+  const latest = videos
+    .filter(unfinished)
+    .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0];
+  function change(key: keyof Selection, value: string) {
+    const params = new URLSearchParams(window.location.search);
+    params.set(key, value);
+    window.history.replaceState(null, "", catalogueUrl(selection(params)));
+  }
+  function reset() {
+    window.history.replaceState(null, "", catalogueUrl());
+  }
   return (
     <>
-      {videos.length > 0 && (
-        <>
-          <p>
-            {videos.filter((v) => v.seen).length} vues sur {videos.length}{" "}
-            vidéos accessibles · {videos.filter((v) => v.answered).length} défis
-            répondus
-          </p>
-          <Suggestion videos={videos} />
-          {resumed.length > 0 && (
-            <>
-              <h2>Reprendre</h2>
-              <div className={styles.grid}>
-                {resumed.map((v) => (
-                  <VideoLink key={v.id} video={v} />
-                ))}
-              </div>
-            </>
-          )}
-          {goals.length > 0 && (
-            <section className="panel stack">
-              <h2>Mes objectifs retenus</h2>
-              {goals.map((v) => (
-                <Link key={v.id} href={href(v)}>
-                  {v.goal}
-                  {v.feeling && " · " + feelings[v.feeling]}
-                </Link>
+      <section className={styles.explore} aria-labelledby="browse-topics">
+        <div className={styles.sectionTitle}>
+          <h2 id="browse-topics" tabIndex={-1}>
+            Par thème
+          </h2>
+          <span role="status">
+            {visible.length} vidéo{visible.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+        <div className={styles.filters}>
+          <label>
+            Thème
+            <select
+              value={filters.theme ?? ""}
+              onChange={(e) => change("theme", e.target.value)}
+            >
+              <option value="">Tous les thèmes</option>
+              {filters.theme &&
+                !topics.some((t) => t.skill === filters.theme) && (
+                  <option value={filters.theme}>{skills[filters.theme]}</option>
+                )}
+              {topics.map(({ skill, cards }) => (
+                <option key={skill} value={skill}>
+                  {skills[skill]} ({cards.length})
+                </option>
               ))}
-            </section>
-          )}
-          <h2>Catalogue</h2>
-          <div className={styles.filters}>
-            <label>
-              Compétence
-              <select
-                value={group}
-                onChange={(e) => selectGroup(e.target.value)}
-              >
-                <option value="">Toutes</option>
-                {["C1", "C2", "C3", "C4", "EX"].map((g) => (
-                  <option key={g} value={g}>
-                    {g === "EX" ? "Examen" : g}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Thème
-              <select
-                value={skill}
-                onChange={(e) => selectSkill(e.target.value)}
-              >
-                <option value="">Tous</option>
-                {[...new Set(videos.map((v) => v.skill))].map((s) => (
-                  <option key={s} value={s}>
-                    {skills[s]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Format
-              <select
-                value={format}
-                onChange={(e) => selectFormat(e.target.value)}
-              >
-                <option value="">Tous</option>
-                {Object.entries(formats).map(([id, f]) => (
-                  <option key={id} value={id}>
-                    {f}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className={styles.grid}>
-            {shown.map((v) => (
-              <VideoLink key={v.id} video={v} />
-            ))}
-          </div>
-          {!shown.length && <p role="status">Aucune vidéo avec ces filtres.</p>}
+            </select>
+          </label>
+          <label>
+            Format
+            <select
+              value={filters.format ?? ""}
+              onChange={(e) => change("format", e.target.value)}
+            >
+              <option value="">Tous</option>
+              {Object.entries(formats).map(([id, f]) => (
+                <option key={id} value={id}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Compétence
+            <select
+              value={filters.groupe ?? ""}
+              onChange={(e) => change("groupe", e.target.value)}
+            >
+              <option value="">Toutes</option>
+              {Object.entries(groups).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {id} · {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className={styles.quick} role="group" aria-label="Ma progression">
+          {Object.entries(progress).map(([id, name]) => (
+            <button
+              type="button"
+              key={id}
+              aria-pressed={filters.suivi === id}
+              onClick={() => change("suivi", filters.suivi === id ? "" : id)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        {active && (
+          <button type="button" className={styles.clear} onClick={reset}>
+            <RotateCcw size={15} aria-hidden />
+            Effacer les filtres
+          </button>
+        )}
+      </section>
+      {!active && latest && (
+        <Link
+          prefetch={false}
+          className={styles.resume}
+          href={catalogueUrl({}, latest.id)}
+        >
+          <PlayCircle size={23} />
+          <span>
+            <strong>Reprendre ma dernière vidéo</strong>
+            <small>{latest.title}</small>
+          </span>
+        </Link>
+      )}
+      {!active && <Suggestion videos={videos} />}
+      {!sections.length && (
+        <div className={styles.empty}>
+          <h2>{filters.theme ? skills[filters.theme] : "Aucun résultat"}</h2>
+          <p>
+            {filters.suivi === "objectif"
+              ? "Aucun objectif retenu dans cette sélection."
+              : filters.suivi === "reprendre"
+                ? "Aucune vidéo en cours dans cette sélection."
+                : "Aucune vidéo disponible avec ces filtres."}
+          </p>
+          <button type="button" className="secondary" onClick={reset}>
+            Voir toutes mes vidéos
+          </button>
+        </div>
+      )}
+      {sections.map(({ skill, cards }) => {
+        const Icon = icons[skill];
+        return (
+          <section
+            key={skill}
+            className={styles.topic}
+            aria-labelledby={"theme-" + skill}
+          >
+            <div className={styles.sectionTitle}>
+              <h2 id={"theme-" + skill}>
+                <Icon size={22} aria-hidden />
+                {skills[skill]}
+              </h2>
+              {!filters.theme && topics.length > 1 && (
+                <button
+                  type="button"
+                  aria-label={"Filtrer sur " + skills[skill]}
+                  onClick={() => {
+                    change("theme", skill);
+                    document.getElementById("browse-topics")?.focus();
+                  }}
+                >
+                  {cards.length} <ChevronRight size={17} aria-hidden />
+                </button>
+              )}
+            </div>
+            <div className={styles.grid}>
+              {cards.map((v) => (
+                <VideoLink key={v.id} video={v} filters={filters} />
+              ))}
+            </div>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function Library({
+  videos,
+  activities,
+  filters,
+}: StudentVideos & { filters: Selection }) {
+  const { rights } = useStudent();
+  const challenge = videos.find((v) => v.format === "defi");
+  const related = activities.filter((a) => a.skill === filters.theme);
+  const exercises = related.length ? related : activities;
+  const seen = videos.filter((v) => v.seen).length;
+  const answered = videos.filter((v) => v.answered).length;
+  return (
+    <>
+      {videos.length > 0 && rights.personalized ? (
+        <>
+          <p className={styles.stats}>
+            {seen} sur {videos.length} déjà vues · {answered} défi
+            {answered !== 1 ? "s" : ""} relevé{answered !== 1 ? "s" : ""}
+          </p>
+          <Browser videos={videos} filters={filters} />
         </>
+      ) : challenge ? (
+        <section className="panel stack">
+          <h2>Ton défi vidéo du jour</h2>
+          <p>
+            {filters.theme && filters.theme !== challenge.skill
+              ? "Ce thème n’est pas disponible aujourd’hui. "
+              : ""}
+            Tu peux revoir la scène et réessayer jusqu’à minuit, heure de Paris.
+          </p>
+          <VideoLink video={challenge} filters={{}} />
+        </section>
+      ) : (
+        <section className={styles.empty}>
+          <h2>{filters.theme ? skills[filters.theme] : "Tes vidéos"}</h2>
+          <p>
+            {filters.theme
+              ? "Aucune vidéo disponible pour ce thème."
+              : "Les vidéos accessibles à ton compte apparaîtront ici."}{" "}
+            Tu peux déjà t’entraîner avec Paco.
+          </p>
+          <Link href="/app/entrainement" className="secondary">
+            Voir les activités
+          </Link>
+        </section>
       )}
       <ReservedOption context="video" />
       {activities.some((a) => a.id === "cycliste") && (
@@ -274,24 +423,20 @@ function Library({ videos, activities }: StudentVideos) {
           </span>
         </Link>
       )}
-      <section className="panel stack">
-        <h2>Mes exercices</h2>
-        {!videos.length && (
-          <p>
-            Tu peux déjà t’entraîner avec ces activités. Les nouvelles vidéos
-            accessibles à ton compte apparaîtront ici.
-          </p>
-        )}
-        <div className="row">
-          {activities
-            .filter((a) => a.id !== "cycliste")
-            .map((a) => (
-              <Link key={a.id} href={"/app/entrainement/" + a.id}>
-                {a.title}
-              </Link>
-            ))}
-        </div>
-      </section>
+      {exercises.some((a) => a.id !== "cycliste") && (
+        <section className="panel stack">
+          <h2>{related.length ? "Exercices sur ce thème" : "Mes exercices"}</h2>
+          <div className="row">
+            {exercises
+              .filter((a) => a.id !== "cycliste")
+              .map((a) => (
+                <Link key={a.id} href={"/app/entrainement/" + a.id}>
+                  {a.title}
+                </Link>
+              ))}
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -299,9 +444,11 @@ function Library({ videos, activities }: StudentVideos) {
 function Watch({
   video: v,
   activities,
+  filters,
 }: {
   video: VideoCard;
   activities: Activity[];
+  filters: Selection;
 }) {
   const { userId } = useStudent();
   const [view, setView] = useState<Player>();
@@ -330,7 +477,7 @@ function Watch({
     };
   }, [userId, v]);
   function checkpoint(el: HTMLVideoElement, force = false) {
-    if (!view || (el.paused && !el.currentTime)) return;
+    if (!view || view.replaying || (el.paused && !el.currentTime)) return;
     const position = Math.min(view.duration, Math.round(el.currentTime * 1000));
     if (!force && Math.abs(position - last.current) < 5000) return;
     last.current = position;
@@ -363,7 +510,7 @@ function Watch({
     try {
       await pending.current;
       const next = await command<Player>(userId, action);
-      if (action.action === "answer") {
+      if (action.action === "answer" || action.action === "retry") {
         last.current = 0;
         setView(next);
       }
@@ -385,7 +532,7 @@ function Watch({
     <>
       <div className={styles.playerHeading}>
         <Link
-          href="/app/videos"
+          href={catalogueUrl(filters)}
           onClick={() => {
             if (player.current) checkpoint(player.current, true);
           }}
@@ -492,7 +639,11 @@ function Watch({
                     onClick={() => {
                       player.current?.pause();
                       wait(true);
-                      void submit({ action: "answer", ...target(v), choice });
+                      void submit({
+                        action: view.replaying ? "retry" : "answer",
+                        ...target(v),
+                        choice,
+                      });
                     }}
                   >
                     {label}
@@ -509,6 +660,18 @@ function Watch({
                 </h2>
                 <p>Ton choix · {view.result.choice}</p>
                 <p>{view.result.feedback}</p>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    player.current?.pause();
+                    wait(false);
+                    void submit({ action: "retry", ...target(v) });
+                  }}
+                >
+                  Réessayer le défi
+                </button>
+                <small>Ton premier résultat reste enregistré.</small>
                 {!view.result.correct && (
                   <p>
                     <b>Le bon réflexe</b> · {view.result.answer}
@@ -601,16 +764,34 @@ export default function Videos({
   id?: string;
   version?: string;
 }) {
+  const filters = selection(useSearchParams());
   const catalogue = useCatalogue();
   const video = catalogue?.videos.find((v) =>
     version ? v.version === version : v.id === id,
   );
   if (video && catalogue)
-    return <Watch video={video} activities={catalogue.activities} />;
+    return (
+      <Watch
+        video={video}
+        activities={catalogue.activities}
+        filters={filters}
+      />
+    );
   return (
     <>
-      <h1>Mes vidéos</h1>
-      <p>À regarder à l’arrêt, hors conduite.</p>
+      <header className={styles.banner}>
+        <div>
+          <h1>Mes vidéos</h1>
+          <p>À regarder à l’arrêt, hors conduite.</p>
+        </div>
+        <Image
+          src="/monmono/paco-complice.webp"
+          width={94}
+          height={96}
+          alt=""
+          unoptimized
+        />
+      </header>
       {catalogue === undefined ? (
         <p role="status">Chargement…</p>
       ) : !catalogue ? (
@@ -625,7 +806,7 @@ export default function Videos({
               Cette vidéo n’est plus disponible pour ton compte.
             </p>
           )}
-          <Library {...catalogue} />
+          <Library {...catalogue} filters={filters} />
         </>
       )}
     </>

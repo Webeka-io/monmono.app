@@ -8,6 +8,7 @@ import { createStudioDatabase } from "./studio-database";
 const digest = () => randomBytes(32).toString("hex");
 const context = {
   url: "/premium",
+  amount: 2499,
   ua: "Mozilla/5.0 (Fixture)",
   fbp: "fb.1.1780000000000.1234567890",
   fbc: "fb.1.1780000000000.Real_Click-Fixture",
@@ -38,6 +39,8 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
     await migrate("20260702000200_billing_sync");
     await migrate("20261216000800_premium");
     await migrate("20261216001200_meta");
+    await run("alter table public.entitlements add column stripe_account text");
+    await migrate("20261217000300_invoices");
     const roles = await run(`select role,
        has_function_privilege(role,'public.marketing_action(text,jsonb)','execute') as rpc,
        has_schema_privilege(role,'marketing_private','usage') as internal,
@@ -166,6 +169,7 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
     assert.equal(jobs.filter(Boolean).length, 1);
     const job = jobs.find(Boolean);
     assert.equal(job.event_name, "InitiateCheckout");
+    assert.equal(job.amount, 2499);
     assert.ok(!JSON.stringify(job).includes(session));
     const retry = async (job: { id: string; lease: string }) => {
       const receipt = { id: job.id, lease: job.lease };
@@ -204,6 +208,7 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
       [a.user, customer],
     );
     const proof = {
+      amount: 2499,
       user: a.user,
       session,
       invoice,
@@ -248,9 +253,12 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
       { user: a.user, customer, subscription, invoice },
     ]);
     assert.deepEqual(await action("candidates", { after: a.user }), []);
+    await action("subscribe", { ...proof, amount: 999 });
+    assert.equal(await action("claim"), null);
     await Promise.all([action("subscribe", proof), action("subscribe", proof)]);
     const acquisition = await action("claim");
     assert.equal(acquisition.event_name, "Subscribe");
+    assert.equal(acquisition.amount, 2499);
     assert.equal(
       acquisition.event_time,
       Math.floor(Date.parse(proof.paid_at) / 1000),
@@ -266,6 +274,15 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
       assert.ok(!JSON.stringify(acquisition).includes(secret));
     }
     await accepted(acquisition);
+    const attributed = async () =>
+      (
+        await run(
+          "select count(*)::int as n from marketing_private.attribution where ref=$1 and invoice_hash=encode(sha256(convert_to($2,'UTF8')),'hex')",
+          [a.ref, invoice],
+        )
+      )[0].n;
+    assert.equal(await attributed(), 1);
+
     await activate("active", invoice);
     await action("subscribe", proof);
     assert.equal(await action("claim"), null);
@@ -442,6 +459,8 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
     );
     assert.equal((await action("read", { ref: z.ref })).choice, "unknown");
 
+    await action("revoke", { ref: a.ref });
+    assert.equal(await attributed(), 0);
     const report = await action("maintenance");
     assert.equal(report.queued, 0);
     assert.equal(report.leased, 0);

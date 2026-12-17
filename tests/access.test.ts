@@ -74,10 +74,16 @@ test("Les droits pilote exigent un accès individuel même sans Stripe", () => {
   assert.equal(selectPlan(grant, { ...enabled, pilot: false }, 0), "free");
   assert.equal(selectPlan(grant, enabled, 0), "pilot");
   assert.deepEqual(permissions("pilot"), permissions("premium"));
-  assert.equal(permissions("free").voice, false);
-  assert.throws(() => quotaFor("free", "transcribe"), { status: 403 });
-  assert.equal(permissions("free", { PACO_FREE_CHAT_LIMIT: "2" }).chatLimit, 2);
-  assert.equal(permissions("premium", { PACO_CHAT_LIMIT: "-1" }).chatLimit, 0);
+  assert.equal(permissions("free").voice, true);
+  assert.equal(quotaFor("free", "transcribe").lifetime, 1);
+  assert.equal(
+    permissions("free", { PACO_V2_FREE_CHAT_DAY: "2" }).chatLimit,
+    2,
+  );
+  assert.equal(
+    permissions("premium", { PACO_V2_PREMIUM_CHAT_DAY: "-1" }).chatLimit,
+    0,
+  );
 });
 
 test("Entraînement public, défi quotidien et recommandations", () => {

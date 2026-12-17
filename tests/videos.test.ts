@@ -16,6 +16,7 @@ import {
 } from "@/lib/videos";
 import { daily } from "@/lib/practice";
 import { testDossier, testMedia } from "./video-fixture";
+import { byTheme, selection, catalogueUrl } from "@/app/app/videos/selection";
 
 const date = "2032-04-04";
 const profile = { ...emptyData().profile, ready: true };
@@ -166,8 +167,8 @@ test("Vidéothèque · rotation gratuite inchangée, profil, boîte et déclarat
   );
 });
 
-test("Vidéothèque · recommandations selon la dernière difficulté et les reprises", () => {
-  const videos: VideoCard[] = catalogue.map((b) => ({
+function cards(): VideoCard[] {
+  return catalogue.map((b) => ({
     ...b,
     version: randomUUID(),
     duration: b.seconds * 1000,
@@ -178,6 +179,67 @@ test("Vidéothèque · recommandations selon la dernière difficulté et les rep
     feeling: null,
     updatedAt: null,
   }));
+}
+test("Vidéothèque · les thèmes reflètent uniquement les publications accessibles au compte", () => {
+  const authorized = cards().slice(7, 12);
+  const groups = byTheme(authorized, {});
+  assert.equal(groups.length, 3);
+  assert.equal(groups.flatMap((g) => g.cards).length, 5);
+  assert.equal(byTheme(authorized, { theme: "giratoires" }).length, 0);
+  assert.equal(
+    byTheme(authorized, { theme: "priorites", format: "defi", groupe: "C2" })[0]
+      .cards.length,
+    2,
+  );
+  assert.equal(
+    byTheme(authorized, { theme: "priorites", format: "examen" }).length,
+    0,
+  );
+  assert.deepEqual(byTheme([], { theme: "anticipation" }), []);
+  authorized[0].answered = true;
+  authorized[1].position = 2500;
+  authorized[1].updatedAt = "2026-09-01";
+  authorized[2].saved = true;
+  authorized[2].seen = true;
+  assert.deepEqual(byTheme(authorized, { suivi: "reprendre" })[0].cards, [
+    authorized[1],
+    authorized[0],
+  ]);
+  assert.equal(
+    byTheme(authorized, { suivi: "nouveau" }).flatMap((g) => g.cards).length,
+    2,
+  );
+  assert.equal(
+    byTheme(authorized, { suivi: "objectif" })[0].cards[0].id,
+    authorized[2].id,
+  );
+  assert.equal(byTheme(authorized, { suivi: "vu" })[0].cards.length, 1);
+});
+test("Vidéothèque · les liens conservent les filtres publics sans relayer de paramètres libres", () => {
+  const url = new URL(
+    "https://example.test/app/videos?theme=giratoires&format=erreur&groupe=C2&suivi=objectif&email=private",
+  );
+  const filters = selection(url.searchParams);
+  assert.equal(
+    catalogueUrl(filters, "paco-app-14"),
+    "/app/videos?id=paco-app-14&theme=giratoires&format=erreur&groupe=C2&suivi=objectif",
+  );
+  assert.deepEqual(
+    selection(
+      new URLSearchParams(
+        "theme=__proto__&groupe=EX&format=constructor&suivi=autre",
+      ),
+    ),
+    { groupe: "EX" },
+  );
+  assert.deepEqual(
+    selection(new URLSearchParams("theme=examen&theme=priorites")),
+    {},
+  );
+  assert.equal(catalogueUrl(), "/app/videos");
+});
+test("Vidéothèque · recommandations selon la dernière difficulté et les reprises", () => {
+  const videos = cards();
   const lesson = {
     ...emptyLesson(randomUUID(), date),
     skill: "giratoires" as const,

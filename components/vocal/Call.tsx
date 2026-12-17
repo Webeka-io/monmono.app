@@ -1,5 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { offer } from "@/lib/billing/offer";
+import { parisTime } from "@/lib/billing/presentation";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
@@ -59,14 +61,6 @@ function clock(seconds: number) {
   const pair = (value: number) => String(value).padStart(2, "0");
   return pair(Math.floor(seconds / 60)) + ":" + pair(seconds % 60);
 }
-function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("fr-FR", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Europe/Paris",
-  });
-}
 function Portrait() {
   return (
     <Image
@@ -92,8 +86,14 @@ function Credit({ info }: { info: VoiceInfo }) {
           {String(info.remaining % 60).padStart(2, "0")} s
         </strong>
         <p>{info.label}</p>
+        {info.remaining > 0 &&
+          info.remaining * 5 <=
+            (info.limit ??
+              (info.plan === "free" ? offer.free : offer.premium)) && (
+            <small>Tu as utilisé au moins 80 % du temps d’appel.</small>
+          )}
         {info.renewal && (
-          <small>Renouvellement le {formatDate(info.renewal)}</small>
+          <small>Solde jusqu’au {parisTime(info.renewal)} (Paris)</small>
         )}
       </div>
       <Portrait />

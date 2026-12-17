@@ -339,7 +339,14 @@ export function viewOral(
       phase === "done" && inSeries
         ? examen().reperes.find((r) => r.id === "exam-points-oral")?.sources[0]
         : undefined,
-    review: phase === "done" ? entries.map(correction) : undefined,
+    // IDs for associated videos are only needed after the whole session.
+    review:
+      phase === "done"
+        ? entries.map((entry) => ({
+            ...correction(entry),
+            itemId: entry.itemId,
+          }))
+        : undefined,
   };
 }
 export type OralView = ReturnType<typeof viewOral>;

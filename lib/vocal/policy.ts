@@ -1,3 +1,4 @@
+import { catalogue, type OfferCode } from "../billing/catalogue";
 import { z } from "zod";
 import { voiceBudgetReady } from "../ai/coach-budget";
 import { directCredentials } from "../ai/config";
@@ -62,29 +63,38 @@ export function authorizedVoice(userId: string, env: Env = process.env) {
 }
 export function allowance(plan: Plan, env: Env = process.env) {
   if (plan !== "pilot") return offer[plan];
-  const v = env.PACO_VOICE_PILOT_SECONDS ?? "";
-  return /^[1-9]\d{0,3}$/.test(v) && Number(v) <= 7200 ? Number(v) : 0;
+  const v = env.PACO_VOICE_PILOT_SECONDS ?? String(offer.premium);
+  return /^[1-9]\d{0,3}$/.test(v) && Number(v) <= offer.premium ? Number(v) : 0;
 }
 const priceSchema = z.object({
   id: z.string(),
   product: z.string(),
   active: z.literal(true),
-  livemode: z.literal(false),
+  livemode: z.boolean(),
   currency: z.literal(offer.currency),
-  unit_amount: z.literal(offer.cents),
+  unit_amount: z.int().positive(),
   tax_behavior: z.literal("inclusive"),
   recurring: z.object({
     interval: z.literal("month"),
-    interval_count: z.literal(1),
+    interval_count: z.int().positive(),
   }),
 });
-export function validVoicePrice(price: unknown, id: string, product?: string) {
+export function validVoicePrice(
+  price: unknown,
+  id: string,
+  product?: string,
+  code: OfferCode = "premium_1m",
+  live = false,
+) {
   const result = priceSchema.safeParse(price);
   return (
     !!product &&
     /^prod_[a-zA-Z0-9]+$/.test(product) &&
     result.success &&
     result.data.id === id &&
+    result.data.livemode === live &&
+    result.data.unit_amount === catalogue[code].cents &&
+    result.data.recurring.interval_count === catalogue[code].months &&
     result.data.product === product
   );
 }
@@ -92,12 +102,12 @@ const subSchema = z.object({
   id: z.string(),
   customer: z.string(),
   status: z.literal("active"),
-  livemode: z.literal(false),
+  livemode: z.boolean(),
   pause_collection: z.null(),
   latest_invoice: z.object({
     status: z.literal("paid"),
     currency: z.literal("eur"),
-    amount_paid: z.literal(offer.cents),
+    amount_paid: z.int().positive(),
   }),
   items: z.object({
     data: z
@@ -118,7 +128,21 @@ export type PaidProof = {
   price: string;
   product: string;
   end: string;
+  offerCode?: OfferCode;
+  live?: boolean;
+  anchor?: string;
 };
+
+// For standalone Stripe snapshots. The actual session uses the corresponding
+// SQL interval and the database clock (quota_v2 period).
+function anniversary(anchor: number, months: number) {
+  const first = new Date(anchor);
+  const target = new Date(anchor);
+  target.setUTCDate(1);
+  target.setUTCMonth(first.getUTCMonth() + months + 1, 0);
+  target.setUTCDate(Math.min(first.getUTCDate(), target.getUTCDate()));
+  return target.getTime();
+}
 export function paidCredit(
   subscription: unknown,
   expected: PaidProof,
@@ -128,23 +152,41 @@ export function paidCredit(
   if (!parsed.success) return null;
   const s = parsed.data;
   const item = s.items.data[0];
+  const code = expected.offerCode ?? "premium_1m";
   const start = item.current_period_start * 1000,
     end = item.current_period_end * 1000;
   if (
     s.customer !== expected.customer ||
     s.id !== expected.subscription ||
-    !validVoicePrice(item.price, expected.price, expected.product) ||
+    !validVoicePrice(
+      item.price,
+      expected.price,
+      expected.product,
+      code,
+      expected.live,
+    ) ||
+    s.livemode !== (expected.live ?? false) ||
+    s.latest_invoice.amount_paid !== catalogue[code].cents ||
     start > now ||
     end <= now ||
     end !== Date.parse(expected.end) ||
-    end - start > 32 * 86400000
+    end - start > 32 * catalogue[code].months * 86400000
   )
     return null;
+  const anchor = expected.anchor ? Date.parse(expected.anchor) : start;
+  if (!Number.isFinite(anchor) || anchor > start) return null;
+  const initial = new Date(anchor),
+    current = new Date(now);
+  let i =
+    (current.getUTCFullYear() - initial.getUTCFullYear()) * 12 +
+    current.getUTCMonth() -
+    initial.getUTCMonth();
+  if (anniversary(anchor, i) > now) i--;
   return {
     plan: "premium",
     limit: offer.premium,
-    start: new Date(start).toISOString(),
-    end: new Date(end).toISOString(),
+    start: new Date(Math.max(start, anniversary(anchor, i))).toISOString(),
+    end: new Date(Math.min(end, anniversary(anchor, i + 1))).toISOString(),
   };
 }
 export function describeVoice(
@@ -198,6 +240,7 @@ export function describeVoice(
     label,
     consent: state.consent,
     ai,
+    limit,
     remaining: state.remaining,
     maxSeconds: state.maxSeconds,
     renewal: credit.end ?? null,

@@ -1,3 +1,5 @@
+import { provision, inOperation, availability } from "./costs";
+export { withUsageBudget } from "./costs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { transaction } from "../studio/db";
@@ -77,6 +79,11 @@ async function debit(amounts: Partial<Amounts>) {
     (amounts.voice !== undefined && !voiceBudgetReady())
   )
     stop();
+  // For a real student request, debit both the fixed grant and monthly
+  // budgets atomically inside paco_cost_action. The standalone harness
+  // below exercises only the grant on a disposable local database.
+  if (inOperation()) return;
+  if (process.env.SUPABASE_ENV !== "local") stop();
   await transaction(async (db) => {
     for (const meter of meters) {
       const n = amounts[meter];
@@ -103,6 +110,7 @@ const voiceMax = { text: 10000, transcription: 60000, credits: 240 };
 export async function reserveOpenAI(
   kind: "text" | "transcription",
   maxMicros: number,
+  seconds?: number,
 ) {
   const vocal = voice.getStore();
   if (maxMicros > (vocal || kind === "transcription" ? voiceMax[kind] : 50000))
@@ -111,11 +119,13 @@ export async function reserveOpenAI(
     openai: maxMicros,
     ...(vocal && { voice: maxMicros * euroPerUsd }),
   });
+  return provision(kind, maxMicros, limits(process.env), seconds);
 }
 
 export async function reserveEleven(credits: number) {
   if (!voice.getStore() || credits > voiceMax.credits) stop();
   await debit({ eleven: credits, voice: credits * microEuroPerCredit });
+  return provision("speech", credits, limits(process.env));
 }
 
 export async function coachCounters() {
@@ -138,6 +148,8 @@ export async function coachCounters() {
 export async function voiceBudgetAvailable() {
   if (!voiceBudgetReady()) return false;
   try {
+    if (process.env.SUPABASE_ENV !== "local" && !(await availability()).voice)
+      return false;
     const { used, cap } = await coachCounters();
     const openai = voiceMax.text + voiceMax.transcription;
     return (

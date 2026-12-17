@@ -995,14 +995,40 @@ test("V2 • UUID du débrief et de l’audio, quota partagé V1 et rejouabilit�
   );
   // Les tests d’intégration n’utilisent ni modèle ni fichier. Le crédit
   // mentionné ici est une réservation technique locale pour cet UUID.
-  const audio = await reserveUsage(a.id, "pilot", "transcribe", id);
+  // L'élévation de forfait est refusée, même avec une clé d'opération valide.
+  await assert.rejects(reserveUsage(a.id, "pilot", "transcribe", id), {
+    status: 403,
+  });
+  for (const client of [visitor, a.db, b.db]) {
+    assert.equal(
+      (
+        await client.rpc("quota_v2", {
+          p_user: a.id,
+          p_input: { action: "read" },
+        })
+      ).error?.code,
+      "42501",
+    );
+    assert.equal(
+      (
+        await client.rpc("finish_quota_v2", {
+          p_id: first,
+          p_success: true,
+          p_duration_ms: 0,
+          p_units: 0,
+        })
+      ).error?.code,
+      "42501",
+    );
+  }
+  const audio = await reserveUsage(a.id, "free", "transcribe", id);
   await assert.rejects(
-    reserveUsage(a.id, "pilot", "transcribe", id),
+    reserveUsage(a.id, "free", "transcribe", id),
     DuplicateUsage,
   );
   await audio.commit(2);
   await assert.rejects(
-    reserveUsage(a.id, "pilot", "transcribe", id),
+    reserveUsage(a.id, "free", "transcribe", id),
     DuplicateUsage,
   );
   assert.deepEqual(

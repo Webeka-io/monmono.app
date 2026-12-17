@@ -1,3 +1,4 @@
+import { withUsageBudget } from "@/lib/ai/coach-budget";
 import { createHash } from "node:crypto";
 import { getPlan, permissions, reserveUsage, type Plan } from "@/lib/access";
 import { readData } from "@/lib/server";
@@ -104,12 +105,10 @@ export function GET(req: Request) {
   });
 }
 
-// Une tentative et une étape ne peuvent valider qu’une réponse. La clé de
-// rejeu identifie la commande, sans empreinte du texte privé de l’élève.
+// Include the command, session UUID and answer in the digest. A changed
+// answer on an old revision must not replay the previous correction.
 function commandId(input: OralCommand) {
-  const key =
-    input.action === "answer" ? { ...input, answer: undefined } : input;
-  const hash = createHash("sha256").update(JSON.stringify(key)).digest("hex");
+  const hash = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   return [
     hash.slice(0, 8),
     hash.slice(8, 12),
@@ -171,6 +170,7 @@ export function POST(req: Request) {
     let lease: string | undefined;
     let quota: Awaited<ReturnType<typeof reserveUsage>> | undefined;
     let model: string | undefined;
+    let units: number | undefined;
     let excerpts: ModelGrade["recognized"] | undefined;
     try {
       if (cmd.action === "start") {
@@ -201,7 +201,13 @@ export function POST(req: Request) {
             previous,
             cmd.step,
           );
-          quota = await reserveUsage(userId, plan, "analysis");
+          quota = await reserveUsage(
+            userId,
+            plan,
+            "analysis",
+            requestId,
+            JSON.stringify(cmd),
+          );
           lease = await lockOral(userId, id, cmd.revision, requestId);
           if (!(await consent(account)))
             return failure(
@@ -210,14 +216,17 @@ export function POST(req: Request) {
             );
           let result;
           try {
-            result = await gradeOral(
-              {
-                question: context ? context + ". " + question : question,
-                answer: cmd.answer,
-                ...rule,
-              },
-              req.signal,
+            result = await withUsageBudget(quota, () =>
+              gradeOral(
+                {
+                  question: context ? context + ". " + question : question,
+                  answer: cmd.answer!,
+                  ...rule,
+                },
+                req.signal,
+              ),
             );
+            req.signal.throwIfAborted();
           } catch (error) {
             return json(
               {
@@ -228,8 +237,7 @@ export function POST(req: Request) {
               503,
             );
           }
-          await quota.commit(result.tokens);
-          quota = undefined;
+          units = result.tokens;
           model = config.model;
           evidence = validateGrade(
             previous.entries[previous.index].itemId,
@@ -277,7 +285,7 @@ export function POST(req: Request) {
         });
       }
       if (quota) {
-        await quota.commit();
+        await quota.commit(units);
         quota = undefined;
       }
       const session = viewOral(id, receipt.revision!, state, approved);

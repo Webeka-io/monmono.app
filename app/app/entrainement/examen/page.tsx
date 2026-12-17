@@ -1,3 +1,4 @@
+import { ActivityVideo, ActivityVideos } from "@/components/ActivityVideo";
 import Link from "next/link";
 import { frenchDate, today } from "@/lib/model";
 import { examen } from "@/lib/v2/catalogue";
@@ -109,15 +110,18 @@ export default async function Exam() {
               Il évalue aussi ton autonomie face aux situations rencontrées.
             </p>
           )}
-          <div>
-            {reperes.map((r) => (
-              <details id={r.id} key={r.id}>
-                <summary>{r.question}</summary>
-                <p>{r.reponse}</p>
-                <Sources urls={r.sources} />
-              </details>
-            ))}
-          </div>
+          <ActivityVideos>
+            <div>
+              {reperes.map((r) => (
+                <details id={r.id} key={r.id}>
+                  <summary>{r.question}</summary>
+                  <p>{r.reponse}</p>
+                  <Sources urls={r.sources} />
+                  <ActivityVideo kind="repere" id={r.id} />
+                </details>
+              ))}
+            </div>
+          </ActivityVideos>
         </section>
       ) : (
         <p>Les repères de l’épreuve sont en cours de vérification.</p>

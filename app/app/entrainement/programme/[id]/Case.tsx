@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { ActivityVideo } from "@/components/ActivityVideo";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
@@ -115,6 +116,7 @@ export function Case({
             <p>{result.reflect}</p>
           </div>
           <Sources urls={result.sources} />
+          <ActivityVideo kind="situation" id={item.exerciceId} />
           {other && (
             <Link className="primary" href={other}>
               Essayer l’autre situation <ArrowRight size={19} aria-hidden />

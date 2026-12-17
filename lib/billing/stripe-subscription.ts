@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
 import type Stripe from "stripe";
 import { offer } from "./offer";
-import { canSubscribe, type BillingConfig } from "./policy";
+import { catalogue, type OfferCode } from "./catalogue";
+import { canSubscribe, offerForPrice, type BillingConfig } from "./policy";
 
 export type Snapshot = {
+  offer_code?: OfferCode | null;
+  billing_anchor?: string | null;
+  stripe_account?: string;
+  reversed?: boolean;
+  customer_deleted?: boolean;
   status: string | null;
   subscription_id: string | null;
   current_period_start: string | null;
@@ -28,6 +34,16 @@ export function marker(mode: BillingConfig["mode"], userId: string) {
 }
 
 export function matchesPrice(price: Stripe.Price, config: BillingConfig) {
+  const code = offerForPrice(config, price.id);
+  return !!code && matchesTermPrice(price, code, config);
+}
+
+export function matchesTermPrice(
+  price: Stripe.Price,
+  code: OfferCode,
+  config: Pick<BillingConfig, "mode" | "product">,
+) {
+  const { cents, months } = catalogue[code];
   return (
     price.livemode === (config.mode === "live") &&
     ref(price.product) === config.product &&
@@ -36,11 +52,11 @@ export function matchesPrice(price: Stripe.Price, config: BillingConfig) {
     price.type === "recurring" &&
     !price.transform_quantity &&
     !price.custom_unit_amount &&
-    price.unit_amount === offer.cents &&
-    String(price.unit_amount_decimal) === String(offer.cents) &&
+    price.unit_amount === cents &&
+    String(price.unit_amount_decimal) === String(cents) &&
     price.tax_behavior === "inclusive" &&
     price.recurring?.interval === "month" &&
-    price.recurring.interval_count === 1 &&
+    price.recurring.interval_count === months &&
     price.recurring.usage_type === "licensed" &&
     !price.recurring.trial_period_days
   );
@@ -55,20 +71,30 @@ export async function subscriptionFor(
   userId: string,
   legacy: boolean,
 ) {
-  const list = await stripe.subscriptions.list({
-    customer,
-    status: "all",
-    limit: 100,
-    expand: ["data.latest_invoice.payments"],
-  });
-  if (list.has_more !== false) throw new Error("ambiguous_history");
+  const all: Stripe.Subscription[] = [];
+  let cursor: string | undefined;
+  for (;;) {
+    const list: Stripe.ApiList<Stripe.Subscription> =
+      await stripe.subscriptions.list({
+        customer,
+        status: "all",
+        limit: 100,
+        expand: ["data.latest_invoice.payments"],
+        ...(cursor && { starting_after: cursor }),
+      });
+    all.push(...list.data);
+    if (list.has_more === false) break;
+    const next = list.data.at(-1)?.id;
+    if (!next || next === cursor || all.length > 10000)
+      throw Error("ambiguous_history");
+    cursor = next;
+  }
   const { app, owner } = marker(config.mode, userId);
   const live = config.mode === "live";
-  const ongoing = list.data.filter((sub) => !canSubscribe(sub.status));
+  const ongoing = all.filter((sub) => !canSubscribe(sub.status));
   if (ongoing.length > 1) throw new Error("ambiguous_subscription");
-  const selected =
-    ongoing[0] ?? list.data.sort((a, b) => b.created - a.created)[0];
-  for (const sub of list.data) {
+  const selected = ongoing[0] ?? all.sort((a, b) => b.created - a.created)[0];
+  for (const sub of all) {
     const item = sub.items.data[0];
     const tagged =
       sub.metadata.app === app &&
@@ -84,7 +110,7 @@ export async function subscriptionFor(
       sub.items.data.length !== 1 ||
       item.quantity !== 1 ||
       item.price.livemode !== live ||
-      ![config.price, ...config.previousPrices].includes(item.price.id) ||
+      !offerForPrice(config, item.price.id) ||
       ref(item.price.product) !== config.product
     )
       throw new Error("unmanaged_subscription");
@@ -92,11 +118,16 @@ export async function subscriptionFor(
   if (!selected) return null;
   const item = selected.items.data[0];
   const duration = item.current_period_end - item.current_period_start;
+  const term = catalogue[offerForPrice(config, item.price.id)!];
+  const minDays = term.months === 1 ? 27 : term.months === 3 ? 89 : 181;
+  const maxDays = term.months === 1 ? 32 : term.months === 3 ? 92 : 184;
   if (
     !Number.isSafeInteger(item.current_period_start) ||
     !Number.isSafeInteger(item.current_period_end) ||
-    duration < 27 * 86400 ||
-    duration > 32 * 86400 ||
+    duration < minDays * 86400 ||
+    duration > maxDays * 86400 ||
+    (selected.status === "active" &&
+      (!!selected.trial_start || !!selected.trial_end)) ||
     ![
       "active",
       "canceled",
@@ -115,7 +146,11 @@ export async function subscriptionFor(
 
 // A paid invoice alone can be a zero-amount invoice or one settled out of
 // band. Verify the line, period and actual payment, including later reversals.
-async function payment(stripe: Stripe, sub: Stripe.Subscription) {
+async function payment(
+  stripe: Stripe,
+  sub: Stripe.Subscription,
+  cents: number,
+) {
   const invoice = sub.latest_invoice;
   if (!invoice || sub.pause_collection) return null;
   if (typeof invoice === "string") throw new Error("invoice_not_expanded");
@@ -133,7 +168,7 @@ async function payment(stripe: Stripe, sub: Stripe.Subscription) {
   const line = invoice.lines.data[0];
   const details = line?.parent?.subscription_item_details;
   const price = line?.pricing?.price_details;
-  const { cents, currency } = offer;
+  const { currency } = offer;
   if (
     invoice.currency !== currency ||
     invoice.amount_paid !== cents ||
@@ -141,7 +176,9 @@ async function payment(stripe: Stripe, sub: Stripe.Subscription) {
     invoice.amount_remaining !== 0 ||
     invoice.total !== cents ||
     invoice.amount_paid_off_stripe ||
-    invoice.post_payment_credit_notes_amount ||
+    invoice.pre_payment_credit_notes_amount ||
+    (invoice.post_payment_credit_notes_amount ?? 0) < 0 ||
+    (invoice.post_payment_credit_notes_amount ?? 0) > cents ||
     invoice.lines.has_more !== false ||
     invoice.lines.data.length !== 1 ||
     details?.subscription_item !== item.id ||
@@ -189,25 +226,45 @@ async function payment(stripe: Stripe, sub: Stripe.Subscription) {
     charge.currency !== currency ||
     charge.status !== "succeeded" ||
     !charge.paid ||
-    charge.refunded !== false ||
-    charge.amount_refunded !== 0 ||
+    charge.captured === false ||
+    !Number.isSafeInteger(charge.amount_refunded) ||
+    charge.amount_refunded < 0 ||
+    charge.amount_refunded > cents ||
+    charge.refunded !== (charge.amount_refunded === cents) ||
     charge.disputed !== false
   )
     throw new Error("payment_review");
-  return invoice.id;
+  // A partial adjustment is recorded financially without terminating access.
+  // Never sum a credit note and a refund that may represent the same reversal.
+  return {
+    id: invoice.id,
+    reversed:
+      charge.refunded || invoice.post_payment_credit_notes_amount === cents,
+  };
 }
 
 export async function snapshot(
   stripe: Stripe,
-  mode: BillingConfig["mode"],
+  config: BillingConfig,
   sub: Stripe.Subscription | null,
 ): Promise<Snapshot> {
   const item = sub?.items.data[0];
   const iso = (seconds?: number | null) =>
     seconds ? new Date(seconds * 1000).toISOString() : null;
-  const invoice = sub?.status === "active" ? await payment(stripe, sub) : null;
+  const code = item ? offerForPrice(config, item.price.id) : null;
+  const verified =
+    sub?.status === "active" && code
+      ? await payment(stripe, sub, catalogue[code].cents)
+      : null;
+  const invoice = verified && !verified.reversed ? verified.id : null;
   return {
-    mode,
+    mode: config.mode,
+    ...(config.account && { stripe_account: config.account }),
+    billing_anchor: iso(
+      sub?.billing_cycle_anchor ?? item?.current_period_start,
+    ),
+    offer_code: code,
+    ...(verified?.reversed && { reversed: true }),
     subscription_id: sub?.id ?? null,
     status:
       sub?.status === "active" && !invoice ? "past_due" : (sub?.status ?? null),

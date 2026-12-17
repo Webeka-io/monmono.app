@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { OralView } from "@/lib/v2/oral";
 import styles from "./oral.module.css";
 import { useState } from "react";
@@ -13,6 +12,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { PacoBalance, aiReady, usePacoQuotas } from "@/components/PacoBalance";
+import { ActivatePaco } from "@/components/PacoConsent";
 import { Voice } from "@/components/Voice";
 import { themes, type Theme, type Start } from "@/lib/v2/oral-contract";
 import type { Choice, MenuData, Moves } from "./types";
@@ -207,19 +208,25 @@ export function Menu({
 export function Question({
   session,
   ai,
+  onActivated,
   draft,
   edit,
   move,
 }: {
   session: OralView;
   ai: boolean;
+  onActivated: () => void;
   draft: string;
   edit: (text: string) => void;
   move: (action: Moves) => void;
 }) {
   const gesture = session.step === "verification";
   const exam = session.mode === "exam";
-  const { data } = useStudent();
+  const { data, userId } = useStudent();
+  const quotas = usePacoQuotas(userId, !gesture);
+  const [dictating, setDictating] = useState(false);
+  const withPaco =
+    !gesture && ai && data.profile.ai && aiReady(quotas?.analysis);
   return (
     <>
       {gesture && (
@@ -272,7 +279,13 @@ export function Question({
           onChange={(event) => edit(event.target.value)}
         />
       </label>
-      {!gesture && <Voice onText={(text) => edit(text)} />}
+      {!gesture && (
+        <Voice
+          quotas={quotas}
+          onActive={setDictating}
+          onText={(text) => edit([draft, text].filter(Boolean).join(" "))}
+        />
+      )}
       <p className="muted">
         Ton texte s’efface à la sortie. Ta progression reste enregistrée.
       </p>
@@ -282,11 +295,18 @@ export function Question({
           à Paco.
         </p>
       )}
-      {!gesture && ai && (
+      {!gesture && data.profile.ai && (
+        <PacoBalance quotas={quotas} resource="analysis" />
+      )}
+      {withPaco && (
         <>
+          <p className="muted">
+            L’IA compare ton texte aux critères de la question. Cette correction
+            utilise une analyse.
+          </p>
           <button
             className="primary"
-            disabled={!draft.trim() || draft.length > 1200}
+            disabled={dictating || !draft.trim() || draft.length > 1200}
             onClick={() =>
               move({ action: "answer", kind: "ai", answer: draft.trim() })
             }
@@ -294,23 +314,17 @@ export function Question({
             <Sparkles size={18} aria-hidden />
             {exam ? "Valider avec Paco" : "Faire corriger par Paco"}
           </button>
-          <p className="muted">
-            Paco envoie cette réponse à l’IA pour la comparer aux critères. Cela
-            utilise une analyse de ton quota.
-          </p>
         </>
       )}
-      {!gesture && !ai && (
-        <small>
-          {data.profile.ai ? (
-            "La correction IA est indisponible."
-          ) : (
-            <Link href="/app/parametres">Gérer l’accord IA</Link>
-          )}
-        </small>
+      {!gesture && !data.profile.ai && aiReady(quotas?.analysis) && (
+        <ActivatePaco onActivated={onActivated} />
+      )}
+      {!gesture && !ai && data.profile.ai && aiReady(quotas?.analysis) && (
+        <small>La correction IA est indisponible.</small>
       )}
       <button
-        className={gesture || !ai ? "primary" : "secondary"}
+        className={withPaco ? "secondary" : "primary"}
+        disabled={dictating}
         onClick={() => move({ action: "answer", kind: "mental" })}
       >
         {gesture
@@ -324,6 +338,7 @@ export function Question({
       {!gesture && (
         <button
           className="link"
+          disabled={dictating}
           onClick={() => move({ action: "answer", kind: "unknown" })}
         >
           Je ne sais pas

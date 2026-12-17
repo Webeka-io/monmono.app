@@ -31,7 +31,7 @@ export function Terms({
       )}
       {!recap && (
         <Link prefetch={false} href={settings}>
-          Résilier mon abonnement
+          Résilier votre contrat
         </Link>
       )}
     </div>
@@ -41,8 +41,9 @@ export function Terms({
 export function Renewal() {
   return (
     <p>
-      Renouvellement automatique chaque mois. Résilie quand tu veux depuis tes
-      paramètres. Tu gardes Premium jusqu’à la fin de la période payée.
+      Le contrat se renouvelle automatiquement pour la même durée. Résilie quand
+      tu veux depuis tes paramètres. Tu gardes Premium jusqu’à la fin de la
+      période payée.
     </p>
   );
 }

@@ -58,6 +58,39 @@ test("Programme, rappels, manœuvres et reprise après l’examen sans IA", asyn
       "Tu as repéré la voiture. La difficulté",
     );
     await fits();
+    // A single, already authorised catalogue row, no playable media. The
+    // suggestion must only appear once a correction has been persisted.
+    const suggested = page.getByRole("link", { name: /Giratoire de test/ });
+    let requests = 0;
+    await page.route("**/api/videos", async (route) => {
+      requests++;
+      expect(route.request().postDataJSON()).toEqual({ action: "catalogue" });
+      expect(route.request().headers()["x-student"]).toBe(user_id);
+      await route.fulfill({
+        json: {
+          videos: [
+            {
+              id: "paco-app-14",
+              title: "Giratoire de test",
+              group: "C2",
+              skill: "giratoires",
+              gearbox: "all",
+              format: "defi",
+              version: randomUUID(),
+              duration: 45000,
+              position: 10000,
+              answered: false,
+              seen: false,
+              saved: false,
+              feeling: null,
+              updatedAt: new Date().toISOString(),
+            },
+          ],
+          activities: [],
+        },
+      });
+    });
+    await expect(suggested).toHaveCount(0);
     await page.getByRole("button", { name: /La durée depuis/ }).click();
     // Perdre la première réponse réseau après l'écriture réelle en base.
     await page.route(
@@ -74,11 +107,24 @@ test("Programme, rappels, manœuvres et reprise après l’examen sans IA", asyn
     );
     await button("Vérifier ma réponse").press("Enter");
     await expect(page.getByText(/Connexion interrompue/)).toBeVisible();
+    await expect(suggested).toHaveCount(0);
+    expect(requests).toBe(0);
     await button("Vérifier ma réponse").press("Enter");
     await expect(page.getByRole("heading", { name: "À revoir" })).toBeFocused();
     await expect(
       page.getByText(/Tu as repéré la voiture. La difficulté/),
     ).toBeVisible();
+    await expect(suggested).toBeVisible();
+    await expect(suggested).toHaveAttribute(
+      "href",
+      "/app/videos?id=paco-app-14&theme=giratoires",
+    );
+    await expect(suggested.getByRole("progressbar")).toHaveAttribute(
+      "value",
+      "10000",
+    );
+    await fits();
+    await page.unroute("**/api/videos");
     const command = (await post).postDataJSON();
     const headers = { "x-student": user_id, origin: baseURL! };
     const repeat = (changes: Record<string, unknown>) =>
@@ -104,6 +150,7 @@ test("Programme, rappels, manœuvres et reprise après l’examen sans IA", asyn
     await expect(
       page.getByRole("heading", { name: "Le klaxon et la camionnette" }),
     ).toBeVisible();
+    await expect(suggested).toHaveCount(0);
     await page.getByRole("button", { name: /Ma propre vue/ }).click();
     await button("Vérifier ma réponse").click();
     await expect(

@@ -70,6 +70,9 @@ export type Database = {
       entitlements: {
         Row: {
           stripe_mode: "test" | "live"
+          offer_code: "premium_1m" | "premium_3m" | "premium_6m" | null
+          billing_anchor: string | null
+          stripe_account: string | null
           cancel_at_period_end: boolean
           current_period_start: string | null
           cancel_at: string | null
@@ -90,6 +93,9 @@ export type Database = {
         ComputedFields: never
         Insert: {
           stripe_mode?: "test" | "live"
+          offer_code?: "premium_1m" | "premium_3m" | "premium_6m" | null
+          billing_anchor?: string | null
+          stripe_account?: string | null
           cancel_at_period_end?: boolean
           current_period_start?: string | null
           cancel_at?: string | null
@@ -109,6 +115,9 @@ export type Database = {
         }
         Update: {
           stripe_mode?: "test" | "live"
+          offer_code?: "premium_1m" | "premium_3m" | "premium_6m" | null
+          billing_anchor?: string | null
+          stripe_account?: string | null
           cancel_at_period_end?: boolean
           current_period_start?: string | null
           cancel_at?: string | null
@@ -547,6 +556,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      quota_v2: {
+        Args: { p_user: string; p_input: Json }
+        Returns: Json
+      }
+      finish_quota_v2: {
+        Args: { p_id: string; p_success: boolean; p_units: number; p_duration_ms: number }
+        Returns: boolean
+      }
+      invoice_book: {
+        Args: { p_action: string; p_input: Json }
+        Returns: Json
+      }
+      paco_cost_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
+      contract_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
       marketing_action:{ Args:{p_action:string;p_input:Json}; Returns:Json }
       billing_limit: {
         Args: { p_user: string; p_action: string; p_max: number }

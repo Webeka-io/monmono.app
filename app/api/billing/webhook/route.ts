@@ -3,6 +3,7 @@ import { admin } from "@/lib/server";
 import { billingConfig } from "@/lib/billing/policy";
 import { stripeProvider, verifyEvent } from "@/lib/billing/stripe";
 import { syncEvent } from "@/lib/billing/sync";
+import { recordFinance } from "@/lib/billing/finance";
 
 export const runtime = "nodejs";
 
@@ -42,7 +43,15 @@ export async function POST(request: Request) {
   try {
     const provider = stripeProvider(config);
     const resolved = await provider.resolveEvent(event);
-    if (resolved) await syncEvent(admin(), resolved, provider.current);
+    if (resolved) {
+      // Replaying the same notification must recover either half. A late
+      // fee or credit note must survive even if rights already converged.
+      const writes = await Promise.allSettled([
+        syncEvent(admin(), resolved, provider.current),
+        recordFinance(config, resolved, provider.stripe),
+      ]);
+      if (writes.some((w) => w.status === "rejected")) return reply(503);
+    }
     return reply(204);
   } catch {
     console.error("BILLING_SYNC");

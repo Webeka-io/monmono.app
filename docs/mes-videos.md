@@ -2,7 +2,7 @@
 
 ## Accès à la vidéothèque
 
-La page privée `/app/videos` réunit les exercices déjà accessibles et les vidéos validées pour l’app. Elle utilise la session élève existante. Les comptes gratuits conservent le cycliste, les fiches publiques et la rotation quotidienne de `lib/practice.ts`. Cette rotation utilise exclusivement le catalogue historique. Les nouveaux épisodes sont réservés aux plans Pilote et Premium selon les droits existants. Un profil prêt sans boîte renseignée reçoit uniquement les épisodes communs aux deux transmissions.
+La page privée `/app/videos` réunit les exercices déjà accessibles et les vidéos validées pour l’app. Elle utilise la session élève existante. Les filtres par thème, format, compétence et progression portent sur les ressources auxquelles l’élève a droit. Un retour du lecteur conserve le contexte. Les comptes gratuits conservent le cycliste, les fiches publiques et la rotation des exercices historiques. Si la vidéothèque est activée, ils disposent aussi du [défi vidéo du jour](quotas.md). Le catalogue publié complet suit les droits et la boîte de vitesses. Un profil prêt sans boîte renseignée reçoit uniquement les épisodes communs aux deux transmissions. Les [mémos privés](couverture-videos.md) restent réservés aux administrateurs en local.
 
 La mise à disposition demande les migrations Studio, puis `20261216000500_library.sql` et `20261216000550_video_progress.sql`. Vérifier la connexion serveur `PACO_DATABASE_URL` du rôle `paco_admin` et les buckets privés. Dans l’environnement autorisé, l’accès demande simultanément les trois conditions suivantes.
 

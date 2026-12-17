@@ -177,15 +177,19 @@ test("Synchronisation de webhooks signés simulés et réservations dans Supabas
     .single();
   assert.deepEqual(row.data, { status: "active", sync_revision: 5 });
 
-  process.env.PACO_FREE_CHAT_LIMIT = "1";
+  process.env.PACO_V2_PREMIUM_CHAT_DAY = "1";
   process.env.PACO_RATE_PER_MINUTE = "5";
-  const first = await reserveUsage(user_id, "free", "chat");
-  await assert.rejects(reserveUsage(user_id, "free", "chat"), { status: 429 });
+  const first = await reserveUsage(user_id, "premium", "chat");
+  await assert.rejects(reserveUsage(user_id, "premium", "chat"), {
+    status: 429,
+  });
   await first.release();
-  const next = await reserveUsage(user_id, "free", "chat");
+  const next = await reserveUsage(user_id, "premium", "chat");
   await next.commit(68);
   await next.release();
-  await assert.rejects(reserveUsage(user_id, "free", "chat"), { status: 429 });
+  await assert.rejects(reserveUsage(user_id, "premium", "chat"), {
+    status: 429,
+  });
   const quota = await db
     .from("quotas")
     .select("units")

@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import type { EventRef, Snapshot } from "./stripe";
 import type { PremiumContext } from "./offer";
+import type { OfferCode } from "./catalogue";
+import { createHash } from "node:crypto";
 import { recordPremium } from "./metrics";
 
 type DB = SupabaseClient<Database>;
@@ -19,8 +21,16 @@ export async function syncEvent(
   mode: StripeMode = event.mode,
 ): Promise<"saved" | "duplicate" | "unknown"> {
   if (!mode || event.mode !== mode) throw Error("billing_mode");
+  // Namespacing preserves the existing unique event constraint, including
+  // when Stripe uses the same event identifier on another account.
+  const eventKey = event.account
+    ? "stripe:" +
+      createHash("sha256")
+        .update(JSON.stringify([mode, event.account, event.id]))
+        .digest("hex")
+    : event.id;
   const envelope = {
-    p_id: event.id,
+    p_id: eventKey,
     p_type: event.type,
     p_customer: event.customerId,
     p_mode: mode,
@@ -38,7 +48,7 @@ export async function syncEvent(
       const prior = await db
         .from("stripe_events")
         .select("user_id,stripe_mode")
-        .eq("id", event.id)
+        .eq("id", eventKey)
         .maybeSingle();
       if (prior.error) throw Error("event_read");
       if (prior.data) {
@@ -101,6 +111,8 @@ async function checkout(
     p_action: action,
     p_input: input,
   });
+  if (error?.message === "billing_offer_pending")
+    throw Error("checkout_pending");
   if (error) throw Error("billing_checkout");
   return data;
 }
@@ -110,8 +122,12 @@ export async function reserveCheckout(
   mode: StripeMode,
   action: "checkout" | "delete" = "checkout",
   context?: PremiumContext,
+  contract?: { offer: OfferCode; terms?: string; account?: string },
 ) {
-  return (await checkout(db, userId, mode, action, { context })) as {
+  return (await checkout(db, userId, mode, action, {
+    context,
+    ...contract,
+  })) as {
     lease: string;
     customerId: string | null;
     key: string;

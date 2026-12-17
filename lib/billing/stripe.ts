@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
 import Stripe from "stripe";
 import { z } from "zod";
-import { billingConfig, canSubscribe, type BillingConfig } from "./policy";
+import {
+  billingConfig,
+  canSubscribe,
+  offerForPrice,
+  priceFor,
+  type BillingConfig,
+} from "./policy";
 import { offer } from "./offer";
+import { catalogue, isOffer, type OfferCode } from "./catalogue";
 import {
   marker,
   matchesPrice,
@@ -17,10 +24,14 @@ export type EventRef = {
   id: string;
   type: string;
   customerId: string;
+  account?: string;
+  objectId?: string;
   mode: BillingConfig["mode"];
 };
 type Notification =
-  EventRef | (Omit<EventRef, "customerId"> & { chargeId: string });
+  | EventRef
+  | (Omit<EventRef, "customerId"> &
+      ({ chargeId: string } | { invoiceId: string } | { intentId: string }));
 const supported = new Set([
   "checkout.session.completed",
   "checkout.session.async_payment_failed",
@@ -36,6 +47,16 @@ const supported = new Set([
   "invoice.payment_action_required",
   "invoice.marked_uncollectible",
   "invoice.voided",
+  "customer.deleted",
+  "charge.updated",
+  "refund.created",
+  "refund.updated",
+  "refund.failed",
+  "credit_note.created",
+  "credit_note.updated",
+  "credit_note.voided",
+  "charge.dispute.funds_withdrawn",
+  "charge.dispute.funds_reinstated",
   "charge.refunded",
   "charge.dispute.created",
   "charge.dispute.updated",
@@ -74,7 +95,11 @@ export function verifyEvent(
     Math.abs(Date.now() / 1000 - Number(timestamp[0].slice(2))) > 300
   )
     throw new Error("stale_signature");
-  if (event.livemode !== (config.mode === "live") || event.account)
+  if (
+    event.livemode !== (config.mode === "live") ||
+    event.account ||
+    event.context
+  )
     throw new Error("mode_mismatch");
   if (!supported.has(event.type)) return null;
   if (
@@ -85,34 +110,81 @@ export function verifyEvent(
   const value = z.union([z.string(), z.object({ id: z.string() })]);
   const object = z
     .object({
+      id: z
+        .string()
+        .regex(/^[\w-]{1,190}$/)
+        .optional(),
       object: z.string(),
-      livemode: z.boolean(),
+      livemode: z.boolean().optional(),
       mode: z.string().optional(),
       customer: value.nullish(),
       charge: value.nullish(),
+      invoice: value.nullish(),
+      payment_intent: value.nullish(),
     })
     .parse(event.data.object);
   const expected = event.type.startsWith("checkout.")
     ? "checkout.session"
-    : event.type.startsWith("customer.")
-      ? "subscription"
-      : event.type.startsWith("charge.dispute.")
-        ? "dispute"
-        : event.type.split(".")[0];
-  if (object.object !== expected || object.livemode !== event.livemode)
+    : event.type === "customer.deleted"
+      ? "customer"
+      : event.type.startsWith("customer.")
+        ? "subscription"
+        : event.type.startsWith("charge.dispute.")
+          ? "dispute"
+          : event.type.split(".")[0];
+  // Refund objects do not include livemode on this SDK version. Verify
+  // their charge in the configured account before associating any user.
+  if (
+    object.object !== expected ||
+    (object.livemode !== undefined
+      ? object.livemode !== event.livemode
+      : !["refund", "customer"].includes(expected)) ||
+    (config.account && !object.id)
+  )
     throw new Error("event_object");
   if (expected === "checkout.session" && object.mode !== "subscription")
     return null;
-  const fields = { id: event.id, type: event.type, mode: config.mode };
-  if (expected === "dispute")
+  const fields = {
+    id: event.id,
+    type: event.type,
+    mode: config.mode,
+    ...(object.id && { objectId: object.id }),
+    ...(config.account && { account: config.account }),
+  };
+  if (expected === "customer")
+    return { ...fields, customerId: customerId.parse(object.id) };
+  if (expected === "credit_note" && object.invoice)
     return {
       ...fields,
-      chargeId: z
+      invoiceId: z
         .string()
-        .regex(/^ch_[\w-]+$/)
-        .parse(ref(object.charge)),
+        .regex(/^in_[\w-]+$/)
+        .parse(ref(object.invoice)),
     };
-  if (!object.customer && expected === "charge") return null;
+  if (
+    expected === "dispute" ||
+    expected === "refund" ||
+    (expected === "charge" && !object.customer)
+  ) {
+    if (object.charge)
+      return {
+        ...fields,
+        chargeId: z
+          .string()
+          .regex(/^ch_[\w-]+$/)
+          .parse(ref(object.charge)),
+      };
+    if (object.payment_intent)
+      return {
+        ...fields,
+        intentId: z
+          .string()
+          .regex(/^pi_[\w-]+$/)
+          .parse(ref(object.payment_intent)),
+      };
+    if (expected === "charge") return null;
+    throw new Error("event_link");
+  }
   return { ...fields, customerId: customerId.parse(ref(object.customer)) };
 }
 
@@ -128,14 +200,32 @@ function idempotencyKey(...fields: unknown[]) {
   return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
 
-type CheckoutOptions = { success: string; cancel: string; key: string };
+type CheckoutOptions = {
+  success: string;
+  cancel: string;
+  key: string;
+  offer?: OfferCode;
+};
 
 export function stripeProvider(config: BillingConfig) {
   const stripe = client(config);
-  const { mode, price, origin } = config;
+  const { mode, origin } = config;
   const live = mode === "live";
+  let verification: Promise<void> | undefined;
+  async function checkAccount() {
+    if (!config.account) {
+      if (live || config.prices) throw Error("unverified_account");
+      return; // Local legacy monthly test fixture.
+    }
+    verification ??= stripe.accounts.retrieve(null).then((account) => {
+      if (account.id !== config.account || account.object !== "account")
+        throw Error("unexpected_account");
+    });
+    return verification;
+  }
 
   async function owned(id: string, userId: string, allowDeleted = false) {
+    await checkAccount();
     const customer = await stripe.customers.retrieve(customerId.parse(id));
     if (customer.id !== id) throw new Error("unmanaged_customer");
     if (customer.deleted) {
@@ -162,9 +252,23 @@ export function stripeProvider(config: BillingConfig) {
     return subscriptionFor(stripe, config, customer, userId, !!managed?.legacy);
   }
   async function current(customer: string, userId: string) {
-    return snapshot(stripe, mode, await subscription(customer, userId));
+    const managed = await owned(customer, userId, true);
+    if (!managed)
+      return {
+        ...(await snapshot(stripe, config, null)),
+        status: "canceled",
+        customer_deleted: true,
+      };
+    return snapshot(
+      stripe,
+      config,
+      await subscriptionFor(stripe, config, customer, userId, managed.legacy),
+    );
   }
-  async function validatePrice() {
+  async function validatePrice(code: OfferCode = "premium_1m") {
+    const price = isOffer(code) && priceFor(config, code);
+    if (!price) return false;
+    await checkAccount();
     const data = await stripe.prices.retrieve(price, { expand: ["product"] });
     return (
       data.id === price &&
@@ -172,19 +276,78 @@ export function stripeProvider(config: BillingConfig) {
       matchesPrice(data, config) &&
       typeof data.product !== "string" &&
       !data.product.deleted &&
+      (!config.prices || data.product.name === "Mon Mono Premium") &&
       data.product.active === true &&
       data.product.livemode === live
     );
   }
-  async function openSessions(customer: string) {
-    const sessions = await stripe.checkout.sessions.list({
-      customer,
-      status: "open",
-      limit: 100,
-      expand: ["data.line_items"],
+  async function validatePortal() {
+    await checkAccount();
+    const portal = await stripe.billingPortal.configurations.list({
+      active: true,
+      is_default: true,
+      limit: 2,
     });
-    if (sessions.has_more !== false) throw new Error("ambiguous_checkout");
-    return sessions.data;
+    const configuration = portal.data[0];
+    const features = configuration?.features;
+    if (
+      portal.has_more !== false ||
+      portal.data.length !== 1 ||
+      configuration.livemode !== live ||
+      !configuration.active ||
+      !configuration.is_default ||
+      features.subscription_update.enabled ||
+      !features.invoice_history.enabled ||
+      !features.payment_method_update.enabled ||
+      (features.subscription_cancel.enabled &&
+        features.subscription_cancel.mode !== "at_period_end")
+    )
+      throw new Error("invalid_portal");
+    return configuration.id;
+  }
+  async function listSessions(
+    customer: string,
+    status: "open" | "complete" = "open",
+  ) {
+    const all: Stripe.Checkout.Session[] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const sessions: Stripe.ApiList<Stripe.Checkout.Session> =
+        await stripe.checkout.sessions.list({
+          ...(cursor && { starting_after: cursor }),
+          customer,
+          status,
+          limit: 100,
+          ...(status === "open"
+            ? { expand: ["data.line_items"] }
+            : { created: { gte: Math.floor(Date.now() / 1000) - 86400 } }),
+        });
+      all.push(...sessions.data);
+      if (sessions.has_more === false) return all;
+      const next = sessions.data.at(-1)?.id;
+      if (!next || next === cursor || all.length > 10000)
+        throw Error("ambiguous_checkout");
+      cursor = next;
+    }
+  }
+  // A finished session may be visible before the corresponding subscription.
+  // Never start a second payment while the first one can still be collected.
+  async function ensureSettled(
+    customer: string,
+    known: Stripe.Subscription | null,
+  ) {
+    for (const session of await listSessions(customer, "complete")) {
+      if (
+        session.status !== "complete" ||
+        session.livemode !== live ||
+        ref(session.customer) !== customer ||
+        session.mode !== "subscription" ||
+        session.payment_status !== "paid" ||
+        !known ||
+        ref(session.subscription) !== known.id
+      )
+        throw Error("checkout_pending");
+    }
   }
   function compatible(
     session: Stripe.Checkout.Session,
@@ -194,6 +357,16 @@ export function stripeProvider(config: BillingConfig) {
   ) {
     const { app, owner } = marker(mode, userId);
     const line = session.line_items?.data[0];
+    const code = options.offer ?? "premium_1m";
+    const price = priceFor(config, code);
+    if (
+      session.metadata?.app === app &&
+      session.metadata.owner === owner &&
+      session.metadata.price &&
+      session.metadata.price !== price &&
+      offerForPrice(config, session.metadata.price)
+    )
+      throw Error("checkout_pending");
     if (
       session.livemode !== live ||
       ref(session.customer) !== customer ||
@@ -204,13 +377,16 @@ export function stripeProvider(config: BillingConfig) {
       session.metadata?.app !== app ||
       session.metadata.owner !== owner ||
       session.metadata.price !== price ||
+      (config.termsVersion && session.metadata.terms !== config.termsVersion) ||
       session.success_url !== options.success ||
       session.cancel_url !== options.cancel ||
       session.line_items?.has_more !== false ||
       session.line_items.data.length !== 1 ||
       line?.price?.id !== price ||
+      !line?.price ||
+      !matchesPrice(line.price, config) ||
       line.quantity !== 1 ||
-      session.amount_total !== offer.cents ||
+      session.amount_total !== catalogue[code].cents ||
       session.currency !== offer.currency ||
       session.allow_promotion_codes ||
       session.adaptive_pricing?.enabled ||
@@ -227,23 +403,46 @@ export function stripeProvider(config: BillingConfig) {
   }
 
   return {
+    stripe,
     current,
+    checkAccount,
     validatePrice,
+    validatePortal,
     async resolveEvent(event: Notification): Promise<EventRef | null> {
+      await checkAccount();
+      if (event.mode !== mode || event.account !== config.account)
+        throw Error("mode_mismatch");
       if ("customerId" in event) return event;
-      const charge = await stripe.charges.retrieve(event.chargeId);
-      if (charge.id !== event.chargeId || charge.livemode !== live)
+      const [reference, item] =
+        "chargeId" in event
+          ? ([
+              event.chargeId,
+              await stripe.charges.retrieve(event.chargeId),
+            ] as const)
+          : "invoiceId" in event
+            ? ([
+                event.invoiceId,
+                await stripe.invoices.retrieve(event.invoiceId),
+              ] as const)
+            : ([
+                event.intentId,
+                await stripe.paymentIntents.retrieve(event.intentId),
+              ] as const);
+      if (item.id !== reference || item.livemode !== live)
         throw new Error("mode_mismatch");
-      if (!charge.customer) return null;
+      if (!item.customer) return null;
       return {
         id: event.id,
         type: event.type,
+        account: event.account,
+        objectId: event.objectId,
         mode,
-        customerId: customerId.parse(ref(charge.customer)),
+        customerId: customerId.parse(ref(item.customer)),
       };
     },
     async createCustomer(userId: string) {
       if (!config.sales || !userId) throw new Error("sales_closed");
+      await checkAccount();
       const metadata = marker(mode, userId);
       const customer = await stripe.customers.create(
         { metadata },
@@ -265,11 +464,17 @@ export function stripeProvider(config: BillingConfig) {
         options.cancel !== origin + "/premium?billing=cancelled"
       )
         throw new Error("invalid_return");
+      const code = options.offer ?? "premium_1m";
+      const price = isOffer(code) && priceFor(config, code);
+      if (!price) throw Error("invalid_offer");
       const managed = await owned(customer, userId);
-      if (!(await validatePrice())) throw new Error("invalid_monthly_price");
+      if (!(await validatePrice(code)))
+        throw new Error(
+          code === "premium_1m" ? "invalid_monthly_price" : "invalid_offer",
+        );
       // Read open sessions first. A concurrent completion either reuses this
       // same URL or is visible in the subsequent subscription lookup.
-      const open = await openSessions(customer);
+      const open = await listSessions(customer);
       if (open.length > 1) throw new Error("ambiguous_checkout");
       const existing = await subscriptionFor(
         stripe,
@@ -285,7 +490,12 @@ export function stripeProvider(config: BillingConfig) {
           ...compatible(open[0], customer, userId, options),
           reused: true,
         };
-      const metadata = { ...marker(mode, userId), price };
+      await ensureSettled(customer, existing);
+      const metadata = {
+        ...marker(mode, userId),
+        price,
+        ...(config.termsVersion && { terms: config.termsVersion }),
+      };
       const session = await stripe.checkout.sessions.create(
         {
           customer,
@@ -320,28 +530,9 @@ export function stripeProvider(config: BillingConfig) {
     },
     async portal(customer: string, userId: string) {
       await owned(customer, userId);
-      const portal = await stripe.billingPortal.configurations.list({
-        active: true,
-        is_default: true,
-        limit: 2,
-      });
-      const configuration = portal.data[0];
-      const features = configuration?.features;
-      if (
-        portal.has_more !== false ||
-        portal.data.length !== 1 ||
-        configuration.livemode !== live ||
-        !configuration.active ||
-        !configuration.is_default ||
-        features.subscription_update.enabled ||
-        !features.invoice_history.enabled ||
-        !features.payment_method_update.enabled ||
-        (features.subscription_cancel.enabled &&
-          features.subscription_cancel.mode !== "at_period_end")
-      )
-        throw new Error("invalid_portal");
+      const id = await validatePortal();
       const session = await stripe.billingPortal.sessions.create({
-        configuration: configuration.id,
+        configuration: id,
         customer,
         locale: "fr",
         return_url: origin + "/app/parametres#mon-abonnement",
@@ -349,7 +540,7 @@ export function stripeProvider(config: BillingConfig) {
       if (
         session.livemode !== live ||
         session.customer !== customer ||
-        ref(session.configuration) !== configuration.id
+        ref(session.configuration) !== id
       )
         throw new Error("invalid_portal");
       return hosted(session.url, "billing.stripe.com");
@@ -364,7 +555,7 @@ export function stripeProvider(config: BillingConfig) {
     ): Promise<Snapshot> {
       const sub = await subscription(customer, userId);
       if (!sub || sub.id !== id) throw new Error("subscription_mismatch");
-      const before = await snapshot(stripe, mode, sub);
+      const before = await snapshot(stripe, config, sub);
       if (!renew && before.status === "canceled") return before;
       const end = Date.parse(before.current_period_end!);
       if (
@@ -430,7 +621,7 @@ export function stripeProvider(config: BillingConfig) {
       const managed = await owned(customer, userId, true);
       if (!managed) return;
       await subscriptionFor(stripe, config, customer, userId, managed.legacy);
-      const sessions = await openSessions(customer);
+      const sessions = await listSessions(customer);
       const { app, owner } = marker(mode, userId);
       for (const session of sessions) {
         if (
@@ -441,9 +632,33 @@ export function stripeProvider(config: BillingConfig) {
           session.metadata.owner !== owner
         )
           throw new Error("ambiguous_checkout");
-        await stripe.checkout.sessions.expire(session.id);
+        const closed = await stripe.checkout.sessions.expire(session.id);
+        if (
+          closed.id !== session.id ||
+          closed.status !== "expired" ||
+          closed.livemode !== live
+        )
+          throw Error("checkout_pending");
       }
       // Only account erasure cancels immediately. Never use for a renewal change.
+      // A completion can race expiration. Inspect the provider a second time
+      // and keep live customers/invoices intact for statutory accounting.
+      if (live) {
+        if ((await listSessions(customer)).length)
+          throw Error("checkout_pending");
+        const active = await subscription(customer, userId);
+        await ensureSettled(customer, active);
+        if (active && !canSubscribe(active.status)) {
+          await stripe.subscriptions.cancel(active.id, {
+            prorate: false,
+            invoice_now: false,
+          });
+          const after = await subscription(customer, userId);
+          if (!canSubscribe(after?.status ?? null))
+            throw Error("cancellation_failed");
+        }
+        return;
+      }
       const result = await stripe.customers.del(customer);
       if (!result.deleted || result.id !== customer)
         throw new Error("cancellation_failed");

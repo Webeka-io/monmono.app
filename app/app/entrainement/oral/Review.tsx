@@ -1,3 +1,5 @@
+import { ActivityVideo, ActivityVideos } from "@/components/ActivityVideo";
+import { Recap } from "@/components/Recap";
 import Link from "next/link";
 import type { OralView } from "@/lib/v2/oral";
 import styles from "./oral.module.css";
@@ -220,14 +222,21 @@ export function Summary({
           Barème de l’oral · Article 28 sur Légifrance
         </a>
       )}
-      {session.review?.map((card) => (
-        <details key={card.step}>
-          <summary>Revoir · {titles[card.step]}</summary>
-          <div className="stack">
-            <Comparison card={card} draft={drafts[card.step]} />
-          </div>
-        </details>
-      ))}
+      {session.numero && <Recap kind="serie" id={session.numero} />}
+      <ActivityVideos>
+        {session.review?.map((card) => (
+          <details key={card.step}>
+            <summary>Revoir · {titles[card.step]}</summary>
+            <div className="stack">
+              <Comparison card={card} draft={drafts[card.step]} />
+              <ActivityVideo
+                kind={card.step === "secours" ? "secours" : "vehicule"}
+                id={card.itemId}
+              />
+            </div>
+          </details>
+        ))}
+      </ActivityVideos>
       <Link href="/app/entrainement/erreurs" className="link">
         Retrouver mes erreurs
       </Link>

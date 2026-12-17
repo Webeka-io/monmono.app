@@ -354,7 +354,7 @@ export default function Landing({ connected }: { connected: boolean }) {
                 src="/monmono/paco-volant.webp"
                 width="1086"
                 height="1448"
-                alt="Paco, surpris au volant."
+                alt="Paco sourit au volant."
               />
               <svg className="star a1" aria-hidden="true">
                 <use href="#shine" />
@@ -462,7 +462,7 @@ export default function Landing({ connected }: { connected: boolean }) {
             Premium
           </Link>
           <Link href="/app/parametres#mon-abonnement" prefetch={false}>
-            Résilier mon abonnement
+            Résilier votre contrat
           </Link>
           <CookieControls />
           <a href="#haut">Retour en haut</a>

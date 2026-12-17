@@ -3,6 +3,7 @@ import { identity, readData, sameOrigin } from "@/lib/server";
 import {
   AccessError,
   DuplicateUsage,
+  Exhausted,
   getPlan,
   reserveUsage,
 } from "@/lib/access";
@@ -57,7 +58,20 @@ export async function authorized(
         },
         503,
       );
-    if (error instanceof DuplicateUsage) return failure(error.message, 409);
+    if (error instanceof DuplicateUsage)
+      return json(
+        {
+          error: error.message,
+          code: error.mismatch ? "mismatch" : "duplicate",
+        },
+        409,
+      );
+    if (error instanceof Exhausted)
+      return json(
+        { error: error.message, code: error.code, balance: error.balance },
+        429,
+        error.retry ? { "Retry-After": String(error.retry) } : {},
+      );
     if (error instanceof AccessError)
       return failure(error.message, error.status);
     if (error instanceof InvalidInput)
@@ -77,6 +91,13 @@ export async function reserve(
   userId: string,
   feature: "analysis" | "transcribe" | "chat",
   requestId?: string,
+  payload?: string | Uint8Array,
 ) {
-  return reserveUsage(userId, await getPlan(userId), feature, requestId);
+  return reserveUsage(
+    userId,
+    await getPlan(userId),
+    feature,
+    requestId,
+    payload,
+  );
 }

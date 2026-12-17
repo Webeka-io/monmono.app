@@ -249,6 +249,7 @@ for (const width of [390, 1280]) {
       await expect(region).toBeVisible();
       await meta.untouched();
       await refuse.focus();
+      await expect(refuse).toBeFocused();
       await page.keyboard.press("Enter");
       await expect.poll(() => meta.proof.choice).toBe("refused");
       await expect(region).toBeHidden();

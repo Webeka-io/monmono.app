@@ -7,7 +7,8 @@ import { billingOptions } from "@/lib/access";
 import { limitBilling } from "./limit";
 import { saveIntent, currentIntent } from "./intent";
 import { contexts, offer, type PremiumContext } from "./offer";
-import { billingConfig } from "./policy";
+import { billingConfig, commerceLinks, priceFor } from "./policy";
+import { catalogue, codes } from "./catalogue";
 import { stripeProvider } from "./stripe";
 import { reserveCheckout, attachCustomer, releaseCheckout } from "./sync";
 import { recordPremium } from "./metrics";
@@ -26,7 +27,18 @@ const fields = z.strictObject({
     .enum(Object.keys(contexts) as [PremiumContext, ...PremiumContext[]])
     .optional(),
   video: z.uuid().optional(),
-  confirm: z.literal(offer.cents + "-monthly").optional(),
+  offer: z.enum(codes).optional(),
+  confirm: z
+    .union([
+      z.literal(offer.cents + "-monthly"),
+      z.templateLiteral(["pay-", z.enum(codes)]),
+    ])
+    .optional(),
+  terms: z.literal("accepted").optional(),
+  termsVersion: z
+    .string()
+    .regex(/^[a-zA-Z0-9_.-]{1,64}$/)
+    .optional(),
 });
 async function form(req: Request) {
   try {
@@ -51,6 +63,14 @@ export async function billingRedirect(
   if (!config || (action !== "portal" && !config.sales)) return deny(404);
   const fields = await form(req);
   if (!fields) return deny(400);
+  if (
+    action !== "checkout" &&
+    (fields.confirm || fields.terms || fields.termsVersion)
+  )
+    return deny(400);
+  if (action === "portal" && (fields.context || fields.video || fields.offer))
+    return deny(400);
+  if (fields.offer && !priceFor(config, fields.offer)) return deny(400);
   const session = await identity();
   if (
     action === "intent" &&
@@ -59,7 +79,7 @@ export async function billingRedirect(
     !fields.student &&
     !fields.video
   ) {
-    await saveIntent({ context: "home" }, null);
+    await saveIntent({ context: "home", offer: fields.offer }, null);
     return redirect("/connexion?next=%2Fpremium");
   }
   if (!session) return deny(401);
@@ -98,23 +118,53 @@ export async function billingRedirect(
         const { availablePreview } = await import("./preview");
         if (!(await availablePreview(profile, video))) return deny(404);
       }
-      await saveIntent({ context, video }, userId);
+      await saveIntent({ context, video, offer: fields.offer }, userId);
       return redirect(
         profile.ready ? "/premium" : "/bienvenue?next=%2Fpremium",
       );
     }
     if (!fields.confirm || fields.context || fields.video || !profile.ready)
       return deny(400);
+    const code = fields.offer ?? "premium_1m";
+    const terms = commerceLinks().cgv;
+    const legacy =
+      config.mode === "test" &&
+      !config.prices &&
+      !fields.offer &&
+      fields.confirm === offer.cents + "-monthly";
+    if (
+      (!legacy && (!fields.offer || fields.confirm !== "pay-" + code)) ||
+      (terms
+        ? fields.terms !== "accepted" ||
+          !config.termsVersion ||
+          fields.termsVersion !== config.termsVersion
+        : !!fields.terms || !!fields.termsVersion)
+    )
+      return deny(400);
     const intent = await currentIntent(userId);
-    const lock = await reserveCheckout(
-      db,
-      userId,
-      mode,
-      "checkout",
-      profile.analytics && process.env.PILOT_ANALYTICS !== "false"
-        ? intent.context
-        : undefined,
-    );
+    const reserve = () =>
+      reserveCheckout(
+        db,
+        userId,
+        mode,
+        "checkout",
+        profile.analytics && process.env.PILOT_ANALYTICS !== "false"
+          ? intent.context
+          : undefined,
+        {
+          offer: code,
+          terms: terms ? config.termsVersion : undefined,
+          account: config.account,
+        },
+      );
+    let lock = await reserve();
+    // Concurrent form submissions wait briefly for the provider's open
+    // session, then reuse it under a new lease with the same operation key.
+    for (const wait of [100, 250, 450, 800, 1200]) {
+      if (lock || req.signal.aborted) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      lock = await reserve();
+    }
     if (!lock) return redirect("/premium?billing=returned");
     try {
       const customer =
@@ -125,6 +175,7 @@ export async function billingRedirect(
         success: origin + "/premium?billing=returned",
         cancel: origin + "/premium?billing=cancelled",
         key: lock.key,
+        offer: code,
       });
       await recordPremium(userId, "checkout", intent.context, lock.key);
       // Reusing a session never transfers attribution to another device.
@@ -133,12 +184,19 @@ export async function billingRedirect(
           action: "checkout",
           id: session.id,
           created: session.created,
+          amount: catalogue[code].cents,
         });
       return redirect(session.url);
     } finally {
       await releaseCheckout(db, userId, mode, lock.lease);
     }
-  } catch {
+  } catch (error) {
+    if (action === "checkout" && error instanceof Error) {
+      if (error.message === "checkout_pending")
+        return redirect("/premium?billing=pending");
+      if (error.message === "subscription_exists")
+        return redirect("/premium?billing=returned");
+    }
     console.error("BILLING_REDIRECT", action);
     return redirect(failed);
   }

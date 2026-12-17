@@ -108,6 +108,9 @@ test("Studio Paco · accès, import privé, relecture, approbation et calendrier
         "insert into studio.studio_members(user_id,role) values($1,'editor')",
         [userId],
       );
+      const memo = "/api/studio-paco/recaps?file=exercise--cycliste.mp4";
+      if (process.env.PACO_RECAP_LOCAL_DIR)
+        expect((await page.request.get(url + memo)).status()).toBe(403);
       const post = (data: unknown, origin = url) =>
         page.request.post(url + "/api/studio-paco", {
           headers: { origin, "x-studio-user": userId },
@@ -292,6 +295,23 @@ test("Studio Paco · accès, import privé, relecture, approbation et calendrier
         expect((await decision.json()).results[0].ok).toBe(false);
       }
       await button("Vidéothèque élèves").click();
+      if (process.env.PACO_RECAP_LOCAL_DIR) {
+        const recap = page.getByText(/Mémos de révision · [1-9]/);
+        await recap.click();
+        await page.getByLabel("Rechercher une fiche").fill("cycliste");
+        const video = page.locator("video[src*='studio-paco/recaps']");
+        await expect(video).toHaveAttribute("src", memo);
+        await video.evaluate(async (v: HTMLVideoElement) => {
+          await v.play();
+          v.pause();
+        });
+        expect(
+          await video.evaluate((v: HTMLVideoElement) => v.videoHeight),
+        ).toBe(960);
+        await capture("memos-prives");
+        await recap.click();
+      }
+
       await expect(
         page.getByRole("heading", { name: "30 épisodes" }),
       ).toBeVisible();

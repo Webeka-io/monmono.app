@@ -49,7 +49,7 @@ test("Droits payés indépendants de la disponibilité de Stripe, de la vente et
     selectPlan({ ...grant, paid_until: null }, options, now),
     "free",
   );
-  assert.equal(selectPlan(grant, { ...options, pilot: true }, now), "pilot");
+  assert.equal(selectPlan(grant, { ...options, pilot: true }, now), "premium");
   assert.equal(selectPlan(grant, { ...options, scope: "live" }, now), "free");
   const broken = {
     SUPABASE_ENV: "local",

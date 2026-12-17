@@ -60,8 +60,10 @@ export async function takeJob() {
       rows: [job],
     } = await db.query<Work>(`
    with picked as (
-     select id from studio.paco_render_jobs
+     select id from studio.paco_render_jobs j
       where (state='queued' or (state='running' and lease_until<=now())) and attempts<3
+        and (not exists(select from studio.paco_proposals p where p.job_id=j.id)
+          or exists(select from studio.paco_settings where singleton and preparation))
       order by created_at,id limit 1 for update skip locked
    ), leased as (
      update studio.paco_render_jobs j
@@ -102,10 +104,28 @@ export async function chargeVoice(job: Lease, characters: number, key: string) {
     throw new MediaError("Coût de la voix ou plafonds de dépense absents.");
   const estimate = (n: number) => Math.ceil(unit * n * 1e6) / 1e6;
   const cost = estimate(characters);
-  await tx((db) => renew(db, job, 1));
   const settle = await reserveCost("voice", key, cost, new Date(), {
     label: job.id,
     characters,
+    async beforeReserve(db) {
+      await renew(db, job, 1);
+      // Disabling weekly preparation must also stop paid takes in a queued
+      // or interrupted weekly job. Manual jobs remain independent.
+      const {
+        rows: [proposal],
+      } = await db.query(
+        `select s.preparation and p.state='rendering'
+          and (p.day+time '18:00') at time zone 'Europe/Paris'>$2
+          and not exists(select from studio.paco_slots where day=p.day) as allowed
+         from studio.paco_proposals p cross join studio.paco_settings s
+         where p.job_id=$1 and s.singleton for share of p,s`,
+        [job.id, new Date()],
+      );
+      if (proposal && !proposal.allowed)
+        throw new MediaError(
+          "Prise suspendue. Vérifiez la préparation et la date proposée.",
+        );
+    },
   });
   await tx(async (db) => {
     await renew(db, job, 1);

@@ -103,25 +103,47 @@ function card(v: Edition, p?: Progress): VideoCard {
   };
 }
 
-async function list({ userId, plan, profile }: Student, date: string) {
-  if (
-    process.env.PACO_APP_ENABLED !== "true" ||
-    !profile.ready ||
-    plan === "free"
-  )
-    return [];
+// The catalogue, player, media redirects and voice context use this same
+// selection. Restrict free access to an approved challenge for both gearboxes
+// so changing a profile or requesting a specific version cannot rotate it.
+async function visible(
+  db: PoolClient,
+  { plan, profile }: Student,
+  date: string,
+  version?: string,
+) {
+  const rows = await released(db, date, plan === "free" ? undefined : version);
+  if (plan !== "free")
+    return rows.filter((v) => permitted(v, plan, profile, date));
+  const all = rows.filter(
+    (v) =>
+      v.dossier.format === "defi" &&
+      v.dossier.gearbox === "all" &&
+      permitted(v, "premium", profile, date),
+  );
+  // New publications join the rotation at Paris midnight. If the library
+  // has just opened, keep its first release for the rest of the day.
+  const pool = all.filter((v) => today(new Date(v.published_at)) < date);
+  if (!pool.length)
+    return all
+      .sort((a, b) => Date.parse(a.published_at) - Date.parse(b.published_at))
+      .slice(0, 1);
+  return [pool[Math.floor(Date.parse(date) / 86400000) % pool.length]];
+}
+
+async function list(student: Student, date: string) {
+  const { userId, profile } = student;
+  if (process.env.PACO_APP_ENABLED !== "true" || !profile.ready) return [];
   return transaction(async (db) => {
     await owner(db, userId);
-    const rows = await released(db, date);
+    const rows = await visible(db, student, date);
     const byId = new Map(
       (await progress(db, userId)).map((p) => [p.version_id, p]),
     );
-    return rows
-      .filter((v) => permitted(v, plan, profile, date))
-      .map((v) => ({
-        video: card(v, byId.get(v.id)),
-        publishedAt: v.published_at,
-      }));
+    return rows.map((v) => ({
+      video: card(v, byId.get(v.id)),
+      publishedAt: v.published_at,
+    }));
   });
 }
 
@@ -216,19 +238,14 @@ async function selected(
   student: Student,
   ref: Pick<Target, "id" | "version">,
 ) {
-  const { userId, profile, plan } = student;
-  if (
-    process.env.PACO_APP_ENABLED !== "true" ||
-    !profile.ready ||
-    plan === "free"
-  )
-    throw denied();
+  const { userId, profile } = student;
+  if (process.env.PACO_APP_ENABLED !== "true" || !profile.ready) throw denied();
   const date = today();
   await owner(db, userId);
-  const v = (await released(db, date, ref.version)).find(
+  const v = (await visible(db, student, date, ref.version)).find(
     (v) => v.id === ref.version && v.episode_id === ref.id,
   );
-  if (!v || !permitted(v, plan, profile, date)) throw denied();
+  if (!v) throw denied();
   const p = (
     await db.query<Progress>(
       "select * from studio.paco_video_progress where user_id=$1 and version_id=$2",
@@ -252,7 +269,11 @@ export async function videoMedia(
       return { path: v.media.poster, sha256: posterSha256 };
     }
     const view = player(v, p);
-    if (view.part !== part) throw denied();
+    if (
+      view.part !== part &&
+      !(view.part === "correction" && part === "question")
+    )
+      throw denied();
     const clip = v.media[part]!;
     return { path: clip.path, sha256: clip.sha256 };
   });
@@ -275,6 +296,14 @@ export async function videoAction(
     const { dossier: d } = v;
     const view = player(v, p);
     if (command.action === "play") return view;
+    if (command.action === "retry") {
+      // A retry never changes the original score, goals or exercise counters.
+      if (d.format !== "defi" || p?.choice == null) throw denied();
+      const { choice } = command;
+      if (choice === undefined) return { ...player(v), replaying: true };
+      if (!Number.isInteger(choice) || !d.choices[choice]) throw denied();
+      return player(v, { choice, position_ms: 0, watched_at: null });
+    }
     const args = [user, command.version];
     if (!p)
       await db.query(

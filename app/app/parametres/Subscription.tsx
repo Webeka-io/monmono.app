@@ -8,6 +8,14 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { offer, type Membership } from "@/lib/billing/offer";
+import { Withdrawal } from "./Withdrawal";
+import { catalogue, isOffer } from "@/lib/billing/catalogue";
+import { euro, offerName, rhythm, parisTime } from "@/lib/billing/presentation";
+import {
+  PacoBalance,
+  refreshBalances,
+  usePacoQuotas,
+} from "@/components/PacoBalance";
 import { PremiumTrial } from "@/components/PremiumTrial";
 import type { VoiceInfo } from "@/lib/vocal/types";
 import "./subscription.css";
@@ -18,7 +26,6 @@ type Props = {
   email: string;
   initial: Membership;
   discovery: ReactNode;
-  chatLimit: number;
   portalError: boolean;
 };
 
@@ -61,9 +68,7 @@ function Balance({ userId }: { userId: string }) {
     <div className="subscription-balance">
       <Headphones size={22} aria-hidden />
       <div>
-        <b>
-          {balance?.plan === "free" ? "Découverte de Paco" : "Temps avec Paco"}
-        </b>
+        <b>Appels en direct</b>
         <p>
           {balance === undefined ? (
             "Vérification du solde…"
@@ -76,6 +81,20 @@ function Balance({ userId }: { userId: string }) {
             </>
           )}
         </p>
+        {balance && (
+          <>
+            <small>{balance.label}</small>
+            {balance.renewal && (
+              <small>Solde jusqu’au {parisTime(balance.renewal)}</small>
+            )}
+            {balance.remaining > 0 &&
+              balance.remaining * 5 <=
+                (balance.limit ??
+                  (balance.plan === "free" ? offer.free : offer.premium)) && (
+                <small>Tu as utilisé au moins 80 % du temps d’appel.</small>
+              )}
+          </>
+        )}
         {balance?.remaining === 0 && (
           <small>Tu peux continuer à l’écrit.</small>
         )}
@@ -96,7 +115,6 @@ export function Subscription({
   email,
   initial,
   discovery,
-  chatLimit,
   portalError,
 }: Props) {
   const [billing, setBilling] = useState(initial);
@@ -108,7 +126,9 @@ export function Subscription({
   const focus = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  const end = date(billing.end);
+  const quotas = usePacoQuotas(userId);
+  const item = isOffer(billing.offerCode) ? catalogue[billing.offerCode] : null;
+  const end = billing.end && date(billing.end) ? parisTime(billing.end) : null;
   const current = billing.active || billing.subscribed;
   const trial = !current && !billing.pilot && billing.trialUntil;
   const due =
@@ -117,9 +137,12 @@ export function Subscription({
   const regular = billing.active && billing.status === "active" && end;
   const cancellation = current && billing.cancellation;
   const canChange =
-    current && !billing.pending && !uncertain && (!cancellation || !!regular);
+    current &&
+    !billing.pending &&
+    !uncertain &&
+    (!cancellation || (!!regular && !!item));
   const title = current
-    ? "Mon Mono Premium"
+    ? offerName(billing.offerCode)
     : billing.pilot
       ? "Accès pilote"
       : trial
@@ -132,7 +155,9 @@ export function Subscription({
     billing.active && end
       ? "Tu gardes Premium jusqu’au " + end + "."
       : "La date de fin sera vérifiée avec Stripe.";
-  const price = offer.price + " TTC par mois";
+  const price = item
+    ? euro(item.cents) + " TTC " + rhythm(item.months)
+    : "Tarif à vérifier dans tes factures";
 
   function open(action: Change | null) {
     setNotice("");
@@ -157,7 +182,7 @@ export function Subscription({
             ? {
                 confirmed: true,
                 periodEnd: billing.end,
-                ...(change === "reactivate" ? { priceCents: offer.cents } : {}),
+                ...(change === "reactivate" ? { priceCents: item?.cents } : {}),
               }
             : {},
         ),
@@ -172,6 +197,7 @@ export function Subscription({
         )
           throw Error();
         setBilling(answer.billing);
+        refreshBalances();
         setNotice("État de ton abonnement actualisé.");
       } else if (answer.pending === true) {
         setBilling({ ...billing, pending: true });
@@ -235,17 +261,20 @@ export function Subscription({
         <>
           <h3 ref={focus} tabIndex={-1}>
             {confirm === "cancel"
-              ? "Résilier mon abonnement"
+              ? "Résilier votre contrat"
               : "Réactiver le renouvellement"}
           </h3>
           <div>
-            <strong>Mon Mono Premium · {price}</strong>
+            <strong>
+              {title} · {price}
+            </strong>
             <p className="muted">{email}</p>
           </div>
           {confirm === "cancel" ? (
             <>
               <p>
-                {paidTo} {after} Tes bilans restent enregistrés.
+                {paidTo} {after} Tu conserves tes bilans, tes objectifs et la
+                possibilité d’exporter tes données.
               </p>
               <p>
                 Les prochains renouvellements s’arrêtent à l’échéance. Une
@@ -255,8 +284,9 @@ export function Subscription({
           ) : (
             <>
               <p>
-                Le prochain prélèvement de {offer.price} TTC est prévu le {end}.
-                Le renouvellement sera ensuite automatique chaque mois.
+                Le prochain prélèvement de {item && euro(item.cents)} TTC est
+                prévu le {end}. Le renouvellement sera ensuite automatique{" "}
+                {item && rhythm(item.months)}.
               </p>
               <p>Aucun prélèvement immédiat. Ton solde vocal reste le même.</p>
             </>
@@ -320,9 +350,14 @@ export function Subscription({
             <p className="subscription-date">
               <CalendarDays size={21} aria-hidden />
               {cancellation
-                ? "Fin de l’abonnement le " + end
-                : regular && !billing.pending
-                  ? "Prochain prélèvement de " + offer.price + " le " + end
+                ? (billing.active
+                    ? "Accès Premium jusqu’au "
+                    : "Fin de l’abonnement le ") + end
+                : regular && !billing.pending && item
+                  ? "Prochain prélèvement de " +
+                    euro(item.cents) +
+                    " TTC le " +
+                    end
                   : billing.active
                     ? "Accès payé jusqu’au " + end
                     : "Échéance du contrat le " + end}
@@ -349,14 +384,18 @@ export function Subscription({
               {billing.pilot || trial
                 ? "Historique complet et entraînements personnalisés."
                 : "Défi du jour, bilan écrit et dernier objectif."}{" "}
-              {chatLimit > 0 && (
-                <>
-                  Jusqu’à {chatLimit} questions écrites par jour si l’IA est
-                  disponible.
-                </>
-              )}
             </p>
           )}
+          <div className="stack">
+            <h3>Tes soldes avec Paco</h3>
+            <PacoBalance quotas={quotas} />
+            <p className="muted">
+              Les heures sont celles de Paris. La première limite atteinte
+              s’applique, sans report. Une dictée de 90 secondes maximum est
+              distincte d’un appel en direct. Tu peux toujours écrire ton bilan
+              à la main.
+            </p>
+          </div>
           {(portalError || (current && !billing.portal)) && (
             <p role="status">
               Le portail de facturation est indisponible. Tu peux toujours gérer
@@ -383,7 +422,7 @@ export function Subscription({
               >
                 {cancellation
                   ? "Réactiver le renouvellement"
-                  : "Résilier mon abonnement"}
+                  : "Résilier votre contrat"}
               </button>
             )}
             {(uncertain || billing.pending || (current && !regular)) && (
@@ -407,6 +446,7 @@ export function Subscription({
                 <a href="/premium">Découvrir Premium</a>
               ))}
           </div>
+          {current && <Withdrawal student={userId} />}
           {billing.receipt && (
             <a href="/api/billing/receipt" download>
               <Download size={18} aria-hidden /> Télécharger mon dernier
@@ -433,7 +473,7 @@ export function Subscription({
             <a href={billing.support}>Contacter l’assistance</a>
           )}
           {billing.withdrawal && (
-            <a href={billing.withdrawal}>Renoncer au contrat ici</a>
+            <a href={billing.withdrawal}>Conditions de rétractation</a>
           )}
         </div>
       )}

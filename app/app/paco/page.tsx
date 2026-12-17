@@ -6,6 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CalendarCheck, Check, Send } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { CallButton } from "@/components/vocal/CallButton";
+import {
+  PacoBalance,
+  aiReady,
+  quotaReached,
+  refreshBalances,
+  usePacoQuotas,
+} from "@/components/PacoBalance";
+import { ActivatePaco } from "@/components/PacoConsent";
 import { Voice } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
 import {
@@ -22,6 +30,7 @@ type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   status: "pending" | "interrupted" | "complete";
+  uncertain?: boolean;
 };
 type Turn = { id: string; text: string };
 type Notice = NonNullable<ReturnType<typeof guard>>;
@@ -33,6 +42,7 @@ export default function PacoPage() {
       <div className="row">
         <Image
           src="/monmono/paco-conseil.webp"
+          unoptimized
           width={106}
           height={71}
           alt=""
@@ -157,6 +167,7 @@ function Conversation() {
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
   const [retry, setRetry] = useState<Turn | null>(null);
+  const [newRequest, setNewRequest] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -165,7 +176,10 @@ function Conversation() {
   const [saved, setSaved] = useState(false);
   const last = useRef<HTMLDivElement>(null);
   const sending = useRef<AbortController | null>(null);
-  const enabled = configured && data.profile.ai;
+  const quotas = usePacoQuotas(userId);
+  const enabled =
+    configured && data.profile.ai && quotas?.chat.configured === true;
+  const empty = quotaReached(quotas?.chat);
   const stop = !!notice?.stop;
 
   useEffect(() => {
@@ -207,8 +221,18 @@ function Conversation() {
     requestAnimationFrame(() => reviewText.current?.focus());
   }
 
+  // Only an interruption confirmed by the server can become a *new*
+  // question. A lost connection alone must keep the original request id.
+  function prepareAgain(text: string) {
+    setRetry(null);
+    setDraft(text);
+    setError("");
+    setNewRequest(true);
+    requestAnimationFrame(() => writing.current?.focus());
+  }
+
   async function ask(turn: Turn) {
-    if (sending.current || !turn.text.trim()) return;
+    if (empty || sending.current || !turn.text.trim()) return;
     const { id, text } = turn;
     // Suspend interaction even if the device has gone offline. The server
     // repeats this check for every client before contacting a provider.
@@ -221,6 +245,7 @@ function Conversation() {
     sending.current = controller;
     setPending(true);
     setRetry(turn);
+    setNewRequest(false);
     setDraft(text);
     setError("");
     setNotice(null);
@@ -229,19 +254,47 @@ function Conversation() {
       setMessages((previous) => [
         ...previous.filter((m) => m.id !== id),
         { id, role: "user", status: "complete", content: text },
-        { id, role: "assistant", status, content: answer },
+        {
+          id,
+          role: "assistant",
+          status,
+          content: answer,
+          uncertain: status === "interrupted",
+        },
       ]);
     }
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-student": userId },
         body: JSON.stringify({ id, text, conversationId: userId }),
         signal: controller.signal,
       });
       if (response.headers.get("content-type")?.includes("application/json")) {
         const result = await response.json();
         if (!response.ok) {
+          if (response.status === 409 && result.code === "duplicate") {
+            const check = await fetch("/api/chat", {
+              headers: { "x-student": userId },
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (check.ok) {
+              const history = await check.json();
+              const confirmed =
+                history.conversationId === userId &&
+                history.messages?.some(
+                  (m: ChatMessage) =>
+                    m.id === id &&
+                    m.role === "assistant" &&
+                    m.status === "interrupted",
+                );
+              if (confirmed) {
+                prepareAgain(text);
+                return;
+              }
+            }
+          }
           setError(result.error || "Envoi impossible. Réessaie plus tard.");
           return;
         }
@@ -282,10 +335,11 @@ function Conversation() {
     } catch {
       render("interrupted");
       setError(
-        "Échange interrompu. Chaque réponse commencée compte dans ta limite du jour, même si tu réessaies.",
+        "Échange interrompu. Si une réponse a commencé, elle reste décomptée. Ton texte est conservé ici.",
       );
     } finally {
       sending.current = null;
+      refreshBalances();
       setPending(false);
     }
   }
@@ -315,15 +369,15 @@ function Conversation() {
           />
         </div>
       )}
-      {!data.profile.ai ? (
-        <p>
-          Les échanges IA sont désactivés. Tu peux{" "}
-          <Link className="link" href="/app/parametres">
-            modifier tes préférences
-          </Link>{" "}
-          ou avancer sans IA.
-        </p>
-      ) : configured === false ? (
+      {configured && !data.profile.ai && aiReady(quotas?.chat) ? (
+        <ActivatePaco
+          onActivated={() =>
+            requestAnimationFrame(() => writing.current?.focus())
+          }
+        />
+      ) : configured === false ||
+        quotas?.chat.configured === false ||
+        quotas === null ? (
         <p role="status">
           La conversation IA est indisponible. Tu peux préparer ta leçon ou{" "}
           <Link href="/app/debrief" className="link">
@@ -331,7 +385,7 @@ function Conversation() {
           </Link>
           .
         </p>
-      ) : configured === null && !error ? (
+      ) : (configured === null || quotas === undefined) && !error ? (
         <p role="status">Chargement du fil…</p>
       ) : null}
       {!!messages.length && (
@@ -350,41 +404,21 @@ function Conversation() {
                 stop ? undefined : () => review({ id: m.id, text: m.content })
               }
               onRetry={
-                enabled && !pending && !stop && !draft
+                enabled && !empty && !pending && !stop && !draft
                   ? () => {
                       const question = messages.find(
                         (q) => q.id === m.id && q.role === "user",
                       );
-                      if (question)
-                        void ask({ id: m.id, text: question.content });
+                      if (!question) return;
+                      if (m.status === "interrupted" && !m.uncertain)
+                        prepareAgain(question.content);
+                      else void ask({ id: m.id, text: question.content });
                     }
                   : undefined
               }
             />
           ))}
         </div>
-      )}
-      {!stop && (
-        <details>
-          <summary>Réponses sans IA</summary>
-          <div className="stack">
-            {[
-              "Combien de points pour les questions ?",
-              "Combien pour réussir le permis ?",
-              "Combien d’heures ai-je déclaré ?",
-            ].map((q) => (
-              <button
-                type="button"
-                className="link"
-                key={q}
-                disabled={pending}
-                onClick={() => setNotice(guard(q, undefined, Date.now(), data))}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        </details>
       )}
       {notice && (
         <p role="status">
@@ -404,7 +438,7 @@ function Conversation() {
           )}
         </p>
       )}
-      {voiceEnabled && !enabled && !stop && (
+      {!enabled && !stop && (
         <label>
           Préparer ma question à l’écrit
           <textarea
@@ -431,6 +465,19 @@ function Conversation() {
             );
           }}
         >
+          <PacoBalance quotas={quotas} resource="chat" />
+          {newRequest && (
+            <p role="status">
+              La réponse a été interrompue. Si elle avait commencé, elle reste
+              décomptée. Un nouvel envoi utilisera une autre question.
+            </p>
+          )}
+          {empty && (
+            <p>
+              Ton texte reste ici. Tu peux toujours préparer ta leçon ou
+              consulter les réponses sans IA.
+            </p>
+          )}
           <label>
             Ta question
             <textarea
@@ -444,11 +491,13 @@ function Conversation() {
             />
           </label>
           <small className="muted">
-            À l’arrêt uniquement. Évite les noms et coordonnées. Paco peut se
-            tromper. Vérifie avec ton moniteur.
+            Une réponse de Paco utilise une question. À l’arrêt uniquement.
+            Évite les noms et coordonnées. Paco peut se tromper. Vérifie avec
+            ton moniteur.
           </small>
-          {!pending && (
+          {!pending && !empty && (
             <Voice
+              quotas={quotas}
               onActive={setDictating}
               onText={(text) =>
                 setDraft((current) =>
@@ -463,7 +512,13 @@ function Conversation() {
           <button
             className="primary"
             type="submit"
-            disabled={pending || !draft.trim() || draft.length > 1200}
+            disabled={
+              empty ||
+              dictating ||
+              pending ||
+              !draft.trim() ||
+              draft.length > 1200
+            }
           >
             <Send size={16} />
             {pending
@@ -475,6 +530,28 @@ function Conversation() {
         </form>
       )}
       {error && <p role="alert">{error}</p>}
+      {!stop && (
+        <details>
+          <summary>Réponses sans IA</summary>
+          <div className="stack">
+            {[
+              "Combien de points pour les questions ?",
+              "Combien pour réussir le permis ?",
+              "Combien d’heures ai-je déclaré ?",
+            ].map((q) => (
+              <button
+                type="button"
+                className="link"
+                key={q}
+                disabled={pending}
+                onClick={() => setNotice(guard(q, undefined, Date.now(), data))}
+              >
+                {q}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {note && !stop && (
         <ReviewNote
           key={note.id}
@@ -525,7 +602,9 @@ function PacoMessage({
             : "Réponse en attente."}
           {onRetry && (
             <button className="link" onClick={onRetry}>
-              Reprendre
+              {m.status === "interrupted" && !m.uncertain
+                ? "Préparer un nouvel envoi"
+                : "Reprendre"}
             </button>
           )}
         </p>

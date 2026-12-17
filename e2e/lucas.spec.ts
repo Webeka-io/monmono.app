@@ -20,7 +20,7 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
     guestKey,
   );
   const { userId, email, password } = await signup(page);
-  const headers = { origin: "http://127.0.0.1:3000", "x-student": userId };
+  const headers = { origin: new URL(page.url()).origin, "x-student": userId };
   const report = async () => {
     const r = await page.request.get("/api/export");
     expect(r.status()).toBe(200);
@@ -67,7 +67,12 @@ test("Lucas reprend son défi, ses bilans et sa progression", async ({
     await expect(page.locator("h1")).toContainText("examen");
     await button("Passer").click();
     await expect(page.getByLabel("Heures déjà réalisées")).toHaveValue("12");
-    await page.getByRole("checkbox").check();
+    await expect(
+      page.getByRole("checkbox", { name: /Autoriser l’IA/ }),
+    ).not.toBeChecked();
+    await page
+      .getByRole("checkbox", { name: /Participer à la mesure/ })
+      .check();
     await button("Valider mon bilan").click();
     await expect(page).toHaveURL(/\/app$/);
     await click("Je viens de finir ma leçon");

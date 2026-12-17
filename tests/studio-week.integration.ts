@@ -227,10 +227,15 @@ for (const batch of [false, true]) {
       });
       assert.equal(new Set(topics).size, 7);
       assert.ok(topics.every((topic) => !pool.has(topic)));
-      assert.deepEqual(
-        prep.proposals.map((p) => p.rubric).sort(),
-        ["chiffre", "chiffre", "defi", "defi", "defi", "examen", "examen"],
-      );
+      assert.deepEqual(prep.proposals.map((p) => p.rubric).sort(), [
+        "chiffre",
+        "chiffre",
+        "defi",
+        "defi",
+        "defi",
+        "examen",
+        "examen",
+      ]);
       for (const v of old.versions)
         assert.deepEqual(
           prep.versions.find((x) => x.id === v.id),
@@ -315,13 +320,44 @@ for (const batch of [false, true]) {
         );
         await db.query("rollback");
       }
-      const result = await execute(admin, program);
-      assert.equal(
-        result.results?.filter((r) => r.ok).length,
-        program.items.length,
-        JSON.stringify(result.results),
+      // A second administrator cannot borrow another person's reviews or
+      // swap the attestation with one for another export of the same week.
+      const other = { role: "admin" as const, userId: randomUUID() };
+      await db.query("insert into auth.users(id) values($1)", [other.userId]);
+      await db.query(
+        "insert into studio.studio_members(user_id,role) values($1,'admin')",
+        [other.userId],
       );
-      await execute(admin, program);
+      const borrowed = await execute(other, { ...program, items: [items[0]] });
+      assert.equal(borrowed.results?.[0].ok, false);
+      const swapped = await execute(admin, {
+        ...program,
+        items: [{ ...items[0], reviewId: items[1].reviewId }],
+      });
+      assert.equal(swapped.results?.[0].ok, false);
+      assert.equal((await snapshot(admin)).approvals.length, 0);
+      // A second click while the first transaction is still running must
+      // produce the same successful result without duplicate decisions.
+      const repeats = await Promise.all([
+        execute(admin, program),
+        execute(admin, program),
+      ]);
+      for (const result of repeats) {
+        assert.equal(
+          result.results?.filter((r) => r.ok).length,
+          program.items.length,
+          JSON.stringify(result.results),
+        );
+      }
+      const decisions = async () =>
+        (
+          await db.query(
+            "select decision, count(*)::int as n from studio.paco_decisions group by decision order by decision",
+          )
+        ).rows;
+      assert.deepEqual(await decisions(), [
+        { decision: "approve", n: program.items.length },
+      ]);
       const approved = await snapshot(admin);
       assert.equal(approved.approvals.length, program.items.length);
       assert.equal(approved.slots.length, program.items.length);
@@ -347,6 +383,19 @@ for (const batch of [false, true]) {
       const revised = await snapshot(admin);
       assert.equal(revised.slots.length, 5);
       assert.equal(revised.reminders.length, 1);
+      assert.deepEqual(await decisions(), [
+        { decision: "approve", n: 5 },
+        { decision: "correct", n: 1 },
+        { decision: "reject", n: 1 },
+      ]);
+      const expired = await execute(admin, {
+        ...program,
+        items: items.slice(5),
+      });
+      assert.deepEqual(
+        expired.results?.map((row) => row.ok),
+        [false, false],
+      );
       for (const d of days.slice(5)) {
         const p = revised.proposals.find((p) => p.day === d.day)!;
         assert.equal(p.state, "ready");
@@ -364,6 +413,9 @@ for (const batch of [false, true]) {
           }),
         );
       }
+      const stillFive = await snapshot(admin);
+      assert.equal(stillFive.slots.length, 5);
+      assert.equal(stillFive.approvals.length, 5);
       await makeChecks(t, db, admin);
     }),
   );

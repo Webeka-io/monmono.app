@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { authConfig } from "@/app/auth/config";
 import { z } from "zod";
 import { contexts, type PremiumContext } from "./offer";
+import { codes } from "./catalogue";
 
 const cookie = "mm-premium";
 const age = 3600;
@@ -16,6 +17,7 @@ const intent = z.strictObject({
     Object.keys(contexts) as [PremiumContext, ...PremiumContext[]],
   ),
   video: z.uuid().optional(),
+  offer: z.enum(codes).optional(),
 });
 export type Intent = z.infer<typeof intent>;
 const saved = intent.extend({ expires: z.int().positive() });
@@ -91,12 +93,10 @@ export async function bindGuestIntent(user: string, next: string) {
   if (next !== "/premium") return;
   const cfg = authConfig(),
     value = (await cookies()).get(cookie)?.value;
-  if (
-    cfg &&
-    value &&
-    unseal(value, "guest", cfg.SUPABASE_SECRET_KEY)?.context === "home"
-  )
-    await saveIntent({ context: "home" }, user);
+  if (!cfg || !value) return;
+  const guest = unseal(value, "guest", cfg.SUPABASE_SECRET_KEY);
+  if (guest?.context === "home")
+    await saveIntent({ context: "home", offer: guest.offer }, user);
 }
 export async function currentIntent(user: string | null): Promise<Intent> {
   const cfg = authConfig(),

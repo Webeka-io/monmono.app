@@ -6,6 +6,15 @@ import Image from "next/image";
 import { ArrowRight, Check, Save, Trash2 } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { CallButton } from "@/components/vocal/CallButton";
+import {
+  PacoBalance,
+  aiReady,
+  quotaReached,
+  refreshBalances,
+  exhaustedMessage,
+  usePacoQuotas,
+} from "@/components/PacoBalance";
+import { ActivatePaco } from "@/components/PacoConsent";
 import { Voice } from "@/components/Voice";
 import {
   DebriefReview,
@@ -102,9 +111,12 @@ export default function Debrief({
     () => true,
     () => false,
   );
-  const { data, userId, attempts, save, plan } = useStudent();
+  const { data, userId, attempts, save, plan, busy: saving } = useStudent();
   const router = useRouter();
   const { profile } = data;
+  const quotas = usePacoQuotas(userId);
+  const withPaco = profile.ai && aiReady(quotas?.analysis);
+  const empty = quotaReached(quotas?.analysis);
   const target = plan !== "free" && objectives.find((o) => o.id === requested);
   const [draft, setDraft] = useState<Draft>(
     () =>
@@ -130,7 +142,10 @@ export default function Debrief({
   const answerField = useRef<HTMLTextAreaElement>(null);
   const { gearbox } = profile;
   const disabled =
-    busy || !draftSchema.safeParse(draft).success || lesson.date > today();
+    busy ||
+    saving ||
+    !draftSchema.safeParse(draft).success ||
+    lesson.date > today();
 
   function edit(update: Partial<Draft>) {
     setTouched(true);
@@ -189,12 +204,22 @@ export default function Debrief({
     });
   }
 
-  async function analyze() {
+  async function analyze(useAI: boolean) {
     const local = localReview(lesson, story, gearbox, attempts);
     let review = local.lesson;
     let question = local.prompt;
     let notice = "";
-    if (profile.ai && story.trim()) {
+    if (
+      profile.ai &&
+      story.trim() &&
+      (quotas?.analysis.configured === false || quotas === null)
+    )
+      notice =
+        "L’analyse IA est indisponible. Voici un premier tri automatique à vérifier et à compléter.";
+    else if (profile.ai && empty && quotas && story.trim())
+      notice =
+        exhaustedMessage(quotas.analysis) + " Voici le tri local à relire.";
+    else if (useAI && withPaco && story.trim()) {
       try {
         const requestId = await analysisRequestId(
           lesson.id,
@@ -217,9 +242,14 @@ export default function Debrief({
           notice =
             "Ce récit est déjà en cours d’analyse ou a été traité. Tu peux confirmer le tri local après relecture.";
         }
-        if (response.status === 429)
+        if (response.status === 429) {
+          const detail = await response.json().catch(() => null);
           notice =
-            "Ta limite d’analyse est atteinte. Tu peux continuer avec le tri local.";
+            (detail?.code === "quota" && detail.balance
+              ? exhaustedMessage(detail.balance)
+              : detail?.error || "Demandes trop rapprochées.") +
+            " Voici le tri local à relire.";
+        }
         if (!response.ok) throw new Error("analysis");
         const result = analysisOutput.parse(await response.json());
         review = applySuggestions(local.lesson, result, story, lesson);
@@ -227,6 +257,8 @@ export default function Debrief({
       } catch {
         notice ||=
           "L’analyse IA est indisponible. Voici un premier tri automatique à vérifier et à compléter.";
+      } finally {
+        refreshBalances();
       }
     }
     await next(
@@ -241,7 +273,7 @@ export default function Debrief({
     );
   }
 
-  async function proceed(answer = clarification) {
+  async function proceed(answer = clarification, useAI = false) {
     if (disabled) return;
     const caution = guard(
       [
@@ -263,7 +295,7 @@ export default function Debrief({
     setMessage("");
     try {
       if (step === "story") {
-        await analyze();
+        await analyze(useAI);
       } else if (step === "clarify") {
         const edited = { ...draft, clarification: answer };
         await next({
@@ -465,6 +497,7 @@ export default function Debrief({
                 À l’arrêt uniquement. Évite les noms et coordonnées.
               </span>
               <Voice
+                quotas={quotas}
                 onActive={setDictating}
                 onText={(text) =>
                   setDraft((current) => ({
@@ -501,11 +534,16 @@ export default function Debrief({
                 <summary>Je préfère être guidé</summary>
                 <LessonObservations lesson={lesson} onChange={editLesson} />
               </details>
+              {profile.ai ? (
+                <PacoBalance quotas={quotas} resource="analysis" />
+              ) : (
+                aiReady(quotas?.analysis) && <ActivatePaco />
+              )}
               <small className="muted">
-                {profile.ai
-                  ? "Avec ton accord, Paco utilise l’IA pour analyser ton récit."
-                  : "Le tri automatique fonctionne sans IA. Tu peux activer l’IA dans tes paramètres."}{" "}
-                Tu pourras tout relire et corriger.
+                {withPaco
+                  ? "Paco repère tes réussites, tes difficultés et ton prochain objectif. L’envoi utilise une analyse, en plus de la dictée éventuelle."
+                  : "Le tri automatique fonctionne sans IA. Ton récit reste modifiable."}{" "}
+                Tu pourras tout relire avant de confirmer.
               </small>
             </section>
           </>
@@ -589,22 +627,35 @@ export default function Debrief({
             <DebriefReview lesson={lesson} onChange={editLesson} />
           </>
         )}
-        {!busy && disabled && (
+        {!busy && !saving && disabled && (
           <p role="alert">
             Vérifie que la date est passée ou aujourd’hui et que la durée
             éventuelle est entre 1 et 1 440 minutes.
           </p>
         )}
+        {step === "story" && withPaco && (
+          <button
+            className="primary"
+            type="button"
+            disabled={disabled || dictating || !story.trim()}
+            onClick={() => proceed(clarification, true)}
+          >
+            {busy ? "Un instant…" : "Analyser avec Paco"}{" "}
+            <ArrowRight size={18} aria-hidden />
+          </button>
+        )}
         <button
-          className="primary"
+          className={step === "story" && withPaco ? "secondary" : "primary"}
           type="button"
-          disabled={disabled}
+          disabled={disabled || dictating}
           onClick={() => proceed()}
         >
           {busy
             ? "Un instant…"
             : step === "story"
-              ? "Analyser ma leçon"
+              ? withPaco
+                ? "Trier sans IA"
+                : "Analyser ma leçon"
               : step === "clarify"
                 ? "Relire mon bilan"
                 : "Confirmer mon bilan"}
@@ -618,7 +669,7 @@ export default function Debrief({
           <button
             className="link"
             type="button"
-            disabled={disabled}
+            disabled={disabled || dictating}
             onClick={() => next({ ...draft, initial: lesson, step: "review" })}
           >
             Remplir mon bilan manuellement

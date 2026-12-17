@@ -2,7 +2,8 @@ import "server-only";
 import { admin } from "../server";
 import type { Account } from "./server";
 import type { Message } from "./context";
-import { Busy, InvalidInput } from "./request";
+import { Busy } from "./request";
+import { DuplicateUsage } from "../access";
 
 export async function recent(
   { db, userId }: Account,
@@ -35,7 +36,7 @@ export async function lookup(
   if (!data.length) return null;
   const answer = data.find((m) => m.role === "assistant");
   if (!answer || data.find((m) => m.role === "user")?.content !== text)
-    throw new InvalidInput();
+    throw new DuplicateUsage(true);
   if (
     answer.status === "pending" &&
     Date.parse(answer.created_at) > Date.now() - 120_000

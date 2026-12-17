@@ -1,3 +1,4 @@
+import { measure } from "./costs";
 import { asIssue, ProviderIssue } from "./issues";
 import { directCredentials } from "./config";
 import { reserveOpenAI } from "./coach-budget";
@@ -22,7 +23,13 @@ export function audioConfig(
   now = Date.now(),
 ) {
   const direct = directCredentials(env);
-  if (env.PACO_COACH_PROVIDER !== undefined && !direct) return null;
+  if (
+    !direct &&
+    (env.PACO_COACH_PROVIDER !== undefined ||
+      env.VERCEL_ENV === "production" ||
+      env.SUPABASE_ENV === "production")
+  )
+    return null;
   const limits = audioSettings.safeParse({
     seconds: env.PACO_AUDIO_SECONDS || 90,
     bytes: env.PACO_AUDIO_BYTES || 4_000_000,
@@ -117,6 +124,7 @@ export async function transcribe(
     form.set("response_format", "json");
   }
   try {
+    let attempt: string | undefined;
     if (config.coach) {
       if (
         config.model !== "gpt-4o-mini-transcribe" ||
@@ -130,7 +138,7 @@ export async function transcribe(
       signal.throwIfAborted();
       // Bound the *whole* model window, independent of container timestamps.
       // 16,384 input tokens at $3/M plus 2,048 output tokens at $5/M.
-      await reserveOpenAI("transcription", 60_000);
+      attempt = await reserveOpenAI("transcription", 60_000, audio.duration);
       signal.throwIfAborted();
     }
     const result = await fetch(
@@ -149,6 +157,7 @@ export async function transcribe(
         redirect: "error",
       },
     );
+    await measure(attempt, result);
     const body: unknown = await result.json().catch(() => null);
     if (!result.ok) {
       const details = z

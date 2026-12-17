@@ -150,7 +150,7 @@ export default function CoachingHome({ initial }: { initial: Summary }) {
     <>
       <section className="hero-card">
         <div className="stack">
-          <h1>Salut{name ? " " + name : ""} !</h1>
+          <h1>Salut{name ? " " + name : ""} !</h1>
           <p>
             {data.draft
               ? "Ton débrief t’attend."

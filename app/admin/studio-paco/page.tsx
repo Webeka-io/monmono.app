@@ -3,6 +3,7 @@ import { authorize } from "@/lib/studio/admin";
 import { connectionIssue } from "@/lib/studio/connection-check";
 import { StudioError } from "@/lib/studio/db";
 import { snapshot } from "@/lib/studio/snapshot";
+import { recapIndex } from "@/lib/library/recap-preview";
 import Studio from "./Studio";
 
 export const metadata = {
@@ -40,5 +41,19 @@ export default async function StudioPage({
       </main>
     );
   const initial = await snapshot(member);
-  return <Studio initial={JSON.parse(JSON.stringify(initial))} />;
+  const previews =
+    member.role === "admin"
+      ? (await recapIndex().catch(() => [])).map(
+          ({ file, title, theme, durationMs, captions }) => ({
+            file,
+            title,
+            theme,
+            durationMs,
+            captions,
+          }),
+        )
+      : [];
+  return (
+    <Studio initial={JSON.parse(JSON.stringify(initial))} previews={previews} />
+  );
 }
