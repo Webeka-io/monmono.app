@@ -3,7 +3,7 @@
 import { Dictate } from "@/components/Dictate";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { refreshJournalTabs, useJournal } from "@/components/useJournal";
+import { useJournal } from "@/components/useJournal";
 import { summary } from "@/lib/journal/presentation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, EllipsisVertical, Mic, Send, Smile, X } from "lucide-react";
@@ -456,7 +456,7 @@ function Conversation() {
       sending.current = null;
       if (!controller.signal.aborted) {
         journal.refresh();
-        refreshJournalTabs(userId);
+        journal.notifyOthers();
       }
       refreshBalances();
       setPending(false);
