@@ -1,14 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import {
-  BookOpen,
-  ChevronDown,
-  MessageCircle,
-  Pencil,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { useJournal } from "@/components/useJournal";
 import type { Day, Fact } from "@/lib/journal/facts";
@@ -251,13 +244,9 @@ function Entry({
   );
 }
 
-export default function Progression() {
+export default function Journal({ requested }: { requested?: string }) {
   const { userId, data, rights } = useStudent();
-  const requested = useSearchParams().get("date") || "";
-  const date =
-    /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= today()
-      ? requested
-      : undefined;
+  const date = requested && requested <= today() ? requested : undefined;
   const {
     days,
     preferences,
@@ -387,9 +376,6 @@ export default function Progression() {
           </button>
         )}
       </section>
-      <Link href="/app/progression?vue=conduite" className={ui.archive}>
-        <BookOpen size={18} aria-hidden /> Leçons, heures et éléments validés
-      </Link>
     </div>
   );
 }

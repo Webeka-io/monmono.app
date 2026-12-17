@@ -4,7 +4,7 @@ import { admin } from "./helpers";
 import { emptyLesson } from "../lib/coach";
 import { emptyData, frenchDate, today } from "../lib/model";
 
-test("Le bilan se filtre par mois, les défis restent séparés et l’offre gratuite garde le dernier résultat", async ({
+test("Le journal reste seul dans Progression et les archives du compte respectent les droits", async ({
   page,
   baseURL,
 }) => {
@@ -76,39 +76,63 @@ test("Le bilan se filtre par mois, les défis restent séparés et l’offre gra
       data: { mode: "login", email, password, next: "/app" },
     });
     expect(login.ok()).toBe(true);
-    await page.goto("/app/progression?vue=conduite", {
-      waitUntil: "networkidle",
-    });
+    await page.goto("/app/progression?vue=conduite&date=" + day);
+    await expect(page).toHaveURL(
+      new URL("/app/progression?date=" + day, baseURL).href,
+    );
+    const journal = page.getByRole("heading", { name: "Mes bilans" });
+    await expect(journal).toBeVisible();
+    await expect(
+      page.getByText("Décider en giratoire", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Temps de conduite")).toHaveCount(0);
+    await expect(page.getByText("Résultats des défis")).toHaveCount(0);
     const lessons = page.locator("summary").filter({ hasText: "Leçon du" });
+    await expect(lessons).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Accueil", exact: true }).click();
+    await expect(page.locator('a[href*="vue="]')).toHaveCount(0);
+    await page.getByRole("link", { name: "Voir mes leçons" }).click();
+    await expect(page).toHaveURL(/\/app\/parametres#lecons$/);
+    await expect(page.locator('a[href*="vue="]')).toHaveCount(0);
     await expect(lessons).toHaveCount(2);
+    const month = page.getByRole("combobox", { name: "Mois de conduite" });
+    await expect(month).toContainText("1 leçon · 1 h 30");
+    await month.selectOption(earlier.slice(0, 7));
+    await expect(lessons).toHaveCount(1);
+    await expect(lessons).toContainText(frenchDate(earlier));
+    await month.selectOption({ label: "Tous les mois" });
+    await expect(lessons).toHaveCount(2);
+
+    await page.getByRole("link", { name: "Mon suivi", exact: true }).click();
+    await expect(page).toHaveURL(/\/app\/suivi$/);
     await expect(page.getByText("12 h 30", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Préparer ma leçon" }).click();
     await expect(
       page
         .getByText("Quels indices observer ?", { exact: true })
         .filter({ visible: true }),
     ).toBeVisible();
-    await page.getByRole("button", { name: /Mes réussites/ }).click();
     await expect(
       page.locator("article").getByText("J’ai réussi à me garer."),
     ).toBeVisible();
-    await page.getByRole("button", { name: /1 leçon · 1 h 30/ }).click();
-    await expect(lessons).toHaveCount(1);
-    await expect(lessons).toContainText(frenchDate(earlier));
-    await page.getByRole("button", { name: "Tous les mois" }).click();
-    await expect(lessons).toHaveCount(2);
-    await page.getByRole("link", { name: "Défis", exact: true }).click();
-    await expect(page.getByText("Premières tentatives")).toBeVisible();
-    await expect(page.getByText("Nouveaux essais")).toBeVisible();
-    await expect(lessons).toHaveCount(0);
-    await page.getByRole("button", { name: "À revoir" }).click();
-    await expect(page.locator("summary")).toHaveCount(1);
-    await page.locator("summary").click();
+    const results = page
+      .locator("section")
+      .filter({
+        has: page.getByRole("heading", { name: "Résultats des défis" }),
+      });
+    await expect(results.getByText("Premières tentatives")).toBeVisible();
+    await expect(results.getByText("Nouveaux essais")).toBeVisible();
+    await expect(results.locator("summary")).toHaveCount(2);
+    await results
+      .getByRole("combobox", { name: "Filtrer les résultats" })
+      .selectOption({ label: "À revoir" });
+    await expect(results.locator("summary")).toHaveCount(1);
+    await results.locator("summary").click();
     await expect(
-      page.getByText(/Ton choix · Je tourne en premier/),
+      results.getByText(/Ton choix · Je tourne en premier/),
     ).toBeVisible();
     await expect(
-      page.getByRole("link", { name: "Refaire ce défi" }),
+      results.getByRole("link", { name: "Refaire ce défi" }),
     ).toHaveAttribute("href", "/app/entrainement/cycliste");
 
     expect(
@@ -120,13 +144,16 @@ test("Le bilan se filtre par mois, les défis restent séparés et l’offre gra
       ).error,
     ).toBeNull();
     await page.reload();
-    await expect(page.getByText("Ton dernier résultat")).toBeVisible();
-    await expect(page.getByText("Premières tentatives")).toHaveCount(0);
-    await expect(page.locator("summary")).toHaveCount(1);
-    await page.getByRole("link", { name: "Conduite", exact: true }).click();
+    await expect(results.getByText(/Ton dernier résultat/)).toBeVisible();
+    await expect(results.getByText("Premières tentatives")).toHaveCount(0);
+    await expect(results.locator("summary")).toHaveCount(1);
     await expect(page.getByText("Décider en giratoire")).toBeVisible();
     await expect(page.getByText("Temps de conduite")).toHaveCount(0);
     await expect(lessons).toHaveCount(0);
+    await page.getByRole("link", { name: "Retour à mes bilans" }).click();
+    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(journal).toBeVisible();
+    await expect(results).toHaveCount(0);
   } finally {
     await db.auth.admin.deleteUser(user_id);
   }

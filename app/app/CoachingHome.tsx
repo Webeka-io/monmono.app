@@ -132,7 +132,7 @@ export default function CoachingHome() {
             </h2>
             <p>{concise(lesson.success || lesson.difficulty || lesson.work)}</p>
           </div>
-          <Link className="link" href="/app/progression?vue=conduite">
+          <Link className="link" href="/app/parametres#lecons">
             Voir mes leçons <ChevronRight size={17} aria-hidden />
           </Link>
         </section>

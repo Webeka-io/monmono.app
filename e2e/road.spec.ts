@@ -70,7 +70,7 @@ for (const [width, height] of [
   [768, 1024],
   [1440, 900],
 ]) {
-  test(`Ancienne route à ${width} px, journal, historique et mouvement réduit`, async ({
+  test(`Ancienne route à ${width} px, journal seul et mouvement réduit`, async ({
     page,
     baseURL,
   }) => {
@@ -85,9 +85,7 @@ for (const [width, height] of [
       const initial = await revision();
       expect(initial).toBe(1);
       const nav = page.getByRole("navigation", { name: "Espace élève" });
-      const archive = page.getByRole("link", {
-        name: "Leçons, heures et éléments validés",
-      });
+      const journal = page.getByRole("heading", { name: "Mes bilans" });
       for (const reducedMotion of ["no-preference", "reduce"] as const) {
         await page.emulateMedia({ reducedMotion });
         await page.reload();
@@ -113,17 +111,33 @@ for (const [width, height] of [
         await expect(
           nav.getByRole("link", { name: "Progression" }),
         ).toHaveAttribute("aria-current", "page");
-        await archive.scrollIntoViewIfNeeded();
-        await expect(archive).toBeInViewport();
+        await journal.scrollIntoViewIfNeeded();
+        await expect(journal).toBeInViewport();
+        await expect(page.locator('a[href*="vue="]')).toHaveCount(0);
+        await expect(
+          page.getByText("Leçons, heures et éléments validés"),
+        ).toHaveCount(0);
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBe(width);
       }
-      await archive.click();
-      await expect(page).toHaveURL(/\/app\/progression\?vue=conduite$/);
-      await expect(
-        page.getByRole("heading", { name: "Penser à mes angles morts" }),
-      ).toBeVisible();
+      for (const view of ["conduite", "defis"]) {
+        await page.goto("/app/progression?vue=" + view);
+        await expect(page).toHaveURL(/\/app\/progression$/);
+        await expect(journal).toBeVisible();
+        await expect(
+          page.getByText("Penser à mes angles morts", { exact: true }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { name: "Ma progression" }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("group", { name: "Vue de la progression" }),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("link", { name: /^(Conduite|Défis)$/ }),
+        ).toHaveCount(0);
+      }
       const exported = await (await page.request.get("/api/export")).json();
       const profile = dataSchema.parse(exported.profiles[0].data);
       expect(profile.lessons).toHaveLength(2);

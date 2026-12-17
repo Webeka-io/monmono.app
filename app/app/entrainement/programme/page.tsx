@@ -77,7 +77,7 @@ export default async function Programme() {
         faire le point.
       </p>
       <Link className="secondary" href="/app/progression">
-        Ma progression
+        Mes bilans
       </Link>
     </div>
   );

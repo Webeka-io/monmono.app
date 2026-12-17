@@ -363,9 +363,6 @@ export default function Settings() {
             Mono. Tu peux continuer à écrire à Paco.
           </p>
         </details>
-        <Link href="/app/progression?vue=conduite">
-          Mes leçons et heures de conduite
-        </Link>
         <Link href="/app/preparation?fiche=1">
           Fiche de préparation et rappel de leçon
         </Link>

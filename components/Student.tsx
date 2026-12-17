@@ -54,12 +54,7 @@ function Navigation({ path }: { path: string }) {
               key={url}
               href={url}
               aria-label={label}
-              aria-current={
-                path === url ||
-                (url === "/app/progression" && path === "/app/suivi")
-                  ? "page"
-                  : undefined
-              }
+              aria-current={path === url ? "page" : undefined}
             >
               <Icon aria-hidden size={21} />
               <span>{label}</span>

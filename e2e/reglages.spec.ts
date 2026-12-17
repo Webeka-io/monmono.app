@@ -29,6 +29,33 @@ test("Le lien élève survit à la reconnexion, les anciens raccourcis restent a
   });
 });
 
+test("Un favori Défis ouvre Mes bilans même après reconnexion", async ({
+  page,
+}) => {
+  await withStudent(
+    page,
+    async (_userId, login) => {
+      await page.context().clearCookies();
+      await page.goto("/app/progression?vue=defis");
+      await expect(page).toHaveURL(/\/connexion\?next=/);
+      expect(new URL(page.url()).searchParams.get("next")).toBe(
+        "/app/progression",
+      );
+      await page.getByLabel("Adresse e-mail").fill(login.email);
+      await page
+        .getByLabel("Mot de passe", { exact: true })
+        .fill(login.password);
+      await page.getByRole("button", { name: "Me connecter" }).click();
+      await expect(page).toHaveURL(/\/app\/progression$/);
+      await expect(
+        page.getByRole("heading", { name: "Mes bilans" }),
+      ).toBeVisible();
+      await expect(page.getByText("Résultats des défis")).toHaveCount(0);
+    },
+    false,
+  );
+});
+
 test("Désactiver les bilans efface les faits avec confirmation et conserve les messages", async ({
   page,
 }) => {

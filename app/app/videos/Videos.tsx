@@ -268,7 +268,11 @@ function Browser({
             </select>
           </label>
         </div>
-        <div className={styles.quick} role="group" aria-label="Ma progression">
+        <div
+          className={styles.quick}
+          role="group"
+          aria-label="Suivi des vidéos"
+        >
           {Object.entries(progress).map(([id, name]) => (
             <button
               type="button"

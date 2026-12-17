@@ -15,6 +15,7 @@ Les captures Chromium utilisent des récits fictifs. Voir aussi la [première ou
 2. Le serveur rattache l’extrait au message accepté et à la date de Paris. Paco lui propose de vérifier ses repères dans un autre contexte accompagné. Le journal indique « Réussi seul une fois ».
 3. « En fait il m’a guidé » remplace ce repère par « Avec aide ». Un second écrit complète la même journée. À la réouverture, l’accueil propose les repères pendant le créneau. Le test vérifie aussi le déplacement et la correction manuelle, la reprise du sujet sans envoi et l’effacement.
 4. Le parcours écrit utilise les mêmes données. [L’extraction locale](ai.md) peut manquer une formulation ou demander une date. L’élève peut toujours corriger le bilan. Les leçons et heures confirmées restent séparées.
+5. **Progression** ouvre uniquement le journal « Mes bilans ». Les anciens favoris `?vue=conduite`, `?vue=defis` et `/app/progression/route` ramènent au journal, y compris après reconnexion. Depuis l’avatar, « Historique des leçons » donne accès aux séances enregistrées et « Mon suivi » aux heures et résultats selon les droits du compte.
 
 ## Dépenses et voix
 
@@ -43,6 +44,14 @@ Playwright a validé 75 des 78 parcours au premier passage. La dictée dispose d
 ```sh
 pnpm e2e --workers=3
 pnpm e2e e2e/voice-message.spec.ts e2e/voice.spec.ts e2e/journal.spec.ts e2e/reglages.spec.ts --workers=2
+```
+
+## Vérification de l’accès unique à Mes bilans
+
+Les 349 tests unitaires, 81 tests d’intégration et 21 parcours Chromium ciblés ont réussi. Les anciens liens ont été vérifiés à 320, 390, 430, 768 et 1 440 px. La consultation du journal ne modifie ni les leçons confirmées ni leurs résultats. Le test de reconnexion utilise un compte Découverte fictif.
+
+```sh
+pnpm e2e e2e/progression.spec.ts e2e/road.spec.ts e2e/reglages.spec.ts e2e/journal.spec.ts e2e/coaching-v2.spec.ts e2e/lucas.spec.ts e2e/other.spec.ts e2e/premium.spec.ts e2e/programme.spec.ts e2e/videos.spec.ts --workers=3
 ```
 
 ## Exploitation et limites

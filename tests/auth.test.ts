@@ -63,19 +63,27 @@ test("Les changements de session sont limités à l’origine déclarée", () =>
   }
 });
 
+test("Les favoris des anciennes vues de progression rouvrent uniquement le journal après connexion", () => {
+  for (const path of [
+    "/app/progression/route",
+    "/app/progression?vue=defis",
+    "/app/progression?vue=conduite",
+  ]) {
+    assert.equal(internalPath(path), "/app/progression");
+  }
+});
+
 test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
   for (const path of [
     "/bienvenue",
     "/app/debrief",
     "/app/preparation",
     "/app/progression",
-    "/app/progression/route",
     "/app/suivi",
     "/app/paco?intent=commencer",
     "/app/paco?intent=revoir&date=2026-03-19",
     "/app/preparation?fiche=1",
     "/app/progression?date=2026-03-19",
-    "/app/progression?vue=defis",
     "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f",
     "/app/videos?id=paco-app-13",
     "/app/entrainement/cycliste",
@@ -91,6 +99,7 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app?redirect=//example.org",
     "/app/paco?intent=commencer&redirect=https://example.org",
     "/app/progression?date=2026-03-19%0aexample.org",
+    "/app/progression?vue=defis&next=//example.org",
     "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f&next=/premium",
     "/app/videos?video=invalid",
   ]) {

@@ -115,6 +115,12 @@ export function sameOrigin(request: Request) {
 
 export function internalPath(next: unknown) {
   if (
+    next === "/app/progression/route" ||
+    next === "/app/progression?vue=conduite" ||
+    next === "/app/progression?vue=defis"
+  )
+    return "/app/progression";
+  if (
     typeof next === "string" &&
     /^\/app\/rappel\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
       next,
@@ -129,15 +135,12 @@ export function internalPath(next: unknown) {
       /^\/app\/paco\?intent=(?:preparer|raconter|commencer|revoir&date=\d{4}-\d{2}-\d{2})$/.test(
         next,
       ) ||
-      /^\/app\/progression\?(?:date=\d{4}-\d{2}-\d{2}|vue=conduite|vue=defis)$/.test(
-        next,
-      ) ||
+      /^\/app\/progression\?date=\d{4}-\d{2}-\d{2}$/.test(next) ||
       /^\/app\/videos(?:\?id=[A-Za-z0-9_-]{1,80})?$/.test(next) ||
       (next.startsWith("/app/videos?video=") &&
         z.uuid().safeParse(next.slice("/app/videos?video=".length)).success) ||
       next === "/app/paco#preparation" ||
       next === "/app/preparation?fiche=1" ||
-      next === "/app/progression/route" ||
       next === "/premium" ||
       next === "/premium?billing=returned" ||
       next === "/app/parametres#mon-abonnement")

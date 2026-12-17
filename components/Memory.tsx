@@ -2,6 +2,7 @@
 
 import { Dictate } from "@/components/Dictate";
 import { useState } from "react";
+import { duration, lessonActivity } from "@/lib/progression";
 import { Pencil, Trash2 } from "lucide-react";
 import { useStudent } from "./Student";
 import { DebriefReview, followUpLabels } from "./DebriefReview";
@@ -308,48 +309,61 @@ function LessonRecord({ lesson }: { lesson: Lesson }) {
   );
 }
 
-export function Lessons({
-  pageSize,
-  filter,
-}: {
-  pageSize?: number;
-  filter?: { month: string; label: string; reset: () => void };
-}) {
-  const { data } = useStudent();
-  const [limit, setLimit] = useState(pageSize);
-  const lessons = filter
-    ? data.lessons.filter((lesson) => lesson.date.startsWith(filter.month))
+export function Lessons({ archive = false }: { archive?: boolean }) {
+  const { data, rights } = useStudent();
+  const [limit, setLimit] = useState(4);
+  const [month, setMonth] = useState("");
+  // Only the account archive is paged. Objective links in Mon suivi must
+  // always be able to open a specific lesson, including an older one.
+  const months =
+    archive && rights.fullHistory
+      ? lessonActivity(data.lessons, today()).months.filter((m) => m.count)
+      : [];
+  const selected = months.length > 1 && months.find((m) => m.month === month);
+  const lessons = selected
+    ? data.lessons.filter((lesson) => lesson.date.startsWith(selected.month))
     : data.lessons;
   return (
     <section className="panel stack" id="lecons">
       <h2>Historique des leçons</h2>
-      {filter && (
-        <div className="row spread">
-          <strong>{filter.label}</strong>
-          <button type="button" className="link" onClick={filter.reset}>
-            Tous les mois
-          </button>
-        </div>
+      {months.length > 1 && (
+        <label>
+          Mois de conduite
+          <select
+            value={selected ? selected.month : ""}
+            onChange={(e) => {
+              setMonth(e.target.value);
+              setLimit(4);
+            }}
+          >
+            <option value="">Tous les mois</option>
+            {months.map(({ month, count, minutes, timed }) => (
+              <option key={month} value={month}>
+                {new Date(month + "-01T12:00Z").toLocaleDateString("fr-FR", {
+                  month: "long",
+                  year: "numeric",
+                  timeZone: "Europe/Paris",
+                })}{" "}
+                · {count} leçon{count > 1 ? "s" : ""} ·{" "}
+                {timed ? duration(minutes) : "Durée inconnue"}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
-      {!lessons.length && (
-        <p>
-          {filter
-            ? "Aucune leçon confirmée ce mois-ci."
-            : "Aucune leçon confirmée pour le moment."}
-        </p>
-      )}
+      {!lessons.length && <p>Aucune leçon confirmée pour le moment.</p>}
       {[...lessons]
         .reverse()
         .sort((a, b) => b.date.localeCompare(a.date))
-        .slice(0, limit)
+        .slice(0, archive ? limit : undefined)
         .map((lesson) => (
           <LessonRecord key={lesson.id} lesson={lesson} />
         ))}
-      {pageSize && limit && limit < lessons.length && (
+      {archive && limit < lessons.length && (
         <button
           type="button"
           className="link"
-          onClick={() => setLimit(limit + pageSize)}
+          onClick={() => setLimit(limit + 4)}
         >
           Voir les leçons précédentes
         </button>
@@ -376,7 +390,7 @@ export function Memory() {
           <MemoryNote key={note.id} note={note} />
         ))}
       </section>
-      <Lessons />
+      <Lessons archive />
     </div>
   );
 }

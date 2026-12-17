@@ -1,103 +1,55 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { ReservedOption, FirstDebrief } from "@/components/PremiumInvite";
 import { Objectives, type ProgressSummary } from "./Objectives";
 import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { Lessons, noteOrigins } from "@/components/Memory";
 import { exercises, skills } from "@/lib/catalog";
-import { activeGoal, openDifficulties, theoryHistory } from "@/lib/coach";
-import { frenchDate, today, type Note } from "@/lib/model";
+import { activeGoal, theoryHistory } from "@/lib/coach";
+import { available } from "@/lib/practice";
+import {
+  drivingObservations,
+  duration,
+  lessonActivity,
+  type Observation,
+} from "@/lib/progression";
+import { frenchDate, today } from "@/lib/model";
 
-type Entry = { text: string; source: string; date: string; label?: string };
+const origins = {
+  ...noteOrigins,
+  lesson: "Mon débrief",
+  followUp: "Retour sur objectif",
+};
 
-function Observations({ entries, empty }: { entries: Entry[]; empty: string }) {
+function Observations({
+  entries,
+  empty,
+}: {
+  entries: Observation[];
+  empty: string;
+}) {
   if (!entries.length) return <p className="muted">{empty}</p>;
   return (
     <>
-      {[...entries]
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .map(({ text, source, date, label }, index) => (
-          <article key={index}>
-            {label && <strong>{label}</strong>}
-            <p className="tw:whitespace-pre-wrap">{text}</p>
-            <small className="muted">
-              {source} · {frenchDate(date)}
-            </small>
-          </article>
-        ))}
+      {entries.map(({ id, text, origin, date, label }) => (
+        <article key={origin + id}>
+          {label && <strong>{label}</strong>}
+          <p className="tw:whitespace-pre-wrap">{text}</p>
+          <small className="muted">
+            {origins[origin]} · {frenchDate(date)}
+          </small>
+        </article>
+      ))}
     </>
   );
 }
 
 function SkillHistory() {
   const { data } = useStudent();
-  const notes = (kind: Note["kind"]) =>
-    data.notes
-      .filter((item) => item.kind === kind)
-      .map((note) => ({
-        ...note,
-        source: noteOrigins[note.origin],
-      }));
-  function entries(field: "feedback" | "feeling" | "success"): Entry[] {
-    return [
-      ...data.lessons
-        .filter((l) => l[field])
-        .map((l) => ({ text: l[field], date: l.date, source: "Mon débrief" })),
-      ...notes(field),
-    ];
-  }
-  const successes = entries("success");
-  const feelings = entries("feeling");
-  const difficulties: Entry[] = [];
-  for (const lesson of data.lessons) {
-    if (lesson.followUp?.result === "alone") {
-      const target = lesson.followUp.id;
-      const goal =
-        data.lessons.find((l) => l.id === target)?.goal ||
-        data.notes.find((n) => n.id === target)?.text;
-      if (goal)
-        successes.push({
-          text: goal,
-          label: "Réalisé seul selon toi",
-          source: "Retour sur objectif",
-          date: lesson.date,
-        });
-    }
-    if (lesson.difficulty && !lesson.skill) {
-      difficulties.push({
-        text: lesson.difficulty,
-        source: "Mon débrief",
-        date: lesson.date,
-      });
-    }
-  }
-  const open = openDifficulties(data, today());
-  for (const item of open) {
-    const note = data.notes.find((n) => n.id === item.id);
-    const lesson = data.lessons.find((l) => l.id === item.id);
-    const label = item.recurring
-      ? "Difficulté récurrente"
-      : lesson?.followUp?.result === "help" &&
-          lesson.followUp.skill === item.skill
-        ? "Avec aide"
-        : "À consolider";
-    const row = {
-      text: item.detail,
-      date: item.date,
-      source: note ? noteOrigins[note.origin] : "Mon débrief",
-    };
-    if (item.skill === "stress") {
-      if (!feelings.some((f) => f.text === row.text && f.date === row.date))
-        feelings.push(row);
-    } else difficulties.push({ ...row, label });
-  }
-  for (const note of notes("difficulty")) {
-    if (!note.skill && !open.some((item) => item.id === note.id))
-      difficulties.push(note);
-  }
-
+  const observations = drivingObservations(data, today());
   return (
     <div className="fields">
       <section className="panel stack">
@@ -105,7 +57,7 @@ function SkillHistory() {
           <Award /> Mes réussites
         </h2>
         <Observations
-          entries={successes}
+          entries={observations.success}
           empty="Tes prochaines réussites apparaîtront ici."
         />
       </section>
@@ -114,7 +66,7 @@ function SkillHistory() {
           <Route /> Mes difficultés
         </h2>
         <Observations
-          entries={difficulties}
+          entries={observations.difficulty}
           empty="Aucune difficulté à reprendre pour le moment."
         />
       </section>
@@ -123,7 +75,7 @@ function SkillHistory() {
           <Heart /> Mon ressenti
         </h2>
         <Observations
-          entries={feelings}
+          entries={observations.feeling}
           empty="Tu n’as pas encore noté ton ressenti."
         />
       </section>
@@ -133,7 +85,7 @@ function SkillHistory() {
         </h2>
         <p className="muted">Ce que tu rapportes de tes leçons.</p>
         <Observations
-          entries={entries("feedback")}
+          entries={observations.feedback}
           empty="Aucun retour renseigné."
         />
       </section>
@@ -142,9 +94,14 @@ function SkillHistory() {
 }
 
 function ChallengeHistory() {
-  const { attempts, rights, data } = useStudent();
+  const { attempts, rights, data, plan } = useStudent();
   const { first, retries, rows } = theoryHistory(attempts);
   const all = rights.fullHistory && attempts.length < 1000;
+  const [filter, setFilter] = useState("");
+  const filtered =
+    rows.length > 1 && filter
+      ? rows.filter((row) => row.correct === (filter === "correct"))
+      : rows;
   return (
     <section className="panel stack">
       <h2>Résultats des défis</h2>
@@ -185,7 +142,23 @@ function ChallengeHistory() {
               </p>
             </div>
           )}
-          {rows.map((attempt) => {
+          {rows.length > 1 && (
+            <label>
+              Filtrer les résultats
+              <select
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              >
+                <option value="">Tous</option>
+                <option value="correct">Réussis</option>
+                <option value="retry">À revoir</option>
+              </select>
+            </label>
+          )}
+          {!filtered.length && (
+            <p role="status">Aucune tentative dans cette catégorie.</p>
+          )}
+          {filtered.map((attempt) => {
             const exercise = exercises.find(
               (ex) =>
                 ex.id === attempt.exercise_id &&
@@ -219,6 +192,14 @@ function ChallengeHistory() {
                       <strong>{exercise.correction}</strong>{" "}
                       {exercise.explanation}
                     </p>
+                    {available(exercise, plan, data.profile) && (
+                      <Link
+                        href={"/app/entrainement/" + exercise.id}
+                        className="link"
+                      >
+                        Refaire ce défi
+                      </Link>
+                    )}
                   </>
                 )}
               </details>
@@ -238,8 +219,7 @@ export default function Progression({
   const { data, rights } = useStudent();
   const goal = activeGoal(data);
   const initial = data.profile.initialMinutes;
-  const sessions = data.lessons.filter((l) => l.minutes !== null);
-  const total = sessions.reduce((sum, l) => sum + (l.minutes || 0), 0);
+  const { minutes, timed } = lessonActivity(data.lessons, today());
   return (
     <>
       <h1>Mon suivi</h1>
@@ -286,17 +266,18 @@ export default function Progression({
           <SkillHistory />
           <section className="panel stack">
             <h2>Temps de conduite</h2>
+            {(initial !== null || timed > 0) && (
+              <strong>{duration((initial ?? 0) + minutes)}</strong>
+            )}
             <p>
               Déclaré à l’arrivée ·{" "}
-              {initial === null
-                ? "Non renseigné"
-                : `${(initial / 60).toLocaleString("fr-FR")} h`}
+              {initial === null ? "Non renseigné" : duration(initial)}
             </p>
             <p>
               Durées ajoutées ·{" "}
-              {sessions.length ? `${total} min` : "Aucune durée renseignée"}
+              {timed ? `${minutes} min` : "Aucune durée renseignée"}
             </p>
-            {sessions.length < data.lessons.length && (
+            {timed < data.lessons.length && (
               <small className="muted">
                 Les séances sans durée sont exclues du calcul.
               </small>
