@@ -11,6 +11,7 @@ import {
   Clapperboard,
 } from "lucide-react";
 import { ReminderProvider } from "./Reminders";
+import { StudentAnalytics } from "./WebAnalytics";
 import { Brand } from "./Brand";
 import type { bootstrap } from "@/lib/student-server";
 import {
@@ -180,10 +181,12 @@ export function StudentProvider({
   initial,
   children,
   welcome = false,
+  analyticsEnabled = false,
 }: {
   initial: Current;
   children: React.ReactNode;
   welcome?: boolean;
+  analyticsEnabled?: boolean;
 }) {
   const path = usePathname();
   const onRoad = path === "/app/progression/route";
@@ -362,6 +365,9 @@ export function StudentProvider({
     <Context.Provider
       value={{ ...current, firstLessonId, save, busy, attempt }}
     >
+      {analyticsEnabled && current.data.profile.analytics && (
+        <StudentAnalytics />
+      )}
       <div className={inChat ? "student paco-shell" : "student"}>
         {welcome ? (
           <div className="bar">

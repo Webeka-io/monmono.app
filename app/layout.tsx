@@ -1,4 +1,5 @@
 import { GuestExpiry } from "@/components/GuestExpiry";
+import { PublicAnalytics } from "@/components/WebAnalytics";
 import { authConfig } from "./auth/config";
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
@@ -27,6 +28,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <GuestExpiry />
         {children}
+        {process.env.VERCEL_ENV === "production" && <PublicAnalytics />}
       </body>
     </html>
   );

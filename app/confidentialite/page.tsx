@@ -18,6 +18,22 @@ export default function PrivacyPage() {
       <PrivacyNotice>
         <CookieControls />
       </PrivacyNotice>
+      <section className="panel stack">
+        <h2>Fréquentation du site</h2>
+        <p>
+          Mon Mono utilise Vercel Web Analytics pour compter les visites des
+          pages publiques sans cookie de mesure d’audience. Dans ton espace
+          élève, les pages vues ne sont comptées que si tu actives la mesure
+          d’usage du pilote dans tes{" "}
+          <Link href="/app/parametres">paramètres</Link>.
+        </p>
+        <p>
+          Les statistiques indiquent les pages consultées, le pays, le type
+          d’appareil et le navigateur. Nous retirons les paramètres et les
+          fragments des adresses des pages visitées. Nous n’ajoutons ni ton
+          identifiant de compte, ni tes réponses, ni tes échanges avec Paco.
+        </p>
+      </section>
       <p>
         Tu peux essayer le défi sans compte. Tu peux utiliser un pseudo à la
         place de ton prénom. Si tu as moins de 18 ans, lis cette page avec un

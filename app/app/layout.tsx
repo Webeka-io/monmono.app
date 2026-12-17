@@ -7,7 +7,14 @@ export default async function Layout({
 }) {
   const initial = await bootstrap();
   return (
-    <StudentProvider key={initial.userId} initial={initial}>
+    <StudentProvider
+      key={initial.userId}
+      initial={initial}
+      analyticsEnabled={
+        process.env.VERCEL_ENV === "production" &&
+        process.env.PILOT_ANALYTICS !== "false"
+      }
+    >
       {children}
     </StudentProvider>
   );
