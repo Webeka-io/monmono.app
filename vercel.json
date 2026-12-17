@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "buildCommand": "pnpm exec tsx scripts/monmono-release.ts && pnpm build",
+  "buildCommand": "pnpm exec tsx scripts/monmono-release.ts && if [ \"$MONMONO_STRIPE_AUDIT\" = \"readonly\" ]; then pnpm exec tsx scripts/stripe-permissions.ts; fi && pnpm build",
   "outputDirectory": null
 }

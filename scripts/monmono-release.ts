@@ -4,7 +4,8 @@
 import { authConfig } from "../app/auth/config";
 import { previewFingerprint } from "../lib/ai/preview";
 import { gatewayRoute } from "../lib/ai/gateway";
-import { billingConfig, portalConfigured } from "../lib/billing/policy";
+import { checkCommerceRelease } from "../lib/billing/commerce-release";
+import { validStripeKey, validWebhookSecret } from "../lib/billing/policy";
 
 const env = process.env;
 const config = authConfig();
@@ -38,16 +39,21 @@ if (env.VERCEL_ENV === "preview") {
         "https://rnlcflixvukjyrkcpqof.supabase.co",
     "SCOPE",
   );
-  requireRelease(
-    env.BILLING_SALES_ENABLED === "false" &&
-      env.BILLING_LIVE_AUTHORIZED === undefined &&
-      (env.MONMONO_BILLING_SCHEMA === "20261216" ||
-        env.MONMONO_BILLING_SCHEMA === "20261217130000") &&
-      env.STRIPE_MODE === "live" &&
-      portalConfigured("live", env.STRIPE_PORTAL_CONFIGURATION_ID) &&
-      billingConfig() === null,
-    "CLOSED_PORTAL",
-  );
+  const commerce = checkCommerceRelease(env);
+  if (!commerce && env.BILLING_LIVE_AUTHORIZED === "true") {
+    // Report the failing prerequisite only. Do not log inputs or errors
+    // from a payment provider. This release check never calls Stripe.
+    requireRelease(env.VERCEL === "1", "PLATFORM");
+    requireRelease(
+      validStripeKey("live", env.STRIPE_SECRET_KEY),
+      "STRIPE_API_CONFIGURATION",
+    );
+    requireRelease(
+      validWebhookSecret(env.STRIPE_WEBHOOK_SECRET),
+      "STRIPE_SIGNATURE_CONFIGURATION",
+    );
+  }
+  requireRelease(commerce !== null, "COMMERCE");
   requireRelease(
     (env.PACO_AI_MODE === "off" ||
       (env.PACO_AI_MODE === "gateway" &&
@@ -79,5 +85,11 @@ if (env.VERCEL_ENV === "preview") {
       !!env.PACO_MAKE_DATABASE_URL,
     "PAIRING",
   );
-  console.log("MONMONO_RELEASE_SALES_CLOSED_PORTAL_CONFIGURED");
+  console.log(
+    commerce === "sales"
+      ? "MONMONO_RELEASE_SALES_OPEN"
+      : commerce === "management"
+        ? "MONMONO_RELEASE_MANAGEMENT_SALES_CLOSED"
+        : "MONMONO_RELEASE_SALES_CLOSED_PORTAL_CONFIGURED",
+  );
 }

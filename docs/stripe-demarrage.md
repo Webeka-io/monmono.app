@@ -6,11 +6,11 @@ La clé API seule ne débloque pas les ventes. Commence dans le [Dashboard Strip
 
 ## 1. Choisir le bon environnement
 
-Dans Vercel, ouvre le projet du site **www.monmono.app → Settings → Environment Variables**. Choisis **Preview**, puis uniquement la branche de test. Utilise une adresse HTTPS stable pour cette branche. La version trois formules doit être déployée sur cette branche avec une **base Supabase de test séparée** et ses migrations. Ne lie jamais la base de production à une branche de test.
+Utilise le [serveur local](local.md) avec une base Supabase locale et ses migrations. Le contrôle de déploiement actuel impose en Preview Vercel `BILLING_ENABLED=false`, `BILLING_SALES_ENABLED=false` et l’absence de `STRIPE_SECRET_KEY`. Laisse cette Preview isolée.
 
-- Dans Stripe, ouvre **Développeurs → Clés API** dans le bac à sable. Enregistre la clé secrète qui commence par `sk_test_` dans `STRIPE_SECRET_KEY`. Utilise le réglage sensible de Vercel. Garde la clé `sk_live_` pour le futur lancement. La clé publique `pk_…` ne sert pas au paiement hébergé de Mon Mono.
-- Copie l’identifiant du compte du bac à sable dans `STRIPE_ACCOUNT_ID` (préfixe `acct_`). Renseigne `STRIPE_MODE=test`, `BILLING_SALES_ENABLED=false`, `BILLING_LIVE_AUTHORIZED=false`. Si les anciennes variables sont présentes, retire-les du périmètre de cette branche ou utilise `BILLING_MODE=test` et `BILLING_ENABLED=true`. Des valeurs contradictoires bloquent Stripe.
-- Utilise `APP_URL` avec l’origine exacte de la Preview, `SUPABASE_ENV=preview` et `SUPABASE_PREVIEW_PROJECT_REF` avec la référence du projet de test. Les clés Supabase doivent venir uniquement de ce projet.
+- Dans Stripe, ouvre **Développeurs → Clés API** dans le bac à sable. Enregistre exclusivement une clé `sk_test_…` dans `STRIPE_SECRET_KEY` côté serveur, dans le fichier privé `.env.local`. Le serveur refuse `rk_test_…` et les clés publiques. Les clés `rk_live_…` et `sk_live_…` sont réservées au serveur de production.
+- Copie l’identifiant du compte du bac à sable dans `STRIPE_ACCOUNT_ID` (préfixe `acct_`). Renseigne `STRIPE_MODE=test`, `BILLING_SALES_ENABLED=false`, `BILLING_LIVE_AUTHORIZED=false`. Si les anciennes variables sont présentes, retire-les de la configuration locale ou utilise `BILLING_MODE=test` et `BILLING_ENABLED=true`. Des valeurs contradictoires bloquent Stripe.
+- Utilise `APP_URL=http://127.0.0.1:3000`, `SUPABASE_ENV=local` et les paramètres de la base locale. Ne copie aucun accès de production.
 
 **Ne colle aucune clé dans un message, le dépôt, une variable NEXT_PUBLIC ou une capture.** Les secrets Stripe sont réservés au serveur. Si tu as seulement une clé réelle, récupère une clé de bac à sable pour ce test.
 
@@ -18,7 +18,7 @@ Dans Vercel, ouvre le projet du site **www.monmono.app → Settings → Environm
 
 Dans **Catalogue de produits → Ajouter un produit**, crée **Mon Mono Premium**. Choisis des prix récurrents en euros, montant fixe, taxes comprises et quantité 1. Crée les trois tarifs sur le même produit, sans essai Stripe et sans supplément. Utilise la fréquence personnalisée pour 3 et 6 mois.
 
-| Ce que tu copies dans Stripe | Nom dans Vercel |
+| Ce que tu copies dans Stripe | Variable locale |
 | --- | --- |
 | Identifiant produit `prod_…` | `STRIPE_PRODUCT_ID` |
 | Prix `price_…` à 9,99 € chaque mois | `STRIPE_PRICE_PREMIUM_1M` |
@@ -29,8 +29,9 @@ L’élève paie le total de la période. Si `STRIPE_PRICE_ID` existe déjà, il
 
 ## 3. Faire confirmer chaque paiement par Stripe
 
-1. Dans **Workbench → Webhooks → Ajouter une destination**, choisis les événements du compte de test, au format complet. Utilise l’URL HTTPS stable de la Preview suivie de `/api/billing/webhook`. Elle doit recevoir les requêtes signées de Stripe sans redirection ni écran de connexion Vercel. N’ouvre pas l’administration.
-2. Coche les événements ci-dessous. Ouvre la destination créée, révèle le **secret de signature** et enregistre-le dans `STRIPE_WEBHOOK_SECRET`. Il commence par `whsec_` et diffère de la clé API.
+1. Utilise Stripe CLI connecté au bac à sable pour transférer les événements complets du compte de test vers `http://127.0.0.1:3000/api/billing/webhook`. Vérifie que la version des événements correspond au SDK, actuellement `2026-11-18.endive`.
+2. Sélectionne les événements ci-dessous. Enregistre dans `STRIPE_WEBHOOK_SECRET` le **secret de signature** du transfert local. Il commence par `whsec_` et diffère de la clé API et du secret Webeka de production. Garde la sortie de Stripe CLI privée.
+
 | Groupe                   | Événements pris en charge                                                                                                                                          |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Checkout                 | `checkout.session.completed`, `checkout.session.async_payment_failed`, `checkout.session.async_payment_succeeded`                                                  |
@@ -44,7 +45,9 @@ L’élève paie le total de la période. Si `STRIPE_PRICE_ID` existe déjà, il
 
 ## 4. Tester avant d’encaisser
 
-Redéploie uniquement la Preview après les changements de variables. Contrôle le catalogue et le portail avec `pnpm stripe:catalogue --check` dans le même environnement de test. Active ensuite `BILLING_SALES_ENABLED=true` uniquement en Preview et redéploie cette branche. Essaie les trois durées sur des comptes de test distincts hors essai. Utilise uniquement les [moyens de paiement de test Stripe](https://docs.stripe.com/testing). Vérifie dans Stripe un seul abonnement et une livraison HTTP 2xx. Dans Mon Mono, vérifie le montant, la date de fin, la facture puis la résiliation. Un simple retour de Checkout ne suffit pas à ouvrir les droits.
+Contrôle le compte, le catalogue et le portail avec `pnpm stripe:catalogue --check` dans l’environnement de test. Cette commande utilise uniquement des GET et ne crée aucune session. Les vérifications du bac à sable ne prouvent pas les droits de la [clé restreinte de production](stripe-production.md#droits-de-la-clé-restreinte).
+
+Pour une recette de paiement en bac à sable, active `BILLING_SALES_ENABLED=true` uniquement en local et redémarre le serveur. Essaie les trois durées sur des comptes de test distincts hors essai. Utilise uniquement les [moyens de paiement de test Stripe](https://docs.stripe.com/testing). Vérifie dans Stripe un seul abonnement et une livraison HTTP 2xx. Dans Mon Mono, vérifie le montant, la date de fin, la facture puis la résiliation. Un simple retour de Checkout ne suffit pas à ouvrir les droits. Referme les ventes locales après la recette.
 
 ## 5. Conditions pour un futur lancement
 
