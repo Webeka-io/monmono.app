@@ -1,0 +1,153 @@
+# Rejouer les mesures Mon Mono
+
+## Version et environnement
+
+Le 17 décembre 2026, le répertoire d’origine était propre sur `work` à `4bae953`. Le HEAD distant pointait vers `work` à `d5f3699`. La branche de production `main` à `4bc6d014617596015535d524309481c45ca20f14` contenait 39 commits de plus que le répertoire local. C’est la révision du déploiement vérifié. Le nouveau worktree `codex/perf-monmono` en est issu. L’ancien reste intact. Voir [régions et preview](region.md).
+
+La référence exécutée est `63b68b4`, le même code avec le chronométrage serveur de test. L’outil est extérieur à la compilation de référence. Les 76 [relevés exploratoires](pilote.jsonl) ont été enregistrés avant la première modification du produit. Les autres suites tournaient aussi lors de cet essai de repérage. Les chiffres comparatifs viennent de la relecture alternée des deux versions.
+
+- Poste cloud Linux Debian 13, Xeon Platinum 8573C, quota 4 CPU, 16 Gio. Client, Next.js et Supabase sur la même machine, adresses de bouclage. Géographie du client sans effet sur ces requêtes locales. Aucun facteur de conversion vers la production.
+- Node 24.22.3, pnpm 11.25.0, versions figées de Next.js 16.5.2, React 19.3.1, Playwright 1.66.0 et Chromium système 156.0.8078.79 sans affichage. Français, Europe/Paris, animations normales. Les captures seules stabilisent les animations et masquent le curseur. Le service worker est désactivé pour isoler le cache HTTP. La suite PWA le teste séparément.
+- Profil mobile tactile 390 × 844, DPR 2, processeur ralenti ×4. Émulation CDP 4G, latence configurée 80 ms, débits descendant et montant 9 et 1,5 Mbit/s. Ordinateur 1 440 × 900, DPR 1, CPU ×1, 20 ms, 50 et 10 Mbit/s. Les valeurs sont des paramètres du navigateur. Sur la boucle locale, le TTFB du document peut être inférieur à la latence configurée. Aucun délai ajouté à Supabase.
+- Deux comptes jetables par exécution. Le compte Découverte a fini l’accueil initial, sans leçon ni tentative. Le compte Premium dispose d’un droit Stripe de test écrit en base, de 40 leçons, 40 bilans, 80 messages et 1 200 tentatives. Les deux autorisent l’aide et le journal, avec écoute sur demande et mesure produit désactivée. Aucun consentement publicitaire, aucun SDK marketing actif. Une connexion locale par mot de passe crée les sessions hors mesure. Les cookies sont réinjectés en mémoire avant la première navigation, puis les comptes supprimés en fin d’exécution.
+- Les lectures de profil, d’historique, de droits, de quota et du journal utilisent les vrais services locaux. Le navigateur modifie uniquement les indicateurs de disponibilité du chat et de l’écoute dans les lectures correspondantes. Il intercepte les écritures de chat et d’écoute avec un flux NDJSON déterministe après 120 ms et un WAV synthétique après 80 ms. L’affichage, le décodage et la lecture utilisent le code du site. La dictée n’est pas configurée. La référence en sonde la disponibilité et reçoit un 503 local. L’erreur HTTP et son écho console sont comptés séparément. Ni paiement, courriel sortant, texte ou voix vers un fournisseur, ni débit réel.
+- Un contexte neuf par paire. La première séquence part à cache HTTP vide. La seconde repasse par `about:blank` puis la même URL, avec le cache HTTP et la session conservés et un nouvel état du routeur. Les étiquettes désignent le **début de la séquence**. Un rechargement de Progression réutilise donc déjà les ressources de la visite dans les deux cas. Un média peut être partiellement en cache. Les processus sont conservés. Une première observation dans la série ne prouve aucun réveil de fonction.
+
+## Marqueurs et limites
+
+Chaque visite commence au début de la navigation du document. Une transition commence à l’horodatage du clic capturé dans la page, le retour arrière à l’appel de `history.back()`. On attend la condition ci-dessous et deux callbacks d’animation pour laisser une peinture au navigateur. Les temps de clic sont des mesures de laboratoire. L’INP terrain reste à mesurer.
+
+| Parcours | Condition observable |
+|---|---|
+| / invité ou Premium | Bouton vidéo visible, gestionnaire React attaché, libellé de connexion attendu. Le libellé invité peut déjà être correct avant le retour de la requête privée. |
+| Premier média public | Premier clic sur « Voir la vidéo », vidéo du dialogue en lecture, données disponibles et position strictement positive. |
+| /app et retour depuis Progression | Lien principal visible et interactif, absence d’alerte, lien vers le bilan daté pour le compte avec historique. |
+| Accueil → Paco | Journal de conversation présent et champ « Message » visible, éditable, sans alerte. La saisie et l’envoi suivants vérifient son fonctionnement. |
+| Premier écrit | Clic sur « Envoyer à Paco » jusqu’au paragraphe de réponse simulée visible dans le fil. |
+| Écoute | Clic sur « Écouter Paco » jusqu’à la lecture effective du WAV. Le bouton doit déjà être disponible. |
+| Paco → Progression, précédent et rechargement | Détail renseigné et ouvert avec lien de reprise, ou action interactive de premier bilan sur compte vide. |
+
+Les lectures de contrôles utilisent les propriétés hôtes de React 19 pour vérifier l’hydratation des boutons et liens déjà rendus. Revoir ces sélecteurs lors d’une mise à jour majeure. Aucun texte de message ou de page n’est stocké dans les mesures.
+
+Le délai utile s’arrête avant la fenêtre d’observation. Les chargements attendent ensuite l’événement load, les fontes et 500 ms supplémentaires. Pour les interactions, la fenêtre supplémentaire est de 100 ms. Le pilote utilisait 550 et 200 ms. Les requêtes CDP du même site commencées dans la fenêtre sont comptées avec leurs octets encodés à la fin de celle-ci, en incluant les en-têtes selon Chromium. Les transferts encore en cours, notamment la vidéo, peuvent être partiels. Les préchargements comptés séparément sont les requêtes signalées par les en-têtes de préchargement Next ou Purpose. Les octets de scripts et de styles associés font déjà partie du volume global. Les tâches longues sont mesurées à partir de 50 ms, le temps bloquant cumule leur excédent. CLS retient la fenêtre de décalages maximale hors entrée récente. Les valeurs de LCP et CLS décrivent uniquement la fenêtre de laboratoire.
+
+En local seulement, `MM_PERF=1` ajoute au proxy un identifiant aléatoire par requête et chronomètre chaque appel Supabase jusqu’aux en-têtes par `performance.now()`. La corrélation inclut les opérations lancées simultanément dans la même requête. Dans les fichiers livrés, `server[].intervals` exprime le début relatif `at` et la durée `ms` en millisecondes. Les horloges de deux requêtes ainsi recentrées ne sont pas directement comparables. `firstObserved` marque le premier groupe rencontré par route dans le fichier, pas un démarrage à froid. Aucun identifiant ne subsiste après conversion. Une validation cryptographique locale sans accès HTTP ne crée pas de ligne. Les noms inconnus sont classés `other`, dont la lecture des bilans en attente. Aucun contenu, paramètre d’URL ou secret n’est copié. Ne jamais ajouter au dépôt les journaux de processus, cookies, traces Playwright ou fichiers d’environnement.
+
+## Préparer la référence
+
+Commandes exécutées depuis le dépôt d’origine, après vérification de son origine GitHub HTTPS. Pour rejouer avec d’autres chemins, modifier les répertoires et conserver la même version des scripts pour les deux serveurs.
+
+```sh
+git status -sb
+git remote -v
+git ls-remote --symref origin HEAD refs/heads/work refs/heads/main
+git fetch origin refs/heads/work:refs/remotes/origin/work refs/heads/main:refs/remotes/origin/main
+git rev-list --left-right --count HEAD...origin/main
+git worktree add -b codex/perf-monmono /workspace/perf origin/main
+cd /workspace/perf
+export XDG_DATA_HOME=/workspace/work/data XDG_CACHE_HOME=/workspace/work/cache
+export NEXT_TELEMETRY_DISABLED=1
+unset ELEVENLABS_API_KEY PACO_OPENAI_API_KEY SUPABASE_ACCESS_TOKEN VERCEL_TOKEN
+pnpm install --frozen-lockfile
+```
+
+Le premier essai sans les variables XDG a échoué car le répertoire utilisateur de pnpm était indisponible. Le second a utilisé le magasin privé du poste de test. Au rejeu, se placer sur la branche livrée dans le worktree candidat au lieu de recréer la branche. Suivre [l’installation locale](../local.md) sur une pile de test isolée. La pile Docker locale était déjà démarrée et vide de comptes et de profils. Ne jamais lier à un projet distant.
+
+```sh
+export PATH=/workspace/.monmono-tools/node_modules/.bin:$PATH
+export SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io
+supabase migration list --local
+node scripts/local-env.mjs
+supabase migration up --local
+node --env-file=.env.local scripts/local-check.mjs
+git worktree add --detach /workspace/work/ref 63b68b4
+cp .env.local /workspace/work/ref/
+cd /workspace/work/ref
+pnpm install --frozen-lockfile --offline
+pnpm build
+MM_PERF=1 pnpm start --hostname 127.0.0.1 > ../ref-start 2>&1
+```
+
+L’environnement de test de la CLI Supabase 2.122.1 utilisait `HOME=/workspace/work/infra`. PostgreSQL sur 54322, Auth et PostgREST sur 54321, Mailpit sur 54324. Vérification des 28 migrations et d’un échange PKCE complet, sans livraison externe. Les scénarios Stripe, Studio et voix lancent leurs propres doubles. L’authentification par courriel et certaines suites imposent le port 3000, même si `MM_LOCAL_PORT=3011` est compris par Playwright.
+
+## Vérifications et candidats intermédiaires
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm integration
+pnpm e2e --workers=3
+# Depuis le répertoire des scripts du candidat, contre la référence sur 3000
+pnpm bench --runs 1 --out ../work/initial --shots
+pnpm exec tsx --test tests/{pwa,activity-video,marketing,web-analytics}.test.ts
+pnpm exec tsx --test tests/student-bootstrap.test.ts
+pnpm exec tsx --env-file=.env.local --test tests/student-history.integration.ts
+pnpm exec tsx --test tests/navigation-reads.test.ts
+pnpm exec tsx --test tests/performance-metrics.test.ts
+```
+
+Les répertoires intermédiaires ont chacun reçu le fichier local ignoré et l’installation gelée hors ligne. Le lot public et le lot élève ont ensuite été compilés séparément. Pour chaque séquence, exécuter le serveur et les tests dans des terminaux distincts avec les mêmes variables.
+
+```sh
+git worktree add --detach /workspace/work/public aa062d5
+git worktree add --detach /workspace/work/student 87f4da6
+# Dans public
+export APP_URL=http://127.0.0.1:3011 MM_LOCAL_PORT=3011
+pnpm build
+MM_PERF=1 pnpm start --hostname 127.0.0.1 -p 3011
+pnpm e2e e2e/landing-cache.spec.ts e2e/public.spec.ts
+pnpm bench --url http://127.0.0.1:3011 --scenario guest,connected --runs 1 --out ../c-quick --label C --shots
+# Dans student
+unset MM_LOCAL_PORT
+export APP_URL=http://127.0.0.1:3012
+pnpm build
+MM_PERF=1 pnpm start --hostname 127.0.0.1 -p 3012
+pnpm bench --url http://127.0.0.1:3012 --scenario heavy,fresh --profile mobile --runs 1 --out ../b-quick --label B
+```
+
+## Suivi terrain désactivé
+
+Le projet garde ses pages vues Vercel et ses règles de consentement. L’adaptateur facultatif reste absent du parcours normal. Aucun collecteur de performance n’est autorisé. Après autorisation, compiler avec `NEXT_PUBLIC_MM_PERFORMANCE=true` et `NEXT_PUBLIC_MM_PERFORMANCE_VERSION` égal au SHA court en minuscules, de 7 à 12 caractères hexadécimaux. Le composant reste soumis aux conditions de production, au consentement du profil et à `PILOT_ANALYTICS` pour l’espace privé, ainsi qu’à une autorisation vérifiée sur l’accueil public. L’événement DOM local `mm:performance` à la mise en arrière-plan ne contient que des effectifs agrégés par version, format d’écran (mobile jusqu’à 800 px), route dans une liste fixe, métrique et valeur arrondie. Ni URL complète, ni contenu, ni identifiant. Aucune transmission réseau. Laisser le drapeau absent ou faux pour désactiver le module au prochain build.
+
+Pour une étude future, brancher seulement un collecteur approuvé sur cet événement. Comparer deux semaines entières avant et après stabilisation avec jours, pays de desserte, mix d’appareils, campagnes et critères de consentement comparables. Écarter les déploiements partiels. Séparer chaque version, route et format, publier N et le taux de données manquantes. Cumuler les effectifs par valeur croissante et prendre la première classe atteignant ⌈0,75 N⌉. Vérifier la dispersion, les erreurs, le CLS et l’INP réel séparément des délais de navigation. Ne pas combiner des p75 calculés sur des populations différentes.
+
+## Contrôles ciblés et essais écartés
+
+Les [relevés par lot](essais/) sont des vérifications de fonctionnement à un passage, sous charge variable. Le tableau final repose sur des séries distinctes. Les builds publics et privés ont chacun utilisé `pnpm build`, puis `pnpm start`.
+
+- **C, `aa062d5`**. Les dix contrôles publics ont réussi sous Chromium et sous WebKit après correction du répertoire temporaire de lecture. Les 12 mesures sont dans `public.jsonl`. Premier chargement invité mobile de 1 071 146 à 666 256 octets. L’image du premier écran invité est identique pixel par pixel aux deux tailles.
+- **B, `87f4da6` avec `5d1f8f1`**. Les 32 étapes dans `eleve.jsonl` atteignent leur marqueur. Onze signaux HTTP ou console sur six lignes dans le contexte sans transcription. Aucun GET du journal sur les quatre ouvertures directes, contre un ou deux. Le document Premium avec historique passe de 33 849 à 8 049 octets et le neuf de 5 934 à 6 264. La médiane ne peut être estimée de manière fiable sur cet essai. La session seule a pris 126,6 ms au lieu de 13,4 ms pour le Premium à chaud sous charge. L’ouverture à froid a pris 8 946 ms au lieu de 4 502. La série alternée sert à trancher.
+- **D, `a6f216f`**. Sur les quatre séquences mobiles de `avant-mobile.jsonl` et `navigation-mobile.jsonl`, les lectures privées des deux onglets commencent à la navigation. Sur ordinateur, le préchargement systématique des deux onglets transfère 257 159 octets de JS sur l’accueil neuf dans `navigation-ordinateur.jsonl`. Ce coût a motivé `d7d0b6f`. L’accueil attend désormais un survol ou un focus. Depuis Paco, Progression peut aussi se préparer après 150 ms. Sur réseau réduit ou en économie de données, le code des onglets attend le clic. Le navigateur doit exposer ces informations pour que la détection fonctionne.
+- La première version des tests de navigation signalait le POST de fond de `ReminderProvider`, déjà présent sans préchargement. Le contrôle vérifie désormais la commande de rappel (`read` ou `reconcile`, une au plus), l’absence des autres POST, les API privées avant le clic, le nombre de lectures après le clic et la présence du texte saisi. Le test d’authentification distingue une indisponibilité du service (503) d’un départ du compte (403). La durée de conservation en mémoire des lectures au clic est bornée à huit secondes, sans réutilisation après consommation ni entre comptes.
+
+```sh
+# Référence, second processus conservé sur 3013
+cd /workspace/work/ref
+APP_URL=http://127.0.0.1:3013 MM_PERF=1 pnpm start --hostname 127.0.0.1 -p 3013 > ../ab-ref 2>&1
+# Premier candidat D, compilé depuis /workspace/perf
+APP_URL=http://127.0.0.1:3014 MM_PERF=1 pnpm start --hostname 127.0.0.1 -p 3014
+APP_URL=http://127.0.0.1:3011 MM_LOCAL_PORT=3011 MM_PERF=1 pnpm start --hostname 127.0.0.1 -p 3011
+APP_URL=http://127.0.0.1:3011 MM_LOCAL_PORT=3011 pnpm e2e e2e/performance.spec.ts e2e/landing-cache.spec.ts
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3014 --runs 1 --out ../work/quick --profile mobile --paired --shots
+pnpm bench --url http://127.0.0.1:3014 --runs 1 --out ../work/desktopQuick --profile desktop --label D --scenario fresh
+```
+
+Le contrôle de l’historique mobile a été pérennisé dans `scripts/perf/history.mjs`. Deux comptes sont utilisés dans un seul contexte Chromium tactile. Pour 1 002 tentatives à la même date, on attend 1 000 résultats sans totaux, puis les deux dernières lignes, les totaux complets et 501 réponses correctes au filtrage. Après retrait des droits, on vérifie la dernière tentative seule et le refus HTTP 403. Sur l’autre compte, une correction de bilan doit être visible après retour puis rechargement. Aucune erreur de page ou console admise.
+
+## Série finale
+
+Produit candidat `3b7c324`, banc `1527d52`. Le serveur de référence occupe 3013. Le candidat remplace le processus de référence sur 3000 après les tests initiaux. Lancer les commandes du serveur et des contrôles dans des terminaux distincts depuis `/workspace/perf`. Garder les variables XDG précédentes. Rétablir `.env.local` sans surcharge des ports. L’adresse de boucle locale est obligatoire, y compris pour les comptes synthétiques.
+
+```sh
+unset MM_LOCAL_PORT APP_URL
+pnpm build
+MM_PERF=1 pnpm start --hostname 127.0.0.1 > ../work/after-start 2>&1
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm integration
+pnpm e2e e2e/performance.spec.ts --output=test-results/smoke-d2
+pnpm e2e --workers=3
+pnpm exec tsx --env-file=.env.local scripts/perf/history.mjs
+```
