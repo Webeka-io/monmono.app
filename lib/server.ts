@@ -84,13 +84,20 @@ export async function sessionClient(writable = false) {
 
 // React only memoizes within a Server Component render. The page and its
 // layout share a verified session. Handlers still verify on every request.
-export const identity = cache(async function identity() {
+export const identity = cache(async function identity(reportOutage = false) {
   if (!configured()) return null;
   const db = await sessionClient();
   const {
     data: { user },
     error,
   } = await db.auth.getUser();
+  // A background status check must not mistake an Auth outage for logout.
+  if (
+    reportOutage &&
+    error &&
+    (!error.status || error.status >= 500 || error.status === 429)
+  )
+    throw Error("AUTH_UNAVAILABLE");
   if (error || !user?.email || !user.email_confirmed_at) return null;
   return {
     userId: user.id,

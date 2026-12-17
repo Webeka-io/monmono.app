@@ -14,7 +14,9 @@ export async function POST(req: Request) {
     req,
     z.strictObject({ local: z.literal(true).optional() }),
     256,
-  );
+    { reportAuthOutage: true },
+  ).catch(() => undefined);
+  if (me === undefined) return reply({}, 503);
   if (!me) return reply({}, 403);
   const { userId } = me;
   if (!(await limitBilling(userId, "status"))) return reply({}, 429);
@@ -51,7 +53,7 @@ export async function POST(req: Request) {
       }
     }
     const [{ billing, plan }, intent] = await Promise.all([
-      studentAccess(userId),
+      studentAccess(me),
       currentIntent(userId),
     ]);
     return reply({

@@ -13,9 +13,10 @@ export async function post<T extends z.ZodType>(
   req: Request,
   schema: T,
   max = 16384,
+  options?: { reportAuthOutage: boolean },
 ) {
   if (!sameOrigin(req)) return null;
-  const me = await identity();
+  const me = await identity(options?.reportAuthOutage);
   if (!me || req.headers.get("x-student") !== me.userId) return null;
   if (
     !req.headers.get("content-type")?.startsWith("application/json") ||

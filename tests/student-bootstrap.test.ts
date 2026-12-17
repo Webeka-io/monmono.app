@@ -104,3 +104,25 @@ test("Accueil · l’échec des droits ne masque pas l’onboarding, ni l’erre
   fail.add("exercise_attempts");
   await assert.rejects(bootstrap(), /ATTEMPTS_READ/);
 });
+
+test("Une panne Auth sur le contrôle de session ne signale pas une déconnexion", async (t) => {
+  const { calls } = fixture(t);
+  const { POST } = await import("@/app/api/billing/status/route");
+  t.mock.method(globalThis, "fetch", async () => {
+    calls.push("outage");
+    return Response.json({}, { status: 500 });
+  });
+  const result = await POST(
+    new Request("http://127.0.0.1:3000/api/billing/status", {
+      method: "POST",
+      headers: {
+        origin: "http://127.0.0.1:3000",
+        "content-type": "application/json",
+        "x-student": "test",
+      },
+      body: JSON.stringify({ local: true }),
+    }),
+  );
+  assert.equal(result.status, 503);
+  assert.deepEqual(calls, ["outage"]);
+});
