@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { admin } from "./helpers";
+import { admin, localOrigin } from "./helpers";
 import { randomUUID } from "node:crypto";
 import { emptyData, today } from "../lib/model";
 test("Deux comptes sur le même navigateur, export, correction, oubli et suppression", async ({
@@ -8,7 +8,7 @@ test("Deux comptes sur le même navigateur, export, correction, oubli et suppres
   const db = admin();
   const created = new Set<string>();
   const password = randomUUID();
-  const origin = "http://127.0.0.1:3000";
+  const origin = localOrigin;
   async function login(name: string) {
     const email = randomUUID() + "@example.com";
     const {

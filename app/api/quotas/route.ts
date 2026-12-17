@@ -1,3 +1,4 @@
+import { replyBalance, replyConfigured } from "@/lib/voice-offer";
 import { quotasOffline } from "@/lib/billing/policy";
 import { availability } from "@/lib/ai/costs";
 import { quotaSummary } from "@/lib/access";
@@ -12,13 +13,22 @@ export function GET(req: Request) {
     if (req.headers.get("x-student") !== userId || new URL(req.url).search)
       return failure("Vérifie ton compte.", 403);
     if (quotasOffline()) return json({ available: false });
-    const [summary, budget] = await Promise.all([
+    const includeReplies = req.headers.get("x-paco-replies") === "1";
+    const [summary, budget, replies] = await Promise.all([
       quotaSummary(account),
       availability(),
+      includeReplies
+        ? Promise.all([
+            replyBalance(userId),
+            replyConfigured(userId).catch(() => false),
+          ])
+            .then(([balance, configured]) => ({ ...balance, configured }))
+            .catch(() => null)
+        : undefined,
     ]);
     summary.chat.configured = budget.text && !!gatewaySettings("chat");
     summary.analysis.configured = budget.text && !!gatewaySettings("analysis");
     summary.transcribe.configured = budget.audio && !!audioConfig();
-    return json(summary);
+    return json({ ...summary, replies });
   });
 }

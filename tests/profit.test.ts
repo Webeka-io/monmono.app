@@ -92,7 +92,7 @@ test("Rentabilité · taux limites, populations indépendantes, durée minimale 
       false,
     );
 });
-test("Rentabilité · épuisement des quotas, tarif absent, essais à vie et plafonds séparés", () => {
+test("Rentabilité · épuisement des quotas, tarif absent, crédits à vie et plafonds séparés", () => {
   const row = { ...reference, newFree: 25 };
   const unknown = exhaustion(row);
   assert.equal(unknown.total, null);
@@ -169,6 +169,10 @@ const metric = (rows: ReturnType<typeof report>, key: string) =>
   rows.lines.find((line) => line.key === key)!.amount;
 test("Rentabilité · aucune acquisition fictive, aucun frais inconnu remplacé par le simulateur", () => {
   const empty = report({ invoices: [], expenses: [], ai: [] }, month);
+  assert.equal(
+    empty.lines.find((line) => line.key === "free")!.label,
+    "IA Freemium",
+  );
   assert.equal(empty.acquisition.cac, null);
   assert.equal(empty.acquisition.metaCac, null);
   assert.equal(empty.mrr, 0);
@@ -324,7 +328,7 @@ test("Rentabilité · paiement initial unique, renouvellement, retour payant, ac
   assert.equal(row.scheduledMrr, row.mrr! / 2);
   assert.equal(row.cohorts.length, 2);
 });
-test("Rentabilité · coûts réels révisés, pilote payant, essais et Studio facturés une seule fois", () => {
+test("Rentabilité · coûts réels révisés, pilote payant, anciens essais et Studio facturés une seule fois", () => {
   const fee = {
     ...fixed,
     id: "studio",
@@ -350,6 +354,7 @@ test("Rentabilité · coûts réels révisés, pilote payant, essais et Studio f
           id: "trial",
           account: "trial",
           plan: "free",
+          tier: "trial",
           units: 4,
           capped: false,
         },
@@ -359,6 +364,10 @@ test("Rentabilité · coûts réels révisés, pilote payant, essais et Studio f
   );
   assert.equal(metric(row, "studio"), 1_000_000);
   assert.equal(metric(row, "free"), 100000);
+  assert.match(
+    row.lines.find((line) => line.key === "free")!.label,
+    /anciens essais/,
+  );
   assert.equal(metric(row, "pilot"), 200000);
   assert.equal(metric(row, "premium"), 200000);
   assert.equal(row.usage[0].p95, 4);
@@ -369,10 +378,9 @@ test("Rentabilité · coûts réels révisés, pilote payant, essais et Studio f
   assert.equal(row.offers[0].margin, 7650000);
 });
 
-test("Rentabilité · surcharges serveur, durée d’essai, retour au gratuit et voix cumulée", async () => {
+test("Rentabilité · les nouveaux comptes utilisent les quotas Freemium dès le premier jour", async () => {
   const { quotaRules } = await import("@/lib/billing/quotas");
   const rates = {
-    trialOpen: true,
     quotas: {
       free: quotaRules("free", { PACO_V2_FREE_CHAT_DAY: "0" }),
       premium: quotaRules("premium", { PACO_V2_PREMIUM_CHAT_DAY: "5" }),
@@ -389,10 +397,23 @@ test("Rentabilité · surcharges serveur, durée d’essai, retour au gratuit et
     rates,
   ).counts;
   assert.deepEqual(counts, {
-    chat: 155 + 40,
-    analysis: 64,
-    audio: 61,
+    chat: 155,
+    analysis: 34,
+    audio: 31,
     voice: 22,
+  });
+  const free = { ...reference, mode: "independent" as const, free: 1, paid: 0 };
+  assert.deepEqual(exhaustion({ ...free, newFree: 1 }).counts, {
+    chat: 30,
+    analysis: 2,
+    audio: 1,
+    voice: 2,
+  });
+  assert.deepEqual(exhaustion({ ...free, newFree: 0 }).counts, {
+    chat: 30,
+    analysis: 2,
+    audio: 0,
+    voice: 0,
   });
   assert.equal(
     exhaustion(reference, {

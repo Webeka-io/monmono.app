@@ -1,26 +1,28 @@
 import { noSource } from "../ai/safety";
 import { fold } from "../ai/stop";
-import { validReply } from "./answer";
+import { safeReplyContent } from "./answer";
 import { voiceGuard } from "./guard";
 
 type Settings = Record<string, string | undefined>;
-const percent = (raw: string | undefined, fallback: number) =>
-  raw === undefined
-    ? fallback
-    : /^(?:100|[1-9]?\d)$/.test(raw)
-      ? Number(raw)
-      : 0;
+export const replyModel = "elevenlabs/eleven-v4";
+export const maxReplyCharacters = 300;
 
-// The defaults are percentages, not probabilities rounded at each request.
-// Postgres samples only after locking the account and checking today's decision.
+// The exact same NFC string is priced, counted, checked and sent. UTF-8 bytes
+// and JavaScript UTF-16 code units would disagree with Postgres char_length.
+export const normalizeReply = (text: string) => text.trim().normalize("NFC");
+export const replyCharacters = (text: string) =>
+  [...normalizeReply(text)].length;
+
 export function replySettings(env: Settings = process.env) {
   const cents = env.PACO_REPLY_MONTHLY_CENTS;
+  const raw = env.PACO_REPLY_TEXT_THRESHOLD;
   return {
-    first: percent(env.PACO_REPLY_FIRST_PERCENT, 80),
-    vocal: percent(env.PACO_REPLY_VOCAL_PERCENT, 50),
-    written: percent(env.PACO_REPLY_WRITTEN_PERCENT, 25),
+    threshold:
+      raw && /^[1-9]\d{0,2}$/.test(raw) && Number(raw) < maxReplyCharacters
+        ? Number(raw)
+        : 80,
     monthly: cents && /^[1-9]\d{0,7}$/.test(cents) ? Number(cents) * 10000 : 0,
-    verified: env.PACO_REPLY_TIMBRE_VERIFIED === "true",
+    verified: env.PACO_REPLY_V4_TIMBRE_VERIFIED === "true",
   };
 }
 
@@ -42,15 +44,28 @@ export function coachingTurn(question: string, answer: string) {
   );
 }
 
-// Refuse the whole message. Never clip a sentence or ask a model to rewrite it.
-export function speakable(answer: string, automatic: boolean, question = "") {
+// Only complete, safe, pronounceable messages. In particular square brackets
+// are instructions to Eleven v4 and must never reach the provider.
+export function speakable(
+  answer: string,
+  automatic: boolean,
+  question = "",
+  threshold = replySettings().threshold,
+) {
+  const text = normalizeReply(answer);
+  const characters = replyCharacters(text);
   return (
-    answer.length <= 200 &&
-    /[.!?]$/u.test(answer) &&
-    !/[\n•*#\[\]{}]|(?:^|\s)[–—-]\s/u.test(answer) &&
-    !/violence|accident|urgence|panique|danger|trauma|suicid|source|consulte|juridique|blessure|victime|depress|harcele|maltrait/.test(
-      fold(answer + " " + question),
+    characters > threshold &&
+    characters <= maxReplyCharacters &&
+    /[.!?]$/u.test(text) &&
+    !/^[^.!?]+\?$/u.test(text) &&
+    !/[\n•*#\[\]{}]|(?:^|\s)[–—-]\s/u.test(text.normalize("NFKC")) &&
+    !/violence|accident|urgence|panique|danger|trauma|suicid|source|consulte|juridique|blessure|victime|depress|harcele|maltrait|mot de passe|donnees personnelles|cle api|secret|stationne en securite|erreur technique|indisponible/.test(
+      fold(text + " " + question),
     ) &&
-    validReply(answer, automatic)
+    !/(?:^|\s)(?:https?|www)\b|\p{L}+\.\p{L}{2,}\b|\p{Extended_Pictographic}/iu.test(
+      text,
+    ) &&
+    safeReplyContent(text, automatic)
   );
 }

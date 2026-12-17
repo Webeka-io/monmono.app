@@ -31,6 +31,7 @@ const tasks = {
     "SPEECH",
     "speech",
   ],
+  reply: ["PACO_REPLY_MODEL", "elevenlabs/eleven-v4", "REPLY_V4", "speech"],
   studio: ["PACO_STUDIO_MODEL", "openai/gpt-6.3-astra", "STUDIO", "language"],
   studioSearch: [
     "PACO_STUDIO_MODEL",
@@ -228,7 +229,7 @@ export function gatewayRoute(
       "policy",
     );
   if (
-    (task === "speech" || task === "alignment") &&
+    (task === "speech" || task === "reply" || task === "alignment") &&
     (env.PACO_GATEWAY_PRIVATE_VOICE_ID !==
       voice.conversation_config.tts.voice_id ||
       env.PACO_GATEWAY_VOICE_RIGHTS_VERIFIED !== "true")

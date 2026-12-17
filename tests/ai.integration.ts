@@ -81,7 +81,7 @@ test("API IA, Supabase et Next locaux, contrôles et indisponibilité sans prest
       conversationId: userId,
       messages: [],
       configured: false,
-      voiceId: null,
+      voices: {},
     });
     const turn = {
       id: randomUUID(),
@@ -190,7 +190,7 @@ test("API IA, Supabase et Next locaux, contrôles et indisponibilité sans prest
     assert.equal(conflict.status, 409);
     assert.equal((await conflict.json()).code, "mismatch");
     const after = await (await request("chat")).json();
-    assert.equal(after.voiceId, null);
+    assert.deepEqual(after.voices, {});
     assert.equal(
       (await (await request("quotas")).json()).chat.remaining,
       quota.chat.remaining,
@@ -321,7 +321,12 @@ test("API IA, Supabase et Next locaux, contrôles et indisponibilité sans prest
     assert.deepEqual(exported.paco_days, [{ ...updated, user_id: userId }]);
     assert.equal(exported.paco_preferences[0].journal, true);
     assert.equal(exported.paco_preferences[0].user_id, userId);
-    assert.equal(exported.paco_reply_decisions.length, 1);
+    assert.deepEqual(
+      exported.paco_reply_decisions
+        .map((row: { turn_id: string }) => row.turn_id)
+        .sort(),
+      [turn.id, lesson.id].sort(),
+    );
     for (const entry of exported.paco_reply_decisions) {
       assert.equal(entry.user_id, userId);
       assert.equal(entry.offered, false);

@@ -19,7 +19,7 @@ test("Le lien élève survit à la reconnexion, les anciens raccourcis restent a
       page.getByRole("textbox", { name: "Message", exact: true }),
     ).toBeEditable();
     await page.goto("/app/progression/route");
-    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
     await page.goto("/app/preparation");
     await expect(page).toHaveURL(/\/app\/paco\?intent=preparer$/);
     await page.goto("/app/suivi");
@@ -39,14 +39,14 @@ test("Un favori Défis ouvre Mes bilans même après reconnexion", async ({
       await page.goto("/app/progression?vue=defis");
       await expect(page).toHaveURL(/\/connexion\?next=/);
       expect(new URL(page.url()).searchParams.get("next")).toBe(
-        "/app/progression",
+        "/app/progression?tab=progression",
       );
       await page.getByLabel("Adresse e-mail").fill(login.email);
       await page
         .getByLabel("Mot de passe", { exact: true })
         .fill(login.password);
       await page.getByRole("button", { name: "Me connecter" }).click();
-      await expect(page).toHaveURL(/\/app\/progression$/);
+      await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
       await expect(
         page.getByRole("heading", { name: "Mes bilans" }),
       ).toBeVisible();
@@ -97,7 +97,7 @@ test("Désactiver les bilans efface les faits avec confirmation et conserve les 
     expect((await journal()).days).toHaveLength(0);
     await page.goto("/app");
     await expect(
-      page.getByRole("link", { name: "Raconter ma leçon" }),
+      page.getByRole("link", { name: "Parler à Paco" }),
     ).toBeVisible();
   });
 });

@@ -14,6 +14,8 @@ test("Lecture au clic seulement, à usage unique et liée à un seul élève", a
   const urls: string[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
     assert.equal(new Headers(init.headers).get("x-student"), "A");
+    // Only the account settings request the additional voice balances.
+    assert.equal(new Headers(init.headers).has("x-paco-replies"), false);
     assert.equal(init.cache, "no-store");
     assert.equal(init.method, undefined);
     urls.push(url);

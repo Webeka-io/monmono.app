@@ -1,6 +1,15 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
-import { admin } from "../server";
+import { admin, readData } from "../server";
+import {
+  goalHistory,
+  isRetraction,
+  retractUndated,
+  type GoalEdit,
+  type GoalEvent,
+} from "./goals";
+import { getPlan, permissions } from "../access";
+import type { Data } from "../model";
 import type { Account } from "../ai/server";
 import type { Json } from "../database.types";
 import {
@@ -94,7 +103,30 @@ function delta(before: Day[], after: Day[]) {
             ?.facts.some((item) => isDeepStrictEqual(item, f)),
       ),
     );
-  return { put, remove, invalidate };
+  // Pure date corrections preserve the gesture and the student’s account.
+  // Never reuse a previous proposal for a rewritten observation.
+  const moved = put.flatMap((day) =>
+    day.facts.flatMap((fact) => {
+      if (!fact.replaces || !fact.turn) return [];
+      const source = before.find(
+        (d) =>
+          d.date !== day.date &&
+          d.facts.some(
+            (f) =>
+              f.turn === fact.replaces &&
+              f.gesture === fact.gesture &&
+              f.result === fact.result &&
+              f.help === fact.help &&
+              f.context === fact.context &&
+              f.feeling === fact.feeling &&
+              f.session === fact.session &&
+              f.objectiveId === fact.objectiveId,
+          ),
+      );
+      return source ? [fact.replaces] : [];
+    }),
+  );
+  return { put, remove, invalidate, moved };
 }
 
 export async function pending({ db, userId }: Account, retry = false) {
@@ -129,7 +161,7 @@ export async function processJournal(account: Account, current?: string) {
         .single();
       if (row.error) throw Error("journal_source");
       const message: JournalMessage = { ...row.data, text: row.data.content };
-      if (dateResponse(message.text)) {
+      if (dateResponse(message.text) || isRetraction(message.text)) {
         const prior = db
           .from("messages")
           .select("id,revision,content,created_at")
@@ -154,7 +186,8 @@ export async function processJournal(account: Account, current?: string) {
       );
       if (named.length)
         days.push(...(await readDays(account, { dates: named, limit: 16 })));
-      let next = reconcile(days, message);
+      const retract = retractUndated(message, days);
+      let next = retract ? days : reconcile(days, message);
       // A retrospective account may refer to a day outside the recent window.
       // Load every destination before merging. Never replace an unseen day.
       const dates = next
@@ -167,20 +200,25 @@ export async function processJournal(account: Account, current?: string) {
           next = reconcile(days, message);
         }
       }
-      const question = clarify(days, message);
+      const question = retract ? null : clarify(days, message);
       const change = delta(days, next);
+      if (retract) change.invalidate = true;
       for (const day of change.put)
         for (const fact of day.facts) {
           if (fact.turn === job.id && !excerptFits(fact.excerpt, message.text))
             throw Error("journal_quote");
         }
       if (
-        (await apply(userId, "process", { ...key, ...change })) &&
+        (await apply(userId, "process", {
+          ...key,
+          ...change,
+          ...(retract && { retract }),
+        })) &&
         job.id === current
       )
         return {
           question,
-          changed: !!change.put.length || !!change.remove.length,
+          changed: !!retract || !!change.put.length || !!change.remove.length,
           removed: change.invalidate,
           day: change.put.find((d) => d.facts.some((f) => f.turn === job.id)),
         };
@@ -214,4 +252,83 @@ export async function editDay(
     version,
     ...delta(before, after),
   });
+}
+
+// Use owner-scoped reads even though publishing a decision needs the service
+// role. Keyset paging keeps historical outcomes beyond PostgREST’s page size.
+export async function readGoals(
+  account: Account,
+  data: Data,
+  prefs?: Awaited<ReturnType<typeof preferences>>,
+) {
+  const { journal, epoch } = prefs ?? (await preferences(account));
+  const events: GoalEvent[] = [];
+  if (journal && data.profile.ai) {
+    for (;;) {
+      const first = events.at(-1)?.id ?? 0;
+      const { data: page, error } = await account.db
+        .from("paco_goal_events")
+        .select("*")
+        .eq("user_id", account.userId)
+        .gt("id", first)
+        .order("id")
+        .limit(500);
+      if (error) throw Error("goals_read");
+      events.push(...page);
+      if (page.length < 500) break;
+    }
+  }
+  const date = events.find((e) => e.legacy)?.lesson_date;
+  const legacy = date
+    ? (await readDays(account, { dates: [date] }))[0]
+    : undefined;
+  return goalHistory(data, events, epoch, legacy);
+}
+
+// Keep the detailed legacy lesson history behind its original entitlement.
+// Owners still see their current priority and Paco’s journal suggestions.
+export async function visibleGoals(
+  account: Account,
+  data: Data,
+  prefs: Awaited<ReturnType<typeof preferences>>,
+) {
+  const goals = await readGoals(account, data, prefs);
+  if (
+    !goals.some((g) => !g.turn && !g.active) ||
+    permissions(await getPlan(account.userId)).fullHistory
+  )
+    return goals;
+  return goals.filter((g) => g.active || g.turn !== null);
+}
+
+export async function editGoal(account: Account, input: GoalEdit) {
+  const { userId, db } = account;
+  const prefs = await preferences(account);
+  if (!prefs.journal || prefs.epoch !== input.version) return false;
+  const { data, revision } = await readData(userId, db);
+  const record = (await visibleGoals(account, data, prefs)).find(
+    (g) => g.id === input.goalId,
+  );
+  if (
+    !record ||
+    (input.action === "missed" && (!record.active || record.missed))
+  )
+    return false;
+  const event =
+    input.action === "missed"
+      ? { target: record.id, outcome: "missed" }
+      : {
+          target: record.id,
+          goalId: record.id,
+          goal: input.goal,
+          criterion: input.criterion,
+          chosen: true,
+        };
+  const { data: ok, error } = await admin().rpc("paco_goal_action", {
+    p_user: userId,
+    p_action: "edit",
+    p_input: { event, epoch: prefs.epoch, revision },
+  });
+  if (error) throw Error("goal_write");
+  return ok;
 }

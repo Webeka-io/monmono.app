@@ -1,8 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Brand } from "@/components/Brand";
-import { PremiumTrial } from "@/components/PremiumTrial";
-import { trialOpen } from "@/lib/billing/trial";
 import { configured } from "@/lib/server";
 import { internalPath } from "./config";
 import AuthForm, { type Mode } from "./AuthForm";
@@ -77,11 +75,9 @@ export default function AuthScreen({
               )}
               {mode === "signup" && (
                 <p>
-                  {trialOpen() ? (
-                    <PremiumTrial />
-                  ) : (
-                    "Retrouve tes défis et prépare tes prochaines leçons avec Paco."
-                  )}
+                  Ton compte est gratuit, sans carte bancaire et sans limite de
+                  durée. Retrouve tes défis et ton dernier objectif. Les
+                  échanges avec Paco sont limités.
                 </p>
               )}
               {mode === "forgot" && (

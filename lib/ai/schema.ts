@@ -8,7 +8,10 @@ export const chatInput = z.strictObject({
   conversationId: uuid,
   vocal: z.boolean().optional(),
   localOnly: z.literal(true).optional(),
-  intent: z.enum(["raconter", "preparer", "commencer", "revoir"]).optional(),
+  intent: z
+    .enum(["raconter", "preparer", "commencer", "revoir", "bilan"])
+    .optional(),
+  goalId: uuid.optional(),
   date: z.iso.date().optional(),
   id: uuid,
   text: z.string().trim().min(1).max(1200),

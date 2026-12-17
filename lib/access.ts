@@ -25,7 +25,6 @@ import {
 import { closeCustomer } from "./billing/stripe";
 import { reserveCheckout, releaseCheckout } from "./billing/sync";
 import type { Membership } from "./billing/offer";
-import { canTryPremium, trialOpen, trialUntil } from "./billing/trial";
 export {
   AccessError,
   canPractice,
@@ -33,8 +32,10 @@ export {
   type Plan,
 } from "./billing/policy";
 
-async function entitlement(userId: string) {
-  const db = await sessionClient();
+type Student = string | VerifiedAccount;
+async function entitlement(student: Student) {
+  const userId = typeof student === "string" ? student : student.userId;
+  const db = typeof student === "string" ? await sessionClient() : student.db;
   const common =
     "pilot,customer_id,subscription_id,status,current_period_end,cancel_at,cancel_at_period_end,stripe_mode,paid_from,paid_until,invoice_id" as const;
   const rights = db.from("entitlements");
@@ -48,60 +49,55 @@ async function entitlement(userId: string) {
         503,
         "Tes droits sont temporairement indisponibles.",
       );
-    return data ? { ...data, billing_anchor: null, offer_code: null } : null;
+    if (data) return { ...data, billing_anchor: null, offer_code: null };
+  } else {
+    const { data, error } = await rights
+      .select(`${common},billing_anchor,offer_code`)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error)
+      throw new AccessError(
+        503,
+        "Tes droits sont temporairement indisponibles.",
+      );
+    if (data) return data;
   }
-  const { data, error } = await rights
-    .select(`${common},billing_anchor,offer_code`)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error)
+  // A verified account already carries the authenticated client for this request.
+  if (typeof student !== "string") return null;
+  // RLS also returns zero rows after an account switch. Never apply
+  // someone else's lifetime allowance under a stale student identifier.
+  const { data: session, error: authError } = await db.auth.getUser();
+  if (authError || session.user?.id !== userId)
     throw new AccessError(503, "Tes droits sont temporairement indisponibles.");
-  return data;
+  return null;
 }
 type Entry = Awaited<ReturnType<typeof entitlement>>;
-function planFor(row: Entry, pilot = process.env.PILOT_ENABLED === "true") {
+function planFor(row: Entry) {
   return selectPlan(
     row,
-    { pilot, billing: true, scope: billingScope() },
+    {
+      pilot: process.env.PILOT_ENABLED === "true",
+      billing: true,
+      scope: billingScope(),
+    },
     Date.now(),
   );
 }
-// This is the actual grant. Never substitute a discovery week for a paid
-// invoice or give a trial account a second voice credit.
+// Use the same entitlement for learning features and voice. A pilot grant
+// is always separate from a purchased subscription.
 export async function planWithPeriod(userId: string) {
   const row = await entitlement(userId);
+  const plan = planFor(row);
   return {
-    plan: planFor(row),
-    paid: planFor(row, false) === "premium" ? row : null,
+    plan,
+    paid: plan === "premium" ? row : null,
   };
 }
-// In a render, layout and protected pages use the same verified account.
-// Other callers with only an ID still need a separate trial identity check.
-type Student = string | VerifiedAccount;
+// Only share rights within one Server Component render. Voice and payment
+// checks outside that render still read a fresh entitlement.
 const featureAccess = cache(async function featureAccess(student: Student) {
-  const userId = typeof student === "string" ? student : student.userId;
-  const row = await entitlement(userId);
-  const grant = planFor(row);
-  let until: string | null = null;
-  if (canTryPremium(grant, row)) {
-    if (typeof student !== "string") {
-      until = trialUntil(student.trialUser);
-    } else {
-      const db = await sessionClient();
-      const {
-        data: { user },
-        error,
-      } = await db.auth.getUser();
-      if (error || user?.id !== userId)
-        throw new AccessError(
-          503,
-          "Tes droits sont temporairement indisponibles.",
-        );
-      until = trialUntil(user);
-    }
-  }
-  const plan: Plan = until ? "premium" : grant;
-  return { row, plan, until };
+  const row = await entitlement(student);
+  return { row, plan: planFor(row) };
 });
 export async function getPlan(student: Student): Promise<Plan> {
   return (await featureAccess(student)).plan;
@@ -123,12 +119,11 @@ export function publicMembership(config = billingConfig()): Membership {
     ...commerceLinks(),
   };
 }
-// Read both views from one snapshot so a request crossing the boundary
-// cannot advertise an active trial while returning free permissions.
+// A single snapshot controls both the feature set and the subscription UI.
 export async function studentAccess(student: Student) {
   const userId = typeof student === "string" ? student : student.userId;
-  const { row, plan, until } = await featureAccess(student);
-  const billing = await membership(userId, row, plan, until);
+  const { row, plan } = await featureAccess(student);
+  const billing = await membership(userId, row, plan);
   return { plan, billing };
 }
 export async function billingOptions(userId: string): Promise<Membership> {
@@ -138,12 +133,10 @@ async function membership(
   userId: string,
   row: Entry,
   plan: Plan,
-  until: string | null,
 ): Promise<Membership> {
   const config = billingConfig();
   const base = publicMembership(config);
   const pilot = plan === "pilot";
-  if (until) return { ...base, trialUntil: until, checkout: false };
   if (!row?.customer_id && !row?.subscription_id && !row?.status)
     return { ...base, pilot, checkout: !pilot && base.checkout };
   const scope = billingScope();
@@ -155,7 +148,7 @@ async function membership(
       status: "unavailable",
       subscribed: true,
     };
-  const active = planFor(row, false) === "premium";
+  const active = plan === "premium";
   const { data, error } = await admin()
     .from("billing_requests")
     .select("status,kind,subscription_id")
@@ -269,7 +262,6 @@ export class Exhausted extends AccessError {
   }
 }
 
-type Tier = Plan | "trial";
 function quotaConfig() {
   const mode = billingScope();
   if (!mode)
@@ -280,7 +272,6 @@ function quotaConfig() {
   return {
     mode,
     pilot: process.env.PILOT_ENABLED === "true",
-    trialStart: trialOpen() ? process.env.PACO_TRIAL_START : null,
   };
 }
 
@@ -317,6 +308,7 @@ export async function quotaSummary(
   });
   if (
     data.version !== quotaVersion ||
+    data.plan !== plan ||
     !data.chat ||
     !data.analysis ||
     !data.transcribe
@@ -374,7 +366,6 @@ export async function reserveUsage(
   const { daily, perMinute } = quotaFor(plan, feature);
   const db = admin();
   let reservationId: string;
-  let tier: Tier = plan;
   if (feature === "exercise") {
     const { data, error } = await db.rpc("reserve_quota", {
       p_user_id: userId,
@@ -413,16 +404,12 @@ export async function reserveUsage(
         row.balance as unknown as QuotaState,
         typeof row.retry === "number" ? row.retry : null,
       );
-    if (
-      typeof row.id !== "string" ||
-      !["trial", "free", "premium", "pilot"].includes(String(row.tier))
-    )
+    if (typeof row.id !== "string" || row.tier !== plan)
       throw new AccessError(
         503,
         "Cette fonction est indisponible. Tu peux continuer manuellement.",
       );
     reservationId = row.id;
-    tier = row.tier as Tier;
   }
 
   const start = Date.now();
@@ -455,7 +442,7 @@ export async function reserveUsage(
     id: reservationId,
     userId,
     plan,
-    tier,
+    tier: plan,
     feature,
     commit: (units?: number) => finish(true, units),
     release: () => finish(false),

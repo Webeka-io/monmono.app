@@ -1,5 +1,12 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { localOrigin, withStudent } from "./helpers";
+
+// Only the home introduction counts. The empty Goals tab also links to Paco.
+function homeChat(page: Page) {
+  return page
+    .locator('main section:has(img[alt="Paco"])')
+    .getByRole("link", { name: "Parler à Paco", exact: true });
+}
 
 for (const saveData of [true, false]) {
   test(
@@ -34,9 +41,12 @@ for (const saveData of [true, false]) {
             bundles.push("paco");
         });
         await page.goto("/app");
+        const emptyGoals = page
+          .getByRole("tabpanel", { name: "Objectifs" })
+          .getByText(/Tu n’as pas d’objectif en cours/);
         const paco = page.locator('nav a[href="/app/paco"]');
         await paco.focus();
-        await page.getByRole("link", { name: "Raconter ma leçon" }).waitFor();
+        await homeChat(page).waitFor();
         if (!saveData) await expect.poll(() => bundles.length).toBe(1);
         else {
           await page.waitForTimeout(700);
@@ -67,18 +77,16 @@ for (const saveData of [true, false]) {
           expect(["read", "reconcile"]).toContain(action);
         expect(bundles).toHaveLength(1);
         await page.locator('nav a[href="/app/progression"]').click();
-        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+        await expect(emptyGoals).toBeVisible();
         await page.goBack();
         await expect(field).toBeEditable();
         await page.locator('nav a[href="/app/progression"]').click();
-        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+        await expect(emptyGoals).toBeVisible();
         await page.locator('nav a[href="/app"]').click();
-        await expect(
-          page.getByRole("link", { name: "Raconter ma leçon" }),
-        ).toBeVisible();
+        await expect(homeChat(page)).toBeVisible();
         const previous = calls.length;
         await page.goBack();
-        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+        await expect(emptyGoals).toBeVisible();
         const back = calls.slice(previous);
         expect(back.filter((s) => s === "GET /api/journal")).toHaveLength(1);
         expect(back.filter((s) => s.startsWith("POST "))).toEqual([]);
@@ -94,7 +102,7 @@ test("Un changement de compte dans un autre onglet invalide l’espace au retour
     await test.step(screen, async () => {
       await withStudent(page, async () => {
         await page.goto("/app");
-        const link = page.getByRole("link", { name: "Raconter ma leçon" });
+        const link = homeChat(page);
         await expect(link).toBeVisible();
         // Le lien de l’accueil est rendu côté serveur. Exercer l’onglet déjà
         // interactif avant de simuler la déconnexion depuis l’autre onglet.
@@ -164,7 +172,7 @@ test.describe("Session de l’élève au premier affichage", () => {
           expected ? path + " " + response.status() : "appel inattendu",
         );
       });
-      const link = page.getByRole("link", { name: "Raconter ma leçon" });
+      const link = homeChat(page);
       async function pause() {
         held++;
         await scripts.promise;
@@ -178,7 +186,7 @@ test.describe("Session de l’élève au premier affichage", () => {
           "**/app",
           async (route) => {
             const response = await route.fetch();
-            if ((await response.text()).includes("Raconter ma leçon"))
+            if ((await response.text()).includes("Parler à Paco"))
               await pause();
             await route.fulfill({ response });
           },

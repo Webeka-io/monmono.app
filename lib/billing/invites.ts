@@ -9,7 +9,6 @@ export function eligibleOffer(plan: Plan, billing: Membership) {
     !billing.subscribed &&
     !billing.active &&
     !billing.pilot &&
-    !billing.trialUntil &&
     !billing.pending
   );
 }

@@ -160,8 +160,8 @@ export default function Control({ userId, expired }: Session) {
               </p>
               {cap > 0 && free * 2 >= cap && (
                 <p>
-                  Attention, les accès gratuits et d’essai mobilisent au moins
-                  la moitié du budget.
+                  Les accès sans abonnement payant mobilisent au moins la moitié
+                  du budget.
                 </p>
               )}
               {d.alerts
@@ -211,7 +211,7 @@ export default function Control({ userId, expired }: Session) {
         {d.unresolved.map((row, i) => (
           <p key={i}>
             {date(row.at)} · {row.model} · {money(row.amount)} · {row.reason} ·{" "}
-            {row.tries} essais
+            {row.tries} tentatives
           </p>
         ))}
       </details>

@@ -71,6 +71,27 @@
   border-radius: 15px;
   background: #d7f7ff;
 }
+.goal {
+  width: 100%;
+  text-align: left;
+  margin-top: 0.6rem;
+  border-radius: 20px;
+  background: linear-gradient(115deg, #c7f6ff, #e2f9ff);
+  padding: 1.05rem 1.2rem 0.48rem;
+}
+.goal p {
+  line-height: 1.38;
+}
+.goal h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  text-wrap: balance;
+}
+.goal h2 svg {
+  flex: none;
+}
+.goal h2,
 .last h2 {
   font:
     700 1rem/1.35 DM,
@@ -112,7 +133,7 @@
   .action .hello {
     font-size: 1rem;
   }
-  .action a:first-of-type {
+  .action > a {
     font-size: clamp(0.86rem, 3.8vw, 1rem);
     padding-inline: 0.85rem;
     width: min(100%, 340px);
@@ -128,6 +149,18 @@
   }
   .last a {
     margin-left: 0;
+  }
+}
+@media (min-height: 641px) and (max-width: 700px) {
+  .home:has(.goal) {
+    margin-top: 0.45rem;
+    gap: 1rem;
+  }
+  .home:has(.goal) .intro {
+    gap: 0.9rem;
+  }
+  .home:has(.goal) .portrait {
+    width: min(43vw, 18dvh, 165px);
   }
 }
 @media (max-height: 640px) and (max-width: 700px) {

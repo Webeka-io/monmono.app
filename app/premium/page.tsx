@@ -1,14 +1,11 @@
 import { MetaPixel } from "@/components/marketing/MetaPixel";
 import { CookieControls } from "@/components/marketing/CookieControls";
-import { PremiumTrial } from "@/components/PremiumTrial";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { offer } from "@/lib/billing/offer";
 import { getPremiumPage } from "@/lib/billing/page";
 import { legacySchema } from "@/lib/billing/policy";
-import { trialOpen } from "@/lib/billing/trial";
-import { configured } from "@/lib/server";
 import Action, { Offers } from "./Action";
 import Return from "./Return";
 import { settings, Terms, type Details } from "./Terms";
@@ -80,7 +77,7 @@ function introduction({ billing, context, voice, video }: Details) {
   if (billing.subscribed)
     return "Tu as déjà un abonnement. Vérifie son état dans tes paramètres.";
   if (billing.pilot)
-    return "Ton accès Pilote inclut déjà les fonctions Premium.";
+    return "Ton accès pilote inclut déjà l’historique complet et les exercices ciblés, sans abonnement Premium.";
   if (context === "video" && video)
     return "Revois la situation en vidéo avec Paco et repère les indices à observer au volant.";
   if (context === "exam" && voice)
@@ -95,16 +92,10 @@ function introduction({ billing, context, voice, video }: Details) {
     return "Garde le fil de tes bilans pour voir ce que tu maîtrises et ce qu’il te reste à travailler.";
   if (context === "progress")
     return "Repars de ton dernier objectif et compare tes bilans pour voir tes progrès depuis ta première leçon.";
-  return "Retrouve tes bilans, suis tes progrès et travaille tes points faibles avec des exercices adaptés.";
+  return "Le compte gratuit te permet de suivre ton dernier objectif sans limite de durée. Avec Premium, retrouve l’historique de tes bilans et des exercices adaptés à tes priorités.";
 }
 
-function Hero({
-  details,
-  discovery,
-}: {
-  details: Details;
-  discovery: boolean;
-}) {
+function Hero({ details }: { details: Details }) {
   const { billing } = details;
   const member = billing.active || billing.subscribed;
   return (
@@ -117,24 +108,11 @@ function Hero({
       </div>
       <Paco />
       <div className={s.description}>
-        <p className={s.intro}>
-          {discovery ? (
-            <PremiumTrial until={billing.trialUntil ?? undefined} />
-          ) : (
-            introduction(details)
-          )}
-        </p>
-        {discovery && !details.userId && (
-          <div className={s.actions}>
-            <Link className={s.primary} href="/inscription">
-              Essayer Premium gratuitement
-            </Link>
-          </div>
-        )}
+        <p className={s.intro}>{introduction(details)}</p>
         {billing.mode === "test" && (billing.checkout || member) && (
           <strong className={s.test}>Mode test · Aucun paiement réel</strong>
         )}
-        {(!discovery || details.userId) && <Action details={details} />}
+        <Action details={details} />
       </div>
     </section>
   );
@@ -157,6 +135,17 @@ function Compare({ details }: { details: Details }) {
       (rule.day ? rule.day + " par jour et " : "") + rule.month + " par mois"
     );
   }
+  function vocaux(paid: boolean) {
+    const rule = paid ? details.replyLimits?.paid : details.replyLimits?.free;
+    if (!rule) return "À confirmer";
+    if (!rule.generations || !rule.characters) return "Désactivé";
+    return [
+      rule.generations === 1 ? "1 vocal" : rule.generations + " vocaux",
+      "et",
+      rule.characters.toLocaleString("fr-FR"),
+      paid ? "caractères par mois" : "caractères à vie par compte",
+    ].join(" ");
+  }
   const rows = [
     ["Débrief manuel et défi du jour", "Inclus", "Inclus"],
     [
@@ -164,7 +153,13 @@ function Compare({ details }: { details: Details }) {
       "Premier bilan, dernier objectif et progression de base",
       "Historique complet, mémoire avec ton accord et exercices ciblés",
     ],
-    ["Questions écrites à Paco", amounts(free.chat), amounts(paid.chat), !chat],
+    ["Messages à Paco", amounts(free.chat), amounts(paid.chat), !chat],
+    [
+      "Vocaux de Paco dans le fil",
+      vocaux(false),
+      vocaux(true),
+      !details.replies,
+    ],
     [
       legacySchema()
         ? "Analyses de leçons par l’IA"
@@ -175,7 +170,7 @@ function Compare({ details }: { details: Details }) {
     ],
     [
       "Dictée de 90 s maximum",
-      free.transcribe.lifetime ? "Un essai par compte" : "Désactivée",
+      free.transcribe.lifetime ? "Une dictée à vie par compte" : "Désactivée",
       amounts(paid.transcribe),
       !dictation,
     ],
@@ -257,17 +252,20 @@ function Compare({ details }: { details: Details }) {
   );
 }
 
-function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
+function Faq({ details }: { details: Details }) {
   const { voice, withdrawal, cgv, support } = details;
   return (
     <section id="faq" className={s.faq} aria-labelledby="faq-title">
       <h2 id="faq-title">Tu as des questions&nbsp;?</h2>
       <details>
-        <summary>Je peux essayer gratuitement&nbsp;?</summary>
+        <summary>
+          Combien de temps puis-je garder le compte gratuit&nbsp;?
+        </summary>
         <p>
-          {discovery
-            ? `Oui. Tu as ${offer.trialDays} jours de Premium dès ton inscription. Si tu avais déjà un compte gratuit, tes ${offer.trialDays} jours commencent au lancement de l’offre. Confirme ton adresse e-mail pour en profiter. À la fin de l’essai, tu retrouves la formule gratuite et tu gardes tes bilans, sans prélèvement.`
-            : "Oui, le compte gratuit reste disponible sans carte bancaire."}
+          Aussi longtemps que tu veux, sans carte bancaire. Tu gardes le défi du
+          jour, le bilan écrit et ton dernier objectif. Les échanges avec Paco
+          respectent les limites du <a href="#comparatif">comparatif</a>.
+          Premium s’active uniquement après confirmation de ton paiement.
           {voice && (
             <>
               {" "}
@@ -276,6 +274,27 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
               voix en texte. Elle ne consomme pas tes minutes d’appel.
             </>
           )}
+        </p>
+      </details>
+      <details>
+        <summary>Comment sont comptés les vocaux de Paco&nbsp;?</summary>
+        <p>
+          Tu peux lire la transcription gratuitement. Lors de la première
+          écoute, la création du vocal utilise un crédit et autant de caractères
+          que le texte lu.{" "}
+          {details.replyLimits && (
+            <>
+              Avec Premium, une moyenne de 200 caractères permet ainsi jusqu’à{" "}
+              {Math.min(
+                details.replyLimits.paid.generations,
+                Math.floor(details.replyLimits.paid.characters / 200),
+              )}{" "}
+              vocaux par mois.{" "}
+            </>
+          )}
+          Si le message dépasse ton solde, tu gardes tout le texte et peux
+          encore écouter un message plus court. Les réécoutes d’un fichier
+          disponible sont illimitées. Tes minutes d’appel restent séparées.
         </p>
       </details>
       {voice && (
@@ -371,9 +390,6 @@ export default async function Page({ searchParams }: Props) {
       ? billing
       : null;
   const details = await getPremiumPage();
-  const discovery =
-    !!details.billing.trialUntil ||
-    (!details.userId && !details.billing.status && configured() && trialOpen());
   const login =
     "/connexion?next=" +
     encodeURIComponent(
@@ -416,7 +432,7 @@ export default async function Page({ searchParams }: Props) {
                 details={details}
               />
             ) : (
-              <Hero details={details} discovery={discovery} />
+              <Hero details={details} />
             )}
           </div>
           <svg
@@ -432,7 +448,7 @@ export default async function Page({ searchParams }: Props) {
           <div className={s.wrap}>
             <Offers details={details} />
             <Compare details={details} />
-            <Faq details={details} discovery={discovery} />
+            <Faq details={details} />
           </div>
         )}
       </main>

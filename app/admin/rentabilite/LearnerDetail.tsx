@@ -26,7 +26,7 @@ const verdicts: Record<string, string> = {
   success: "Réussite",
   unsent: "Non envoyé",
   active: "Actif",
-  trialing: "En essai",
+  trialing: "En essai (statut Stripe)",
   past_due: "Paiement en retard",
   unpaid: "Impayé",
   ok: "Réussite",

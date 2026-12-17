@@ -539,7 +539,12 @@ export function report(
     stripe,
   );
   for (const [key, label] of [
-    ["free", "IA Découverte et essais"],
+    [
+      "free",
+      costs.some((row) => row.tier === "trial")
+        ? "IA Freemium et anciens essais Premium"
+        : "IA Freemium",
+    ],
     ["premium", "IA Premium"],
     ["pilot", "IA pilote"],
   ] as const) {

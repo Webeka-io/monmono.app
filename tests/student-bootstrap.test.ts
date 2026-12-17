@@ -70,7 +70,9 @@ test("Accueil · session confirmée puis profil, droits et dernier résultat en 
     "profiles",
   ]);
   const snapshot = await started;
-  assert.equal(snapshot.plan, "premium");
+  assert.equal(snapshot.plan, "free");
+  assert.equal(snapshot.billing.active, false);
+  assert.ok(!("trialUntil" in snapshot.billing));
   assert.equal(snapshot.revision, 23);
   assert.deepEqual(snapshot.attempts, []);
   assert.equal(calls.length, 4);

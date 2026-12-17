@@ -213,7 +213,10 @@ export function exhaustion(input: Scenario, prices: StressRates = {}) {
   const newUsers = Math.min(free, s.newFree);
   const low = prices.quotas?.free ?? quotaRules("free", {});
   const high = prices.quotas?.premium ?? quotaRules("premium", {});
-  const quota = (r: typeof low, days = 31) => {
+  // Every free account starts on Freemium. Only the unused lifetime
+  // dictation and call credits depend on the number of new accounts.
+  const quota = (r: typeof low) => {
+    const days = 31;
     const bounded = (day: number | null, month: number | null) =>
       Math.min((day ?? 0) * days, month ?? 0, r.perMinute * days * 1440);
     return {
@@ -222,24 +225,13 @@ export function exhaustion(input: Scenario, prices: StressRates = {}) {
       audio: bounded(r.transcribe.day, r.transcribe.month),
     };
   };
-  // Upper bound in a 31-day reference month. A trial starting at midday
-  // can span eight civil dates, then the account returns to Discovery.
-  // Its two voice minutes remain a lifetime allowance in either case.
-  const trialUsers = prices.trialOpen ? newUsers : 0;
   const lower = quota(low),
-    upper = quota(high),
-    trial = quota(high, offer.trialDays + 1),
-    remaining = quota(low, 31 - offer.trialDays);
-  const written = (key: "chat" | "analysis") =>
-    (free - trialUsers) * lower[key] +
-    trialUsers * (trial[key] + remaining[key]) +
-    paid * upper[key];
+    upper = quota(high);
   const counts = {
-    chat: written("chat"),
-    analysis: written("analysis"),
+    chat: free * lower.chat + paid * upper.chat,
+    analysis: free * lower.analysis + paid * upper.analysis,
     audio:
       (low.perMinute ? newUsers * (low.transcribe.lifetime ?? 0) : 0) +
-      trialUsers * trial.audio +
       paid * upper.audio,
     voice: (newUsers * offer.free + paid * offer.premium) / 60,
   };

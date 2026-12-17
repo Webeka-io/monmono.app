@@ -1,12 +1,13 @@
 "use client";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import Goals from "./Goals";
 import Link from "next/link";
 import { ChevronDown, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { useJournal } from "@/components/useJournal";
 import type { Day, Fact } from "@/lib/journal/facts";
 import { summary } from "@/lib/journal/presentation";
-import { activeGoal } from "@/lib/coach";
 import { objectiveLabel } from "@/lib/v2/objectives";
 import { practiceLabels } from "@/lib/v2/coaching";
 import { frenchDate, today } from "@/lib/model";
@@ -38,19 +39,23 @@ function source(fact: Fact) {
 
 function Entry({
   day,
+  goals,
   expanded,
   edit,
   announce,
 }: {
   day: Day;
+  goals: Journal["goals"];
   expanded: boolean;
   edit: Journal["edit"];
   announce: (message: string) => void;
 }) {
+  const { clearReplyAudio } = useStudent();
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState("");
   const entry = summary(day);
+  const linked = goals.filter((goal) => goal.lessonDates.includes(day.date));
   const excerpt = day.facts.map(source).join("\n");
   const [text, setText] = useState(excerpt);
   const [date, setDate] = useState(day.date);
@@ -66,7 +71,7 @@ function Entry({
     if (
       remove &&
       !window.confirm(
-        "Supprimer ce bilan et son objectif ? Tes messages et tes leçons validées resteront disponibles.",
+        "Supprimer ce bilan et les suggestions qui en dépendent ? Tes messages et tes leçons validées resteront disponibles.",
       )
     )
       return;
@@ -84,6 +89,7 @@ function Entry({
           "Modification non enregistrée. Vérifie ta connexion et la version du bilan.",
         );
       else {
+        clearReplyAudio();
         announce(
           remove
             ? "Bilan supprimé."
@@ -126,14 +132,18 @@ function Entry({
               <dd>{entry.difficulty}</dd>
             </div>
           )}
-          {entry.next && (
-            <div>
-              <dt>Prochaine leçon</dt>
-              <dd>{entry.next}</dd>
+          {linked.map((goal) => (
+            <div key={goal.id}>
+              <dt>
+                {goal.origin === "student"
+                  ? "Ton objectif pour cette séance"
+                  : "Objectif proposé par Paco"}
+              </dt>
+              <dd>{goal.goal}</dd>
             </div>
-          )}
+          ))}
         </dl>
-        {!entry.success && !entry.difficulty && !entry.next && (
+        {!entry.success && !entry.difficulty && !linked.length && (
           <p>
             {excerpt.split(/\s+/).slice(0, 38).join(" ")}
             {excerpt.split(/\s+/).length > 38 && "…"}
@@ -250,9 +260,8 @@ function Entry({
   );
 }
 
-export default function Journal({ requested }: { requested?: string }) {
-  const { userId, data, rights } = useStudent();
-  const date = requested && requested <= today() ? requested : undefined;
+function Reports({ date, journal }: { date?: string; journal: Journal }) {
+  const { data, rights } = useStudent();
   const {
     days,
     preferences,
@@ -263,40 +272,40 @@ export default function Journal({ requested }: { requested?: string }) {
     loadMore,
     edit,
     refresh,
-  } = useJournal(userId, date);
-  const selected = days.find((day) => day.date === date) ?? days[0];
+    goals,
+    activeGoal,
+  } = journal;
+  const selected = date ? days.find((day) => day.date === date) : days[0];
+  const visible =
+    selected && date
+      ? [selected, ...days.filter((day) => day !== selected)]
+      : days;
   const [message, announce] = useState("");
-  const current = days[0] && summary(days[0], days.slice(1));
-  const confirmed = activeGoal(data);
+  const current = selected && summary(selected, days);
   const oldLesson =
     rights.fullHistory && !current
-      ? [...data.lessons].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+      ? data.lessons
+          .filter((lesson) => !date || lesson.date === date)
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .at(-1)
       : undefined;
+  const priorGoal = date
+    ? goals.find((goal) => goal.id === oldLesson?.id)
+    : activeGoal;
   const oldFact = oldLesson?.observations?.findLast(
     (fact) =>
       fact.kind !== "feedback" &&
       fact.kind !== "feeling" &&
       fact.practice !== "unseen",
   );
-  const target = confirmed?.goal.trim().split(/(?<=[.!?])\s+/)[0];
-  const shortGoal =
-    target && target.length > 130
-      ? target.slice(0, 127).replace(/\s+\S*$/, "") + "…"
-      : target;
   const empty = !days.length && !error && !loading;
-  const status =
-    current && confirmed && confirmed.date >= days[0].date
-      ? (current.goal ? current.observation : current.status) +
-        " Prochain objectif · " +
-        shortGoal
-      : current?.status;
   return (
     <div className={ui.journal}>
       <section className={ui.status}>
         <h1>Où tu en es</h1>
         {current ? (
           <>
-            <p>{status}</p>
+            <p>{current.goal ? current.observation : current.status}</p>
             <small>D’après ce que tu as raconté à Paco</small>
           </>
         ) : loading ? (
@@ -310,23 +319,33 @@ export default function Journal({ requested }: { requested?: string }) {
               {oldFact.practice === "unknown"
                 ? "À préciser"
                 : practiceLabels[oldFact.practice]}
-              .{shortGoal && " Prochain objectif · " + shortGoal}
+              .
             </p>
             <small>Leçon validée par toi le {frenchDate(oldLesson.date)}</small>
           </>
-        ) : confirmed ? (
+        ) : priorGoal ? (
           <>
-            <p>{shortGoal}</p>
+            <p>{priorGoal.goal}</p>
             <small>
-              Objectif validé par toi le {frenchDate(confirmed.date)}
+              {priorGoal.origin === "student"
+                ? "Objectif choisi par toi"
+                : "Objectif proposé par Paco"}{" "}
+              le {frenchDate(priorGoal.date)}
             </small>
           </>
+        ) : date ? (
+          <p>Pas de bilan disponible pour le {frenchDate(date)}.</p>
         ) : (
           <p>Je n’ai pas encore assez d’informations sur ta conduite.</p>
         )}
       </section>
       <section aria-labelledby="bilans">
         <h2 id="bilans">Mes bilans</h2>
+        {date && (
+          <Link className="link" href="/app/progression?tab=progression">
+            Voir tous mes bilans
+          </Link>
+        )}
         {pending && (
           <p role="status" className="muted">
             Mise à jour du bilan en attente.
@@ -371,10 +390,11 @@ export default function Journal({ requested }: { requested?: string }) {
             )}
           </div>
         )}
-        {days.map((day) => (
+        {visible.map((day) => (
           <Entry
             key={day.date + "." + day.version}
             day={day}
+            goals={goals}
             edit={edit}
             expanded={day === selected}
             announce={announce}
@@ -385,7 +405,78 @@ export default function Journal({ requested }: { requested?: string }) {
             {loading ? "Chargement…" : "Voir les bilans précédents"}
           </button>
         )}
+        <Link className="link" href="/app/suivi">
+          Voir mes compétences et mes exercices
+        </Link>
       </section>
+    </div>
+  );
+}
+
+const tabs = [
+  ["objectifs", "Objectifs"],
+  ["progression", "Progression"],
+] as const;
+
+export default function Journal({ requested }: { requested?: string }) {
+  const { userId } = useStudent();
+  const search = useSearchParams();
+  const date = search.get("date") === requested ? requested : undefined;
+  const active =
+    date || search.get("tab") === "progression" ? "progression" : "objectifs";
+  const journal = useJournal(userId, date);
+
+  function choose(tab: (typeof tabs)[number][0]) {
+    if (tab !== active)
+      window.history.pushState(null, "", "/app/progression?tab=" + tab);
+  }
+  return (
+    <div className={ui.page} key={userId}>
+      <div role="tablist" aria-label="Mon suivi" className={ui.tabs}>
+        {tabs.map(([tab, label], index) => (
+          <button
+            key={tab}
+            type="button"
+            id={"tab-" + tab}
+            role="tab"
+            aria-selected={tab === active}
+            tabIndex={tab === active ? 0 : -1}
+            aria-controls={"panel-" + tab}
+            onClick={() => choose(tab)}
+            onKeyDown={(event) => {
+              if (
+                !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)
+              )
+                return;
+              event.preventDefault();
+              const next =
+                event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+              const target = tabs[next][0];
+              document.getElementById("tab-" + target)?.focus();
+              choose(target);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tabs.map(([tab]) => (
+        <div
+          key={tab}
+          id={"panel-" + tab}
+          role="tabpanel"
+          aria-labelledby={"tab-" + tab}
+          tabIndex={0}
+          hidden={active !== tab}
+        >
+          {active === tab &&
+            (tab === "objectifs" ? (
+              <Goals journal={journal} />
+            ) : (
+              <Reports journal={journal} date={date} />
+            ))}
+        </div>
+      ))}
     </div>
   );
 }

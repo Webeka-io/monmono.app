@@ -3,6 +3,8 @@ import { z } from "zod";
 import { billingScope, legacySchema } from "@/lib/billing/policy";
 import { StudioError } from "@/lib/studio/db";
 import { availability, costAction, monthlyCaps, stressRates } from "./costs";
+import { voiceMode } from "../vocal/policy";
+import { replySettings } from "../vocal/reply-policy";
 import { gatewayIdentity, gatewayRoute, gatewayScope } from "./gateway";
 import { protect, reveal } from "./ledger-approval";
 import type {
@@ -28,6 +30,7 @@ const status = z.object({
     text: time.nullable(),
     transcription: time.nullable(),
     speech: time.nullable(),
+    reply: time.nullable().optional(),
     chat: time.nullable().optional(),
     analysis: time.nullable().optional(),
   }),
@@ -73,8 +76,15 @@ function diagnostics(
     analysis: ["PACO_ANALYSIS_MODEL", "openai/gpt-4.1-mini"],
     transcription: ["PACO_TRANSCRIPTION_MODEL", "openai/gpt-transcribe"],
     speech: ["PACO_SPEECH_MODEL", "elevenlabs/eleven-flash-v2.5"],
+    reply: ["PACO_REPLY_MODEL", "elevenlabs/eleven-v4"],
   };
-  const services = ["chat", "analysis", "transcription", "speech"] as const;
+  const services = [
+    "chat",
+    "analysis",
+    "transcription",
+    "speech",
+    "reply",
+  ] as const;
   const params = {
     text: "PACO_AI_TEXT_MONTHLY_CENTS",
     audio: "PACO_AI_TRANSCRIPTION_MONTHLY_CENTS",
@@ -83,30 +93,51 @@ function diagnostics(
   return services.map((task) => {
     const route = gatewayRoute(task);
     const [variable, expected] = allowed[task];
-    const step = task === "chat" || task === "analysis" ? "text" : task;
+    const step =
+      task === "reply"
+        ? "speech"
+        : task === "chat" || task === "analysis"
+          ? "text"
+          : task;
     const bucket =
       step === "text" ? "text" : step === "transcription" ? "audio" : "voice";
     const tariff = report.rates.some(
       (r) => r.step === step && route.ok && r.model === route.model,
     );
+    const budget =
+      task === "reply"
+        ? !!flags.reply && !!replySettings().monthly
+        : flags[bucket];
     let reason: string | null = null;
     if (legacySchema())
       reason = "MONMONO_BILLING_SCHEMA conserve le mode historique.";
     else if (!route.ok) reason = route.reason;
+    else if (
+      task === "reply" &&
+      (!["test", "live"].includes(voiceMode()) ||
+        process.env.PACO_VOICE_TRANSPORT !== "direct")
+    )
+      reason =
+        "Vérifie PACO_VOICE_MODE et PACO_VOICE_TRANSPORT pour cet environnement.";
+    else if (task === "reply" && !replySettings().verified)
+      reason =
+        "PACO_REPLY_V4_TIMBRE_VERIFIED doit être vérifié avec la voix privée.";
+    else if (task === "reply" && !replySettings().monthly)
+      reason = "PACO_REPLY_MONTHLY_CENTS absent ou nul.";
     else if (!caps.global)
       reason = "PACO_AI_GLOBAL_MONTHLY_CENTS absent ou invalide.";
     else if (!caps[bucket]) reason = params[bucket] + " absent ou invalide.";
     else if (!tariff)
       reason = "Tarif ou change manquant. Vérifie les tarifs datés.";
     else if (
-      bucket === "voice" &&
+      task === "speech" &&
       (report.rates.length < 3 ||
         !gatewayRoute("chat").ok ||
         !gatewayRoute("transcription").ok)
     )
       reason =
         "Vérifie le texte, la transcription et les trois tarifs nécessaires à un appel.";
-    else if (!flags[bucket])
+    else if (!budget)
       reason =
         "Crédits applicatifs insuffisants ou registre indisponible. Vérifie " +
         params[bucket] +
@@ -117,7 +148,7 @@ function diagnostics(
       model: process.env[variable] === expected ? expected : null,
       modelVerified: route.ok,
       scope,
-      budget: flags[bucket],
+      budget,
       reason,
       lastSuccess: report.lastSuccess[task] ?? null,
     };

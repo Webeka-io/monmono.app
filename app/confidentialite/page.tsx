@@ -109,30 +109,48 @@ export default function PrivacyPage() {
           compétence et n’ajoute aucune heure.
         </p>
         <p>
-          Dans <Link href="/app/progression">Progression</Link>, tu peux
-          vérifier les extraits, corriger la date ou le contenu et supprimer un
-          bilan. Effacer le fil, désactiver les bilans ou retirer ton accord IA
-          efface le journal de Paco. Les leçons et notes que tu as validées
-          restent accessibles.
+          Paco peut aussi te proposer un objectif pour ta prochaine leçon. Tu
+          peux le corriger dans{" "}
+          <Link href="/app/progression?tab=objectifs">Objectifs</Link>. Dans{" "}
+          <Link href="/app/progression?tab=progression">Progression</Link>, tu
+          peux vérifier les extraits, corriger la date ou le contenu et
+          supprimer un bilan. Effacer le fil, désactiver les bilans ou retirer
+          ton accord IA efface le journal et les objectifs que Paco a proposés.
+          Les leçons, notes et objectifs de ton suivi validé restent
+          accessibles.
         </p>
         <h2>Si tu dictes un message</h2>
         <p>
           À l’arrêt, enregistre uniquement ta voix. Tu peux écouter le vocal et
           l’effacer avant l’envoi. À ta demande, Mon Mono transmet le son à
           OpenAI via Vercel AI Gateway pour obtenir le texte. Tu peux le
-          corriger. Seul le texte que tu envoies sert au journal.
+          corriger. Mon Mono ne conserve pas ta voix. Seul le texte que tu
+          envoies sert au journal.
+        </p>
+        <h2 id="vocaux-du-fil">Si tu écoutes une réponse de Paco</h2>
+        <p>
+          Tu peux ouvrir sa transcription sans générer de son. Si tu choisis «
+          Écouter », Mon Mono transmet le texte de la réponse à ElevenLabs via
+          Vercel AI Gateway pour créer ce vocal une seule fois.
         </p>
         <p>
-          Si tu choisis d’écouter une réponse de Paco, son texte est envoyé à
-          ElevenLabs via Vercel AI Gateway. Dans tes paramètres, tu peux choisir
-          des réponses écrites uniquement et continuer à dicter tes messages.
-          Les appels, quand ils sont disponibles, demandent un accord séparé.
+          Si tu as activé les bilans, Mon Mono garde le vocal dans un espace
+          privé de Supabase pendant la durée de conservation du message. Tu peux
+          le réécouter sur tes appareils tant que tu as accès au message. Sans
+          les bilans, la réécoute se limite à la session en cours.
         </p>
         <p>
-          Mon Mono ne stocke pas les enregistrements. Le son reste
-          temporairement en mémoire sur ton appareil pour la réécoute. Les
-          délais de conservation chez les prestataires restent à confirmer pour
-          ce pilote.
+          La correction ou la suppression du récit retire le vocal associé.
+          Effacer le fil, désactiver les bilans, retirer ton accord IA ou
+          choisir « Réponses écrites uniquement » dans tes{" "}
+          <Link href="/app/parametres#journal">paramètres</Link> efface les
+          vocaux conservés. Les compteurs de ton offre restent en place. Nous
+          comptons les demandes de lecture et de réécoute reçues par le serveur.
+          Nous ne savons pas si tu as écouté le message en entier.
+        </p>
+        <p>
+          Les délais de conservation chez les prestataires restent à confirmer
+          pour ce pilote. Les appels demandent un accord séparé.
         </p>
       </section>
       <section id="paco-vocal" className="panel stack">

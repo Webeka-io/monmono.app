@@ -25,7 +25,7 @@ async function verify() {
   const userId = randomUUID();
   const run = <T>(feature: string, fn: () => Promise<T>) =>
     withUsageBudget(
-      { id: randomUUID(), userId, plan: "premium", tier: "trial", feature },
+      { id: randomUUID(), userId, plan: "premium", tier: "premium", feature },
       fn,
     );
   const events: Record<string, unknown>[] = [];
@@ -44,7 +44,7 @@ async function verify() {
       events.push({ action, ...args });
       if (action === "reserve") {
         assert.equal(args.user, userId);
-        assert.equal(args.tier, "trial");
+        assert.equal(args.tier, "premium");
         assert.ok(args.maxInput > 1024 && args.maxInput <= 65536);
         if (blocked) return Response.json({ ok: false, reason: "limit" });
       }

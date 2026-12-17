@@ -12,8 +12,8 @@ import s from "./panel.module.css";
 import a from "./learners.module.css";
 
 export const access: Record<Tier, string> = {
-  free: "Gratuit",
-  trial: "Essai",
+  free: "Freemium",
+  trial: "Ancien essai Premium",
   pilot: "Pilote",
   premium: "Premium",
 };
@@ -22,7 +22,7 @@ export const features: Record<Feature, string> = {
   analysis: "Débriefs",
   oral: "Corrections orales",
   transcribe: "Dictées",
-  voice: "Appels",
+  voice: "Appels et vocaux",
 };
 export const states: Record<CostFilter, string> = {
   actual: "Confirmé",

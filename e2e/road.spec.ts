@@ -42,7 +42,7 @@ async function openRoad(page: Page, baseURL: string) {
     });
     expect(login.ok()).toBe(true);
     await page.goto("/app/progression/route");
-    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
     await page.evaluate(() => document.fonts.ready);
     return {
       clean,
@@ -70,7 +70,7 @@ for (const [width, height] of [
   [768, 1024],
   [1440, 900],
 ]) {
-  test(`Ancienne route à ${width} px, journal seul et mouvement réduit`, async ({
+  test(`Ancienne route à ${width} px, onglet Progression et mouvement réduit`, async ({
     page,
     baseURL,
   }) => {
@@ -123,7 +123,7 @@ for (const [width, height] of [
       }
       for (const view of ["conduite", "defis"]) {
         await page.goto("/app/progression?vue=" + view);
-        await expect(page).toHaveURL(/\/app\/progression$/);
+        await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
         await expect(journal).toBeVisible();
         await expect(
           page.getByText("Penser à mes angles morts", { exact: true }),

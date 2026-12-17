@@ -333,6 +333,8 @@ test("Meta · consentement, actions confirmées, historique Premium et file priv
       ...another,
       ref: replacement,
       session: digest(),
+      // A new checkout starts after renewed consent, even across a second boundary.
+      created: new Date().toISOString(),
     });
     assert.equal((await action("maintenance")).queued, 1);
     assert.equal(

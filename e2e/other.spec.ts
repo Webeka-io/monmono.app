@@ -27,11 +27,9 @@ test("Première leçon en automatique sans date, brouillon et retour sans perte"
   try {
     await start(page, "beginner");
     await expect(
-      page.getByRole("link", { name: "Raconter ma leçon" }),
+      page.getByRole("link", { name: "Parler à Paco" }),
     ).toBeInViewport();
-    await page
-      .getByRole("link", { name: "Je n’ai pas encore commencé" })
-      .click();
+    await page.getByRole("link", { name: "Parler à Paco" }).click();
     await expect(page).toHaveURL(/intent=commencer/);
     await expect(
       page.getByRole("textbox", { name: "Message", exact: true }),
@@ -81,11 +79,11 @@ test("Première leçon en automatique sans date, brouillon et retour sans perte"
     await page.getByRole("link", { name: "Progression", exact: true }).click();
     await expect(page).toHaveURL(/\/app\/progression$/);
     await expect(
-      page.getByRole("heading", { name: "Où tu en es" }),
+      page.getByRole("tab", { name: "Objectifs", selected: true }),
     ).toBeVisible();
     await expect(invitation).toHaveCount(0);
     await page.goto("/app/progression/route");
-    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
     await expect(invitation).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(/embrayage/i);
     await page.getByRole("link", { name: "Accueil", exact: true }).click();

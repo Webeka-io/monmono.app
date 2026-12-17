@@ -103,12 +103,6 @@ export const identity = cache(async function identity(reportOutage = false) {
     userId: user.id,
     db,
     email: user.email,
-    trialUser: {
-      email: user.email,
-      email_confirmed_at: user.email_confirmed_at,
-      created_at: user.created_at,
-      is_anonymous: user.is_anonymous,
-    },
   };
 });
 

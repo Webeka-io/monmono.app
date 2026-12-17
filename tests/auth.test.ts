@@ -69,8 +69,12 @@ test("Les favoris des anciennes vues de progression rouvrent uniquement le journ
     "/app/progression?vue=defis",
     "/app/progression?vue=conduite",
   ]) {
-    assert.equal(internalPath(path), "/app/progression");
+    assert.equal(internalPath(path), "/app/progression?tab=progression");
   }
+  assert.equal(
+    internalPath("/app/progression?vue=defis&date=2026-03-19"),
+    "/app/progression?date=2026-03-19",
+  );
 });
 
 test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
@@ -79,6 +83,11 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app/debrief",
     "/app/preparation",
     "/app/progression",
+    "/app/progression?tab=objectifs",
+    "/app/progression?tab=progression",
+    "/app/progression?tab=progression&date=2026-03-19",
+    "/app/paco?intent=preparer&goalId=5945dc6a-9c4c-44c5-8744-1da1fb954b9f",
+    "/app/paco?intent=bilan&goalId=5945dc6a-9c4c-44c5-8744-1da1fb954b9f",
     "/app/suivi",
     "/app/paco?intent=commencer",
     "/app/paco?intent=revoir&date=2026-03-19",
@@ -99,6 +108,10 @@ test("Le retour ne vise qu’une page interne explicitement autorisée", () => {
     "/app?redirect=//example.org",
     "/app/paco?intent=commencer&redirect=https://example.org",
     "/app/progression?date=2026-03-19%0aexample.org",
+    "/app/progression?tab=progression&next=//example.org",
+    "/app/progression?tab=other",
+    "/app/paco?intent=bilan&goalId=un-objectif",
+    "/app/paco?intent=preparer&goalId=5945dc6a-9c4c-44c5-8744-1da1fb954b9f&next=/premium",
     "/app/progression?vue=defis&next=//example.org",
     "/app/videos?video=5945dc6a-9c4c-44c5-8744-1da1fb954b9f&next=/premium",
     "/app/videos?video=invalid",

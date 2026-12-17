@@ -16,10 +16,12 @@ export type Operation = {
   id: string;
   userId: string;
   plan: Plan;
-  tier: Plan | "trial";
+  tier: Plan;
   feature: string;
   session?: string;
   replyBudget?: { monthly: number; daily: number | null };
+  // Only the server receives this prepaid, single-use dispatch ticket.
+  replyReservation?: string;
 };
 type Context = { usage: Operation; outstanding: Set<string> };
 const active = new AsyncLocalStorage<Context>();
@@ -32,6 +34,14 @@ export function withUsageBudget<T>(usage: Operation, fn: () => Promise<T>) {
     try {
       return await fn();
     } catch (error) {
+      // SQL can cancel only a ticket never activated by the SDK. It refuses to
+      // clear a hold after a dispatch or if the network outcome is unknown.
+      if (usage.replyReservation)
+        await costAction("reply_cancel", {
+          id: usage.replyReservation,
+          operation: usage.id,
+          user: usage.userId,
+        }).catch(() => null);
       await Promise.allSettled([...outstanding].map((id) => result(id, false)));
       throw error;
     }
@@ -181,7 +191,12 @@ export async function stressRates(): Promise<StressRates> {
     return caps;
   }
 }
-const closed = { text: false, audio: false, voice: false };
+const closed: {
+  text: boolean;
+  audio: boolean;
+  voice: boolean;
+  reply?: boolean;
+} = { text: false, audio: false, voice: false };
 export async function availability() {
   const c = monthlyCaps();
   if (legacySchema() || !billingScope() || !gatewayScope() || !c.global)
@@ -189,13 +204,20 @@ export async function availability() {
   const text = gatewayRoute("chat").ok;
   const analysis = gatewayRoute("analysis").ok;
   const audio = gatewayRoute("transcription").ok;
-  if (!text && !analysis && !audio) return closed;
+  const reply = gatewayRoute("reply").ok;
+  if (!text && !analysis && !audio && !reply) return closed;
   const status = await costAction("available", {}).catch(() => null);
   const flags = z
-    .object({ text: z.boolean(), audio: z.boolean(), voice: z.boolean() })
+    .object({
+      text: z.boolean(),
+      audio: z.boolean(),
+      voice: z.boolean(),
+      reply: z.boolean().optional(),
+    })
     .safeParse(status);
   if (!flags.success) return closed;
   return {
+    ...(reply && { reply: !!c.voice && !!flags.data.reply }),
     text: !!c.text && flags.data.text && (text || analysis),
     audio: !!c.audio && flags.data.audio && audio,
     voice:
@@ -239,8 +261,10 @@ export async function provision(input: Provision): Promise<string> {
   const use = current.usage;
   const voice = use.feature === "voice";
   const { step, model, maxInput, maxOutput, durationMs, characters } = input;
-  const task =
-    step === "text"
+  const reply = voice && !!use.replyBudget;
+  const task = reply
+    ? "reply"
+    : step === "text"
       ? use.feature === "analysis" || use.feature === "oral"
         ? "analysis"
         : "chat"
@@ -262,7 +286,11 @@ export async function provision(input: Provision): Promise<string> {
     !z.uuid().safeParse(use.id).success ||
     !z.uuid().safeParse(use.userId).success ||
     (voice && !z.uuid().safeParse(use.session).success) ||
-    (step === "speech" && (!voice || !within(characters, 240))) ||
+    (reply &&
+      (step !== "speech" ||
+        use.id !== use.session ||
+        !z.uuid().safeParse(use.replyReservation).success)) ||
+    (step === "speech" && (!voice || !within(characters, reply ? 300 : 240))) ||
     (step === "transcription" &&
       ((!voice && use.feature !== "transcribe") ||
         !within(durationMs, voice ? 15000 : 90000))) ||
@@ -271,7 +299,9 @@ export async function provision(input: Provision): Promise<string> {
   )
     throw new ProviderIssue("budget");
 
-  const value = await costAction("reserve", {
+  // The SQL claim for a reply already reserved both individual limits and
+  // all financial caps atomically. Redeem it once, never reserve a second time.
+  const value = await costAction(reply ? "reply_dispatch" : "reserve", {
     user: use.userId,
     operation: use.id,
     tier: use.tier,
@@ -282,7 +312,7 @@ export async function provision(input: Provision): Promise<string> {
     model,
     serviceTier: route.serviceTier,
     ...(voice && { session: use.session! }),
-    ...(voice && use.replyBudget && { replyBudget: use.replyBudget }),
+    ...(reply && { id: use.replyReservation! }),
     ...(step === "text" && { maxInput: maxInput!, maxOutput: maxOutput! }),
     ...(step === "transcription" && { durationMs: durationMs! }),
     ...(step === "speech" && { characters: characters! }),
@@ -290,7 +320,8 @@ export async function provision(input: Provision): Promise<string> {
   // A replay of this operation may return its original id with ok=false.
   // Never send another model request, including after a lost SQL response.
   const reserved = ticket.safeParse(value);
-  if (!reserved.success) throw new ProviderIssue("budget");
+  if (!reserved.success || (reply && reserved.data.id !== use.replyReservation))
+    throw new ProviderIssue("budget");
   current.outstanding.add(reserved.data.id);
   return reserved.data.id;
 }

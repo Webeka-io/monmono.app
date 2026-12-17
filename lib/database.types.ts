@@ -229,6 +229,69 @@ export type Database = {
         }
         Relationships: []
       }
+      paco_goal_events: {
+        Row: {
+          asked: string | null
+          at: string
+          chosen: boolean
+          criterion: string | null
+          goal: string | null
+          goal_id: string | null
+          id: number
+          legacy: boolean
+          lesson_date: string | null
+          outcome: string | null
+          role: string
+          source_turn: string | null
+          target: string | null
+          turn: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          asked?: string | null
+          at?: string
+          chosen?: boolean
+          criterion?: string | null
+          goal?: string | null
+          goal_id?: string | null
+          id?: never
+          legacy?: boolean
+          lesson_date?: string | null
+          outcome?: string | null
+          role?: string
+          source_turn?: string | null
+          target?: string | null
+          turn?: string | null
+          user_id: string
+        }
+        Update: {
+          asked?: string | null
+          at?: string
+          chosen?: boolean
+          criterion?: string | null
+          goal?: string | null
+          goal_id?: string | null
+          id?: never
+          legacy?: boolean
+          lesson_date?: string | null
+          outcome?: string | null
+          role?: string
+          source_turn?: string | null
+          target?: string | null
+          turn?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paco_goal_events_user_id_turn_role_fkey"
+            columns: ["user_id", "turn", "role"]
+            isOneToOne: false
+            referencedRelation: "messages"
+            referencedColumns: ["user_id", "id", "role"]
+          },
+        ]
+      }
       paco_pending: {
         Row: {
           attempts: number
@@ -289,6 +352,12 @@ export type Database = {
       }
       paco_reply_decisions: {
         Row: {
+          characters: number
+          completed_at: string | null
+          model: string
+          persistent: boolean
+          replays: number
+          revoked: boolean
           listened_at: string | null
           offered: boolean
           operation: string
@@ -300,6 +369,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          characters?: number
+          completed_at?: string | null
+          model?: string
+          persistent?: boolean
+          replays?: number
+          revoked?: boolean
           listened_at?: string | null
           offered: boolean
           operation?: string
@@ -310,6 +385,12 @@ export type Database = {
           user_id: string
         }
         Update: {
+          characters?: number
+          completed_at?: string | null
+          model?: string
+          persistent?: boolean
+          replays?: number
+          revoked?: boolean
           listened_at?: string | null
           offered?: boolean
           operation?: string
@@ -320,6 +401,36 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      paco_reply_replays: {
+        Row: {
+          requested_at: string
+          seq: number
+          turn_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          requested_at?: string
+          seq?: never
+          turn_id: string
+          user_id: string
+        }
+        Update: {
+          requested_at?: string
+          seq?: never
+          turn_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "paco_reply_replays_user_id_turn_id_fkey"
+            columns: ["user_id", "turn_id"]
+            isOneToOne: false
+            referencedRelation: "paco_reply_decisions"
+            referencedColumns: ["user_id", "turn_id"]
+          },
+        ]
       }
       practice_attempts: {
         Row: {
@@ -684,6 +795,10 @@ export type Database = {
         Returns: Json
       }
       paco_cost_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
+      paco_goal_action: {
+        Args: { p_action: string; p_input: Json; p_user: string }
+        Returns: boolean
+      }
       paco_journal: {
         Args: { p_action: string; p_input: Json; p_user: string }
         Returns: boolean
@@ -692,6 +807,7 @@ export type Database = {
         Args: { p_action: string; p_input: Json; p_user: string }
         Returns: Json
       }
+      paco_reply_limits: { Args: never; Returns: Json }
       paco_gateway_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
       contract_action: { Args: { p_mode: string; p_action: string; p_input: Json }; Returns: Json }
       marketing_action:{ Args:{p_action:string;p_input:Json}; Returns:Json }

@@ -62,7 +62,7 @@ const receipt = {
 const operation = {
   userId: randomUUID(),
   id: row.operation,
-  tier: "trial" as const,
+  tier: "premium" as const,
   plan: "premium" as const,
   feature: "chat",
 };
@@ -242,7 +242,7 @@ test("Réservation associée à la session, preuve précoce et règlement rejou�
     ["reserve", "bind", "settle", "settle", "result", "reserve"],
   );
   const reservation = calls[0].p_input;
-  assert.equal(reservation.tier, "trial");
+  assert.equal(reservation.tier, "premium");
   assert.equal(reservation.user, operation.userId);
   assert.equal(reservation.operation, operation.id);
   assert.equal(reservation.bucket, "text");
@@ -367,7 +367,11 @@ test("Lecture financière paginée, aucune identité RPC dans le diagnostic", as
   assert.equal(calls[1].p_input.offset, 1000);
   assert.equal((await coverageAI(user)).costCoverageStart, null);
   const status = await ledgerDashboard(user);
-  assert.equal(status.diagnostics.length, 4);
+  assert.equal(status.diagnostics.length, 5);
+  assert.equal(
+    status.diagnostics.find((d) => d.task === "reply")?.modelVerified,
+    false,
+  );
   assert.ok(!JSON.stringify(status).includes(row.id));
 });
 

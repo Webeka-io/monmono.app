@@ -2,6 +2,7 @@ import { z } from "zod";
 import { StudioError } from "@/lib/studio/db";
 import { authorize, fail } from "@/lib/studio/admin";
 import { readJson } from "@/lib/ai/request";
+import { isoDay } from "@/lib/profit/calendar";
 import { replyUsage } from "@/lib/ai/reply-usage";
 import { costAction } from "@/lib/ai/costs";
 import { opaque } from "@/lib/ai/ledger-approval";
@@ -12,7 +13,10 @@ import { privateHeaders } from "@/app/auth/config";
 export const runtime = "nodejs";
 const cmd = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("dashboard") }),
-  z.strictObject({ action: z.literal("usage") }),
+  z.strictObject({
+    action: z.literal("usage"),
+    dates: z.strictObject({ from: isoDay, to: isoDay }).optional(),
+  }),
   // The modality-specific price schema in approvePrice checks all other
   // columns strictly and rejects irrelevant units or additional fields.
   z.looseObject({ action: z.literal("price"), preview: opaque.optional() }),
@@ -38,7 +42,8 @@ export async function POST(req: Request) {
     if (req.headers.get("x-studio-user") !== user || new URL(req.url).search)
       throw new StudioError("Session modifiée.", 403);
     const body = cmd.parse(await readJson(req, 16384));
-    if (body.action === "usage") return reply(await replyUsage(user));
+    if (body.action === "usage")
+      return reply(await replyUsage(user, body.dates));
     if (body.action === "reconcile")
       return reply(await reconcileAI(user, body, req.signal));
     if (body.action === "price") {

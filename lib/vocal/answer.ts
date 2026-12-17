@@ -94,9 +94,12 @@ export async function voiceAnswer(
 
 // The metered generation checks the same guard before accepting its output.
 export function validReply(answer: string, automatic: boolean) {
+  return answer.length <= 240 && safeReplyContent(answer, automatic);
+}
+
+export function safeReplyContent(answer: string, automatic: boolean) {
   return !(
     !answer ||
-    answer.length > 240 ||
     /[\p{Cc}\p{Cf}]/u.test(answer) ||
     !safeSentence(answer, automatic) ||
     voiceGuard(answer) ||

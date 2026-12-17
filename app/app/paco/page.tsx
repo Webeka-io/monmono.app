@@ -20,7 +20,7 @@ import {
 import { ActivatePaco } from "@/components/PacoConsent";
 import { Voice } from "@/components/Voice";
 import { frenchDate, today, type Note } from "@/lib/model";
-import { studentGoal } from "@/lib/journal/priority";
+import type { ReplyVoices } from "@/lib/reply-types";
 import { detectSkill } from "@/lib/coach";
 import { localReply } from "./local-reply";
 import {
@@ -32,13 +32,16 @@ import {
 } from "./Messages";
 import styles from "./chat.module.css";
 import { skills, skillList, type Skill } from "@/lib/catalog";
-import { type ChatEvent, guard } from "@/lib/ai/safety";
+import type { ChatEvent } from "@/lib/ai/safety";
+import { voiceGuard } from "@/lib/vocal/guard";
+import { checkSession } from "@/lib/student-session";
 
 type Turn = {
   id: string;
   text: string;
   clip?: Blob;
   intent?: string;
+  goalId?: string;
   date?: string;
   localOnly?: true;
 };
@@ -50,8 +53,7 @@ export default function PacoPage() {
 }
 
 function Conversation() {
-  const { data, userId, voiceEnabled, replyAudio, setReplyAudio } =
-    useStudent();
+  const { data, userId, voiceEnabled, clearReplyAudio } = useStudent();
   const search = useSearchParams();
   const [legacyPreparation, setLegacyPreparation] = useState(false);
   const [started, setStarted] = useState(false);
@@ -59,7 +61,7 @@ function Conversation() {
     search.get("intent") || (legacyPreparation ? "preparer" : "");
   const intent =
     !started &&
-    ["raconter", "preparer", "commencer", "revoir"].includes(requested)
+    ["raconter", "preparer", "commencer", "revoir", "bilan"].includes(requested)
       ? requested
       : undefined;
   const day = search.get("date") || "";
@@ -68,40 +70,50 @@ function Conversation() {
   const reads = useNavigationReads();
   const journal = useJournal(userId, date);
   const [changing, setChanging] = useState(false);
-  const [voiceId, setVoiceId] = useState<string | null>(null);
+  const [voices, setVoices] = useState<ReplyVoices>({});
+  const historyVersion = useRef(0);
   const [away, setAway] = useState(false);
   const [recorded, setRecorded] = useState<Blob>();
-  const [answered, setAnswered] = useState("");
   const [pendingText, setPendingText] = useState<boolean>();
   const wantsText = pendingText ?? journal.preferences.written_only;
   const allowVoice =
     data.profile.ai &&
     !wantsText &&
     !changing &&
-    !journal.loading &&
+    journal.initialized &&
     !journal.error;
   const target = journal.days.find((item) => item.date === date);
-  const goal = studentGoal(data, journal.days[0])?.goal;
+  // Never reuse a previous account's URL or inject a target from the query string.
+  const goal = journal.activeGoal?.goal;
+  const goalId =
+    (intent === "preparer" || intent === "bilan") &&
+    journal.activeGoal?.id === search.get("goalId")
+      ? journal.activeGoal?.id
+      : undefined;
   const introduction =
     intent === "commencer"
       ? "Pour ta première leçon, tu peux demander au moniteur de te montrer comment t’installer et régler tes rétroviseurs. Qu’aimerais-tu savoir avant de commencer ?"
-      : intent === "preparer"
+      : intent === "bilan"
         ? goal
-          ? `Ton objectif · ${goal}\nQu’aimerais-tu revoir avant la leçon ?`
-          : "Que voudrais-tu travailler avec ton moniteur à ta prochaine leçon ?"
-        : intent === "revoir" && target
-          ? `${summary(target).title} · ${frenchDate(target.date)}\nSur quel moment veux-tu revenir ?`
-          : intent === "revoir"
-            ? "Quelle situation veux-tu qu’on reprenne ensemble ?"
-            : "Comment s’est passée ta dernière leçon ?";
+          ? `Ton objectif · ${goal}\nJe t’écoute.`
+          : "Sur quel moment de ta leçon veux-tu faire le point ?"
+        : intent === "preparer"
+          ? goal
+            ? `Ton objectif · ${goal}\nQu’aimerais-tu revoir avant la leçon ?`
+            : "Que voudrais-tu travailler avec ton moniteur à ta prochaine leçon ?"
+          : intent === "revoir" && target
+            ? `${summary(target).title} · ${frenchDate(target.date)}\nSur quel moment veux-tu revenir ?`
+            : intent === "revoir"
+              ? "Quelle situation veux-tu qu’on reprenne ensemble ?"
+              : "Comment s’est passée ta dernière leçon ?";
   async function changePreferences(patch: Partial<typeof journal.preferences>) {
     if (changing) return;
     setChanging(true);
     setPendingText(patch.written_only);
     try {
       if ((await journal.updatePreferences(patch)) && patch.written_only) {
-        setReplyAudio(null);
-        setVoiceId(null);
+        clearReplyAudio();
+        setVoices({});
       }
     } finally {
       setChanging(false);
@@ -131,10 +143,16 @@ function Conversation() {
   const enabled =
     configured && data.profile.ai && quotas?.chat.configured === true;
   const empty = enabled && quotaReached(quotas?.chat);
-  const waiting = (configured === null && !error) || quotas === undefined;
+  const waiting =
+    !journal.initialized ||
+    (configured === null && !error) ||
+    quotas === undefined;
   const needsConsent = !data.profile.ai;
   const ready = !!enabled && !empty;
   const stop = !!notice?.stop;
+  const firstQuota = messages.find(
+    (m) => m.role === "assistant" && voices[m.id] === "quota",
+  )?.id;
 
   useEffect(() => {
     const request = new AbortController();
@@ -145,61 +163,101 @@ function Conversation() {
     window.addEventListener("hashchange", checkHash, {
       signal: request.signal,
     });
-    async function historyResponse() {
-      const queued = await reads?.take("/api/chat", userId);
-      if (request.signal.aborted) return;
-      return (
-        queued ??
-        fetch("/api/chat", {
-          headers: { "x-student": userId },
-          signal: request.signal,
-          cache: "no-store",
-        })
-      );
-    }
-    historyResponse()
-      .then(async (response) => {
-        if (!response?.ok) throw new Error();
-        const history = await response.json();
-        if (history.conversationId !== userId) throw new Error();
-        if (!request.signal.aborted) {
-          setMessages(history.messages);
-          setVoiceId(history.voiceId ?? null);
-          setConfigured(history.configured);
+    const signal = request.signal;
+    let mountedHistory = false;
+    async function readHistory() {
+      if (sending.current) return;
+      const version = ++historyVersion.current;
+      try {
+        const queued = await reads?.take("/api/chat", userId);
+        if (signal.aborted || version !== historyVersion.current) return;
+        const response =
+          queued ??
+          (await fetch("/api/chat", {
+            headers: { "x-student": userId },
+            signal,
+            cache: "no-store",
+          }));
+        if (signal.aborted || version !== historyVersion.current) return;
+        if (!response.ok) {
+          checkSession(response);
+          throw new Error();
         }
-      })
-      .catch(() => {
-        if (!request.signal.aborted) {
+        const history: {
+          conversationId: string;
+          messages: ChatMessage[];
+          configured: boolean;
+          voices?: ReplyVoices;
+        } = await response.json();
+        if (signal.aborted || version !== historyVersion.current) return;
+        if (history.conversationId !== userId) throw new Error();
+        // Keep only authorized session blobs. Private clips are owned by their
+        // bubble and released as soon as the corresponding turn disappears.
+        const offers = history.voices ?? {};
+        clearReplyAudio(
+          new Set(
+            Object.keys(offers).filter(
+              (id) => offers[id] === "cached" || offers[id] === "session",
+            ),
+          ),
+        );
+        setVoices(offers);
+        setConfigured(history.configured);
+        const firstRead = !mountedHistory;
+        mountedHistory = true;
+        setMessages((current) => {
+          if (firstRead) return history.messages;
+          // Do not discard a local dictation, unsaved exchange or interrupted
+          // response while updating access after a tab/account change.
+          const local = new Set(
+            current.filter((m) => m.local || m.uncertain).map((m) => m.id),
+          );
+          const saved = history.messages
+            .filter((m) => !local.has(m.id))
+            .map((m) => {
+              const clip =
+                m.role === "user"
+                  ? current.find(
+                      (prev) =>
+                        prev.role === "user" &&
+                        prev.id === m.id &&
+                        prev.content === m.content,
+                    )?.clip
+                  : undefined;
+              return clip ? { ...m, clip } : m;
+            });
+          return [...saved, ...current.filter((m) => local.has(m.id))];
+        });
+      } catch {
+        if (signal.aborted || version !== historyVersion.current) return;
+        if (!mountedHistory) {
           setConfigured(false);
           setError("Historique indisponible. Recharge la page pour réessayer.");
         }
-      });
+      }
+    }
+    void readHistory();
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (!document.hidden) void readHistory();
+      },
+      { signal },
+    );
+    window.addEventListener("focus", readHistory, { signal });
+    window.addEventListener(
+      "paco-access-change",
+      () => {
+        setVoices({});
+        void readHistory();
+      },
+      { signal },
+    );
     return () => {
       request.abort();
       sending.current?.abort();
     };
-  }, [userId, reads]);
-
-  // Refresh only the offer, never overwrite a local draft, clip or stream.
-  useEffect(() => {
-    if (!answered) return;
-    const request = new AbortController();
-    fetch("/api/chat", {
-      headers: { "x-student": userId },
-      signal: request.signal,
-      cache: "no-store",
-    })
-      .then(async (response) => {
-        if (!response.ok) return;
-        const history = await response.json();
-        if (!request.signal.aborted && history.conversationId === userId)
-          setVoiceId(history.voiceId ?? null);
-      })
-      .catch(() => {
-        /* The written response is already complete. */
-      });
-    return () => request.abort();
-  }, [answered, userId]);
+  }, [userId, clearReplyAudio, reads]);
 
   // Keep the thread in place when the student scrolls back during a reply.
   useLayoutEffect(() => {
@@ -289,7 +347,7 @@ function Conversation() {
     setEmojis(false);
     setSaved(false);
     follow.current = true;
-    const caution = guard(text);
+    const caution = voiceGuard(text);
     if (caution?.stop || caution?.rejected) {
       setNotice(caution);
       return;
@@ -304,6 +362,7 @@ function Conversation() {
     setRecorded(undefined);
     const stamp = new Date().toISOString();
     const controller = new AbortController();
+    ++historyVersion.current;
     sending.current = controller;
     setPending(true);
     setLimited(false);
@@ -314,6 +373,7 @@ function Conversation() {
     setError("");
     setNotice(null);
     let answer = "";
+    let voice: ReplyVoices[string] | undefined;
     const previousTurn = messages.filter((m) => m.id === id);
     function restore() {
       setMessages((previous) => [
@@ -373,6 +433,7 @@ function Conversation() {
           localOnly,
           vocal: turn.clip ? true : undefined,
           intent: turn.intent,
+          goalId: turn.goalId,
           date: turn.date,
         }),
         signal: controller.signal,
@@ -426,6 +487,7 @@ function Conversation() {
         if (!result.answer) throw new Error();
         if (result.limited) setLimited(true);
         answer = result.answer;
+        voice = result.voice;
       } else {
         if (!response.ok || !response.body) throw new Error();
         const reader = response.body
@@ -442,16 +504,20 @@ function Conversation() {
           for (const line of lines) {
             const event: ChatEvent = JSON.parse(line);
             if ("error" in event) throw new Error();
-            if ("done" in event) done = true;
-            if ("delta" in event) {
-              answer += event.delta;
-              render("pending");
+            if ("done" in event) {
+              done = true;
+              voice = event.voice;
             }
+            // Keep the three dots while the server validates the final format.
+            if ("delta" in event) answer += event.delta;
           }
         }
       }
       render("complete");
-      if (!localOnly) setAnswered(id);
+      if (voice) {
+        const decision = voice;
+        setVoices((prev) => ({ ...prev, [id]: decision }));
+      }
       setDraft("");
       setRetry(null);
     } catch {
@@ -479,7 +545,14 @@ function Conversation() {
     void ask(
       retry?.text === text
         ? retry
-        : { id: crypto.randomUUID(), text, clip: recorded, intent, date },
+        : {
+            id: crypto.randomUUID(),
+            text,
+            clip: recorded,
+            intent,
+            date,
+            goalId,
+          },
     );
   }
 
@@ -500,8 +573,9 @@ function Conversation() {
   const optIn = (
     <div className={styles.optIn}>
       <p>
-        Avec ton accord, Paco prépare des bilans modifiables à partir de tes
-        prochains récits envoyés.
+        Avec ton accord, Paco prépare des bilans modifiables et un objectif à
+        partir de tes prochains récits. Il conserve aussi les vocaux que tu
+        demandes pour les réécouter sur tes appareils.
       </p>
       <button
         className="link"
@@ -552,42 +626,43 @@ function Conversation() {
         }}
       >
         <div className={styles.thread}>
-          {messages.map((m, i) => (
-            <Bubble
-              key={m.id + m.role}
-              message={m}
-              previous={messages[i - 1]}
-              generating={pending && m === lastMessage}
-              voice={
-                !stop &&
-                allowVoice &&
-                (m.id === voiceId || m.id === replyAudio?.id)
-              }
-              onReview={
-                stop || m.status === "pending" || m.local
-                  ? undefined
-                  : () => review({ id: m.id, text: m.content })
-              }
-              onRetry={
-                !needsConsent && !pending && !stop && !draft && !dictating
-                  ? () => {
-                      const question = messages.find(
-                        (q) => q.id === m.id && q.role === "user",
-                      );
-                      if (!question) return;
-                      if (m.status === "interrupted" && !m.uncertain)
-                        prepareAgain(question.content);
-                      else
-                        void ask({
-                          id: m.id,
-                          text: question.content,
-                          clip: question.clip,
-                        });
-                    }
-                  : undefined
-              }
-            />
-          ))}
+          {journal.initialized &&
+            messages.map((m, i) => (
+              <Bubble
+                key={m.id + m.role}
+                message={m}
+                previous={messages[i - 1]}
+                generating={pending && m === lastMessage}
+                voice={!stop && allowVoice ? voices[m.id] : undefined}
+                showQuota={!stop && allowVoice && m.id === firstQuota}
+                onQuota={() =>
+                  setVoices((prev) => ({ ...prev, [m.id]: "quota" }))
+                }
+                onReview={
+                  stop || m.status === "pending" || m.local
+                    ? undefined
+                    : () => review({ id: m.id, text: m.content })
+                }
+                onRetry={
+                  !needsConsent && !pending && !stop && !draft && !dictating
+                    ? () => {
+                        const question = messages.find(
+                          (q) => q.id === m.id && q.role === "user",
+                        );
+                        if (!question) return;
+                        if (m.status === "interrupted" && !m.uncertain)
+                          prepareAgain(question.content);
+                        else
+                          void ask({
+                            id: m.id,
+                            text: question.content,
+                            clip: question.clip,
+                          });
+                      }
+                    : undefined
+                }
+              />
+            ))}
           {introductionVisible && (
             <Bubble
               message={{
@@ -823,9 +898,8 @@ function Conversation() {
             <ActivatePaco initiallyOpen onActivated={() => setInfo(false)} />
           ) : !enabled ? (
             <p>
-              Paco répond en mode limité, sans utiliser de question IA. Seul le
-              texte envoyé reste dans le fil. Une transcription utilise une
-              dictée.
+              Paco répond en mode limité, sans utiliser de question IA. Une
+              transcription de ta voix utilise une dictée.
             </p>
           ) : null}
           <label>
@@ -840,8 +914,13 @@ function Conversation() {
             Réponses écrites uniquement
           </label>
           <small>
-            Tu peux toujours dicter tes messages si la transcription est
-            disponible.
+            Ce choix efface les vocaux de Paco enregistrés et désactive les
+            appels. Tu peux toujours dicter tes messages si la transcription est
+            disponible. La transcription de Paco est gratuite. À la première
+            écoute, un vocal utilise ton solde de vocaux, sans décompter de
+            minute d’appel. La réécoute est gratuite. Les vocaux privés restent
+            liés à leur message. En mode session, ils disparaissent au
+            rechargement.
           </small>
           {!needsConsent && !journal.preferences.journal
             ? optIn
@@ -865,10 +944,9 @@ function Conversation() {
                 <p role="status">{exhaustedMessage(quotas.chat)}</p>
               )}
               <p>
-                Une réponse IA utilise une question et chaque transcription
-                utilise une dictée. Seul le texte envoyé reste dans ton
-                historique. Écouter une réponse ne décompte aucune minute
-                d’appel.
+                Une réponse IA utilise une question et chaque transcription de
+                ta voix utilise une dictée. Seul le texte de ta dictée reste
+                dans ton historique.
               </p>
               <PacoBalance quotas={quotas} resource="chat" />
               <PacoBalance quotas={quotas} resource="transcribe" />

@@ -24,6 +24,46 @@ export function admin() {
   });
 }
 
+// Check learning permissions and reply quotas independently.
+// The old trial used Premium permissions and free voice credits at once.
+export async function expectStudentPlan(
+  page: Page,
+  origin: string,
+  userId: string,
+  plan: "free" | "premium",
+) {
+  const headers = { origin, "x-student": userId };
+  const premium = plan === "premium";
+  const status = await page.request.post(origin + "/api/billing/status", {
+    headers,
+    data: { local: true },
+  });
+  expect(status.status()).toBe(200);
+  const access = await status.json();
+  expect(access).toMatchObject({
+    plan,
+    billing: { active: premium, pilot: false },
+    rights: { fullHistory: premium, personalized: premium, exam: premium },
+  });
+  expect(access.billing).not.toHaveProperty("trialUntil");
+  const quotas = await page.request.get(origin + "/api/quotas", {
+    headers: { ...headers, "x-paco-replies": "1" },
+  });
+  expect(quotas.status()).toBe(200);
+  expect(await quotas.json()).toMatchObject({
+    plan,
+    replies: {
+      tier: plan,
+      count: 0,
+      characters: 0,
+      countLimit: premium ? 200 : 5,
+      characterLimit: premium ? 30000 : 1000,
+      start: premium ? expect.any(String) : null,
+      end: premium ? expect.any(String) : null,
+    },
+  });
+}
+
 export async function mailLink(email: string, type: "signup" | "recovery") {
   let link: URL | undefined;
   await expect

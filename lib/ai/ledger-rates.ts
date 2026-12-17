@@ -54,7 +54,7 @@ export const priceSchema = z
     }),
     z.strictObject({
       ...base,
-      model: z.literal("elevenlabs/eleven-flash-v2.5"),
+      model: z.enum(["elevenlabs/eleven-flash-v2.5", "elevenlabs/eleven-v4"]),
       step: z.literal("speech"),
       character: price,
     }),

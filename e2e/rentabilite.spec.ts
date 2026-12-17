@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { prepareJournal } from "../tests/rentabilite-db";
 import { once } from "node:events";
 import { Client } from "pg";
+import { parisDay } from "../lib/profit/calendar";
 import { admin } from "./helpers";
 import { createStudioDatabase } from "../tests/studio-database";
 import { demo } from "../tests/rentabilite-fixture";
@@ -105,6 +106,13 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
             csv: marketingHeader + "\n2026-12-01;meta;PUB-1;EUR;HT;10;",
           },
         });
+      const day = parisDay(new Date());
+      const usage = () =>
+        page.request.post(origin + "/api/admin/paco-control", {
+          headers: { origin, "x-studio-user": user },
+          data: { action: "usage", dates: { from: day, to: day } },
+        });
+      expect((await usage()).status()).toBe(403);
       const controls = () =>
         page.request.post(origin + "/api/admin/paco-control", {
           headers: { origin, "x-studio-user": user },
@@ -182,6 +190,59 @@ test("Rentabilité · accès admin, import privé et affichage mobile sans donn�
           expect((await page.request.get(url + "?mode=live")).status()).toBe(
             400,
           );
+
+          const turn = randomUUID();
+          await ledger.query(
+            `insert into public.paco_reply_decisions
+              (user_id,practice_day,turn_id,tier,offered,listened_at,completed_at,outcome,characters,replays)
+             values ($1,$2,$3,'free',true,now(),now(),'success',157,1)`,
+            [user, day, turn],
+          );
+          await ledger.query(
+            "insert into public.paco_reply_replays(user_id,turn_id) values ($1,$2)",
+            [user, turn],
+          );
+          const response = await usage();
+          expect(response.status()).toBe(200);
+          expect(response.headers()["cache-control"]).toContain("no-store");
+          const totals = await response.json();
+          const hash = (value: string) =>
+            createHash("sha256").update(value).digest("hex");
+          const actor = hash("monmono:finance:v1:" + user);
+          const pseudonym =
+            "MM-" +
+            hash("monmono:profit:learner:v1:test:" + actor)
+              .slice(0, 16)
+              .toUpperCase();
+          expect(totals.students).toContainEqual(
+            expect.objectContaining({
+              account: pseudonym,
+              offered: 1,
+              listened: 1,
+              success: 1,
+              replays: 1,
+              fallback: 0,
+              characters: 157,
+            }),
+          );
+          for (const secret of [user, actor, turn])
+            expect(JSON.stringify(totals)).not.toContain(secret);
+          await page.goto(origin + "/admin/rentabilite");
+          await page
+            .getByRole("navigation", { name: "Vues du tableau" })
+            .getByRole("button", { name: "IA par élève", exact: true })
+            .click();
+          await page
+            .getByText("Vocaux du fil par élève", { exact: true })
+            .click();
+          await page
+            .getByRole("searchbox", {
+              name: "Rechercher une référence dans les vocaux",
+            })
+            .fill(pseudonym);
+          const card = page.getByRole("article").filter({ hasText: pseudonym });
+          await expect(card).toContainText("Caractères connus 157");
+          await expect(card).toContainText("Réécoutes servies 1");
 
           const learners = await ia("?span=week");
           expect(learners.status()).toBe(200);

@@ -172,7 +172,8 @@ const service = {
   chat: "Conversation",
   analysis: "Débriefs et corrections",
   transcription: "Transcription",
-  speech: "Voix de Paco",
+  speech: "Appels continus de Paco",
+  reply: "Vocaux du fil",
 };
 export function Diagnostics({ rows }: { rows: GatewayDiagnostic[] }) {
   return (
@@ -213,10 +214,11 @@ export function Diagnostics({ rows }: { rows: GatewayDiagnostic[] }) {
   );
 }
 
-const models: Record<LedgerStep, string> = {
+const models = {
   text: "openai/gpt-4.1-mini",
   transcription: "openai/gpt-transcribe",
   speech: "elevenlabs/eleven-flash-v2.5",
+  reply: "elevenlabs/eleven-v4",
 };
 const sources = {
   simulation: "Simulation",
@@ -280,7 +282,8 @@ export function Rates({
   rates: GatewayPrice[];
   confirmed: (data: ControlReport) => void;
 }) {
-  const [step, choose] = useState<LedgerStep>("text");
+  const [selection, choose] = useState<keyof typeof models>("text");
+  const step: LedgerStep = selection === "reply" ? "speech" : selection;
   const [preview, setPreview] = useState<PricePreview>();
   const [busy, lock] = useState(false);
   const [error, warn] = useState(false);
@@ -298,7 +301,7 @@ export function Rates({
         const price = {
           action: "price",
           step,
-          model: models[step],
+          model: models[selection],
           serviceTier: "standard",
           effective: new Date(value("effective")).toISOString(),
           source: input.get("source"),
@@ -356,12 +359,14 @@ export function Rates({
           <label>
             Modèle et étape
             <select
-              value={step}
-              onChange={(event) => choose(event.target.value as LedgerStep)}
+              value={selection}
+              onChange={(event) =>
+                choose(event.target.value as keyof typeof models)
+              }
             >
-              {(Object.keys(models) as LedgerStep[]).map((k) => (
+              {(Object.keys(models) as (keyof typeof models)[]).map((k) => (
                 <option key={k} value={k}>
-                  {steps[k]} · {models[k]}
+                  {k === "reply" ? "Vocaux du fil" : steps[k]} · {models[k]}
                 </option>
               ))}
             </select>

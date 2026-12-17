@@ -54,7 +54,7 @@ const correction =
 const reported =
   /(?:moniteur|monitrice|il|elle) (?:m'a dit|m'a explique|trouve|a dit|m'a conseille|m'a fait remarquer)/;
 const support =
-  /m'a (?:un peu |encore |aussi )?(?:aide|guide|rappele|corrige|montre)|me guidait|avec (?:son |de l'|l'|une? peu d')?aide|avec (?:un |des )?rappels?|a du intervenir|a repris (?:les commandes|le volant)|pas (?:tout )?seul/;
+  /m'a (?:un peu |encore |aussi )?(?:aide|guide|rappele|corrige|montre)|me guidait|me (?:disait|montrait|rappelait) (?:a chaque fois )?(?:quand|comment|ou) |avec (?:son |de l'|l'|une? peu d')?aide|avec (?:un |des )?rappels?|a du intervenir|a repris (?:les commandes|le volant)|pas (?:tout )?seul/;
 const independent =
   /\b(?:seule?s?|sans (?:aucun |son |la moindre )?(?:aide|rappels?|intervention|guidage)|sans qu'(?:il|elle) (?:ne )?me (?:guide|le rappelle|dise|corrige|le dise)|en autonomie)\b/;
 const repetition =

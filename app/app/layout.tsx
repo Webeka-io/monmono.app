@@ -1,6 +1,11 @@
 import { headers } from "next/headers";
 import { identity, renderProfile } from "@/lib/server";
-import { pending, preferences, readDays } from "@/lib/journal/server";
+import {
+  pending,
+  preferences,
+  readDays,
+  visibleGoals,
+} from "@/lib/journal/server";
 import { bootstrap } from "@/lib/student-server";
 import { StudentProvider } from "@/components/Student";
 
@@ -9,15 +14,19 @@ import { StudentProvider } from "@/components/Student";
 // authorize the query. A pending job must run in /api/journal, never here.
 async function homeJournal() {
   const me = await identity();
-  if (!me || !(await renderProfile(me.userId, me.db)).data.profile.ready)
-    return;
-  const [job, { journal, written_only }] = await Promise.all([
-    pending(me),
-    preferences(me),
-  ]);
+  if (!me) return;
+  const { data } = await renderProfile(me.userId, me.db);
+  if (!data.profile.ready) return;
+  const [job, prefs] = await Promise.all([pending(me), preferences(me)]);
   if (job) return;
+  const { journal, written_only } = prefs;
+  const [days, goals] = await Promise.all([
+    journal ? readDays(me, { limit: 1 }) : [],
+    visibleGoals(me, data, prefs),
+  ]);
   return {
-    days: journal ? await readDays(me, { limit: 1 }) : [],
+    days,
+    goals: goals.filter((goal) => goal.active),
     preferences: { journal, written_only },
   };
 }

@@ -13,6 +13,7 @@ export async function GET() {
   const tables = [
     "paco_preferences",
     "paco_days",
+    "paco_goal_events",
     "paco_reply_decisions",
     "profiles",
     "conversations",
@@ -59,6 +60,7 @@ export async function GET() {
         .eq("user_id", userId)
         .order(first);
       if (table === "messages") query.order("role");
+      if (table === "paco_reply_decisions") query.order("turn_id");
       if (table === "product_events") query.order("ref");
       const { data, error } = await query.range(n, n + 499);
       if (error) return reply({}, 503);

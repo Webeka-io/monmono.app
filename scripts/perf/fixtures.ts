@@ -97,10 +97,9 @@ async function history(
 export async function prepare(baseURL: string) {
   if (
     !/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(baseURL) ||
-    process.env.VERCEL ||
-    process.env.PACO_TRIAL_START
+    process.env.VERCEL
   )
-    throw Error("Serveur local requis, sans essai automatique.");
+    throw Error("Serveur local requis.");
   const db = admin(); // vérifie SUPABASE_ENV et l'URL exacte du service local
   const created = new Set<string>();
   const now = Date.now();
@@ -209,7 +208,13 @@ export async function mockPaco(page: Page) {
         if (!response.ok) return response;
         const data = await response.json();
         if (url.pathname === "/api/chat")
-          return Response.json({ ...data, configured: true, voiceId });
+          // Old and current builds can be measured in the same paired run.
+          return Response.json({
+            ...data,
+            configured: true,
+            voiceId,
+            voices: {},
+          });
         if (data.chat) data.chat.configured = true;
         return Response.json(data);
       }
@@ -218,7 +223,8 @@ export async function mockPaco(page: Page) {
         voiceId = payload.id;
         await new Promise((resolve) => setTimeout(resolve, 120));
         return new Response(
-          JSON.stringify({ delta: answer }) + '\n{"done":true}\n',
+          JSON.stringify({ delta: answer }) +
+            '\n{"done":true,"voice":"available"}\n',
           {
             headers: { "content-type": "application/x-ndjson" },
           },

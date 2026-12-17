@@ -85,7 +85,7 @@ export function Highlights({ data }: Props) {
         <div>
           <dt>Abonnés payants actifs</dt>
           <dd>{covered ? unit(r.active) : "—"}</dd>
-          <small>À la clôture · hors essais</small>
+          <small>À la clôture de la période</small>
         </div>
         <div>
           <dt>MRR HT</dt>
@@ -328,7 +328,7 @@ const features: Record<string, string> = {
   analysis: "Analyses",
   audio: "Dictées",
   transcribe: "Dictées",
-  voice: "Appels",
+  voice: "Appels et vocaux",
   oral: "Oral d’examen",
 };
 function Usage({ data: { current: r } }: Props) {

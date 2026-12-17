@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import Stripe from "stripe";
 import { Client } from "pg";
-import { admin } from "./helpers";
+import { admin, expectStudentPlan } from "./helpers";
 import { emptyData, today } from "../lib/model";
 import { emptyLesson } from "../lib/coach";
 import { simulateStripe } from "./stripe-provider";
 
-test("Premium · de la découverte épuisée au paiement simulé sans retour, puis résiliation et échéance", async ({
+test("Premium · droits ouverts uniquement après paiement simulé, puis résiliation et échéance", async ({
   page,
 }) => {
   test.setTimeout(135000);
@@ -44,6 +44,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       env: {
         ...process.env,
         APP_URL: origin,
+        PILOT_ENABLED: "false",
         PACO_VOICE_MODE: "mock",
         PACO_VOICE_MONTHLY_BUDGET_CENTS: "10000",
         PACO_VOICE_MAX_BASE_MICROS: "500",
@@ -267,6 +268,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     ).toHaveAttribute("href", "/app/suivi");
     await page.goto(origin + "/premium?billing=returned");
     expect(await balance()).toMatchObject({ plan: "free", remaining: 0 });
+    await expectStudentPlan(page, origin, user, "free");
     await page.goto("about:blank");
     const notify = async (type: string) => {
       const object = type === "invoice.paid" ? "invoice" : "subscription";
@@ -302,6 +304,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     stripe.activate();
     await notify("invoice.paid");
     expect(await balance()).toMatchObject({ plan: "premium", remaining: 1200 });
+    await expectStudentPlan(page, origin, user, "premium");
     await page.goto(origin + "/premium?billing=returned");
     await expect(
       page.getByRole("heading", { name: "Bienvenue dans Premium !" }),
@@ -344,6 +347,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     stripe.expire();
     await notify("customer.subscription.deleted");
     expect(await balance()).toMatchObject({ plan: "free", remaining: 0 });
+    await expectStudentPlan(page, origin, user, "free");
     expect(stripe.sessions()).toBe(1);
     expect(
       (await db.from("profiles").select("data").eq("user_id", user).single())

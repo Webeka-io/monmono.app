@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { admin } from "@/lib/server";
 import { billingScope, quotaFor, selectPlan } from "@/lib/billing/policy";
-import { canTryPremium, trialUntil } from "@/lib/billing/trial";
 import { today, dataSchema } from "@/lib/model";
 import type { Json } from "../database.types";
 import {
@@ -58,7 +57,7 @@ export async function readFacts(
   };
   const data = dataSchema.parse(facts.data);
   const grant = entitlement.parse(facts.entitlement);
-  let plan = selectPlan(
+  const plan = selectPlan(
     grant,
     {
       pilot: process.env.PILOT_ENABLED === "true",
@@ -67,15 +66,6 @@ export async function readFacts(
     },
     now.getTime(),
   );
-  // Scheduled reminders have no browser session. Only use the account ID
-  // selected by the authenticated dispatcher, never a profile timestamp.
-  if (canTryPremium(plan, grant, process.env, now.getTime())) {
-    const result = await admin().auth.admin.getUserById(user);
-    if (result.error || result.data.user?.id !== user)
-      throw Error("PUSH_FACTS");
-    if (trialUntil(result.data.user, process.env, now.getTime()))
-      plan = "premium";
-  }
   const limits = quotaFor(plan, "exercise");
   const exerciseAvailable =
     facts.exerciseCount < (limits.daily ?? 0) &&

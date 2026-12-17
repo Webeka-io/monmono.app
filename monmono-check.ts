@@ -12,8 +12,7 @@ async function verify() {
         !["20261216","20261217130000"].includes(process.env.MONMONO_BILLING_SCHEMA??"") ||
         process.env.BILLING_LIVE_AUTHORIZED==="true" ||
         (process.env.PACO_PUBLISH_ENABLED==="true" && process.env.PACO_MAKE_PAIRING!=="enabled") ||
-        (process.env.PACO_AI_MODE!=="off" && (process.env.PACO_AI_MODE!=="gateway" || !gatewayScope())) ||
-        !Number.isFinite(Date.parse(process.env.PACO_TRIAL_START || "")))) throw Error('SCOPE')
+        (process.env.PACO_AI_MODE!=="off" && (process.env.PACO_AI_MODE!=="gateway" || !gatewayScope())))) throw Error('SCOPE')
   if (!local && process.env.PACO_MAKE_PAIRING==="enabled") {
     const reviewer=process.env.PACO_REVIEWER_SHA256 ?? ""
     if (!/^[0-9a-f]{64}$/.test(reviewer) || process.env.PACO_MAKE_KEY!==undefined ||

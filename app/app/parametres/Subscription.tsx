@@ -16,7 +16,6 @@ import {
   refreshBalances,
   usePacoQuotas,
 } from "@/components/PacoBalance";
-import { PremiumTrial } from "@/components/PremiumTrial";
 import type { VoiceInfo } from "@/lib/vocal/types";
 import "./subscription.css";
 
@@ -126,11 +125,10 @@ export function Subscription({
   const focus = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  const quotas = usePacoQuotas(userId, !billing.balancesOffline);
+  const quotas = usePacoQuotas(userId, !billing.balancesOffline, true);
   const item = isOffer(billing.offerCode) ? catalogue[billing.offerCode] : null;
   const end = billing.end && date(billing.end) ? parisTime(billing.end) : null;
   const current = billing.active || billing.subscribed;
-  const trial = !current && !billing.pilot && billing.trialUntil;
   const due =
     current &&
     ["incomplete", "past_due", "unpaid"].includes(billing.status ?? "");
@@ -145,9 +143,7 @@ export function Subscription({
     ? offerName(billing.offerCode)
     : billing.pilot
       ? "Accès pilote"
-      : trial
-        ? `Essai Premium · ${offer.trialDays} jours`
-        : "Formule gratuite";
+      : "Formule gratuite";
   const after = billing.pilot
     ? "Ton accès pilote reste indépendant de Premium."
     : "Ensuite, ton compte repasse au gratuit.";
@@ -326,13 +322,11 @@ export function Subscription({
                 <p>Renouvellement désactivé</p>
               ) : regular && !uncertain ? (
                 <p>Renouvellement automatique actif</p>
-              ) : trial ? (
-                <p>Ton accès Premium est offert.</p>
               ) : !current ? (
                 <p>
                   {billing.pilot
-                    ? "Ton accès pilote est activé."
-                    : "Ton compte reste gratuit."}
+                    ? "Ton accès pilote est indépendant de l’abonnement Premium."
+                    : "Ton compte reste gratuit sans limite de durée."}
                 </p>
               ) : null}
               {billing.pilot && current && (
@@ -343,11 +337,6 @@ export function Subscription({
               <Balance key={billing.end} userId={userId} />
             )}
           </div>
-          {trial && (
-            <p>
-              <PremiumTrial until={trial} />
-            </p>
-          )}
           {current && end && !uncertain && (
             <p className="subscription-date">
               <CalendarDays size={21} aria-hidden />
@@ -383,9 +372,9 @@ export function Subscription({
             )}
           {!current && (
             <p>
-              {billing.pilot || trial
+              {billing.pilot
                 ? "Historique complet et entraînements personnalisés."
-                : "Défi du jour, bilan écrit et dernier objectif."}{" "}
+                : "Tu gardes le défi du jour, le bilan écrit et ton dernier objectif. Les échanges avec Paco sont limités. Premium s’active après confirmation du paiement."}
             </p>
           )}
           {!billing.balancesOffline && (
@@ -395,7 +384,10 @@ export function Subscription({
               <p className="muted">
                 Les heures sont celles de Paris. La première limite atteinte
                 s’applique, sans report. Une dictée de 90 secondes maximum est
-                distincte d’un appel en direct. Tu peux toujours écrire ton
+                distincte d’un appel en direct. Générer un vocal dans le fil
+                utilise un crédit et le nombre de caractères du message, sans
+                prendre de minutes d’appel. Les transcriptions et les réécoutes
+                d’un vocal disponible sont incluses. Tu peux toujours écrire ton
                 bilan à la main.
               </p>
             </div>
@@ -441,7 +433,6 @@ export function Subscription({
             )}
             {!current &&
               !billing.pilot &&
-              !trial &&
               !billing.pending &&
               !uncertain &&
               (billing.checkout ? (

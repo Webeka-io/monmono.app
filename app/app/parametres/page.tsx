@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Download, LogOut, ShieldCheck } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { announceSignout } from "@/lib/student-session";
 import { ProfileFields } from "@/components/ProfileFields";
 import { Reminders } from "@/components/Reminders";
 import { forgetPush } from "@/lib/pwa-client";
@@ -93,7 +94,7 @@ function PacoStatus() {
   );
 }
 function Account() {
-  const { userId, setReplyAudio } = useStudent();
+  const { userId, clearReplyAudio } = useStudent();
   const erased = useSearchParams().get("historique") === "efface";
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -104,6 +105,7 @@ function Account() {
     setPending(true);
     setMessage("");
     try {
+      if (action === "delete") announceSignout();
       const res = await fetch("/api/account", {
         method: "POST",
         headers: { "content-type": "application/json", "x-student": userId },
@@ -114,8 +116,10 @@ function Account() {
       });
       if (res.ok) {
         if (action !== "forget-practice") {
-          setReplyAudio(null);
-          refreshJournalTabs(userId);
+          clearReplyAudio();
+          // Deletion has already closed the session. A journal refresh
+          // would now return 401 and compete with the redirect to home.
+          if (action === "forget") refreshJournalTabs(userId);
         }
         if (action === "delete") {
           forgetPush();
@@ -124,7 +128,7 @@ function Account() {
           location.replace("/app/parametres?historique=efface");
         } else
           setMessage(
-            "Échanges supprimés. Les bilans automatiques sont effacés. Les éléments validés dans ton suivi sont conservés.",
+            "Échanges supprimés. Les bilans automatiques, les objectifs proposés et les vocaux de Paco sont effacés. Les éléments validés dans ton suivi sont conservés.",
           );
       } else if (res.status === 403)
         setMessage("Mot de passe incorrect. Réessaie.");
@@ -159,7 +163,7 @@ function Account() {
         onClick={() => {
           if (
             confirm(
-              "Supprimer tout le fil de discussion et les bilans automatiques de Paco ? Les éléments validés dans ton suivi resteront disponibles.",
+              "Supprimer le fil, les vocaux, les objectifs proposés et les bilans automatiques de Paco ? Les éléments validés dans ton suivi resteront disponibles.",
             )
           )
             submit("forget");
@@ -236,7 +240,7 @@ function Account() {
   );
 }
 export default function Settings() {
-  const { userId, email, billing, data, save, busy, setReplyAudio } =
+  const { userId, email, billing, data, save, busy, clearReplyAudio } =
     useStudent();
   const [profile, set] = useState(data.profile);
   const [saved, notice] = useState(false);
@@ -268,7 +272,7 @@ export default function Settings() {
             data.profile.ai &&
             !profile.ai &&
             !window.confirm(
-              "Retirer ton accord IA et supprimer les bilans automatiques de Paco ? Tes échanges, tes notes et les leçons validées resteront disponibles.",
+              "Retirer ton accord IA et supprimer les bilans automatiques, les objectifs proposés et les vocaux de Paco ? Tes échanges, tes notes et les leçons validées resteront disponibles.",
             )
           )
             return;
@@ -290,7 +294,7 @@ export default function Settings() {
                 : data.prepared,
           });
           if (ok && !profile.ai) {
-            setReplyAudio(null);
+            clearReplyAudio();
             refreshJournalTabs(userId);
           }
           notice(ok);
@@ -340,7 +344,7 @@ export default function Settings() {
         </button>
         {saved && <p role="status">Préférences enregistrées.</p>}
       </form>
-      <PacoPreferences key={String(data.profile.ai)} />
+      <PacoPreferences key={userId + String(data.profile.ai)} />
       <VoicePrivacy key={userId} userId={userId} />
       <Reminders
         exam={data.profile.exam}
@@ -351,9 +355,10 @@ export default function Settings() {
         <details>
           <summary>Comment modifier mon bilan de conduite ?</summary>
           <p>
-            Dans <Link href="/app/progression">Progression</Link>, ouvre le jour
-            concerné puis « Origine et corrections ». Tes heures et tes leçons
-            validées se gèrent séparément.
+            Dans{" "}
+            <Link href="/app/progression?tab=progression">Progression</Link>,
+            ouvre le jour concerné puis « Origine et corrections ». Tes heures
+            et tes leçons validées se gèrent séparément.
           </p>
         </details>
         <details>

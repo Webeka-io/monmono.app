@@ -130,7 +130,9 @@ function ready({ scenario, account, answer }) {
       // Require the home introduction as well, even during a route change.
       location.pathname === "/app" &&
       !!q('main section img[alt="Paco"]') &&
-      interactive('main a.primary[href^="/app/paco?intent="]') &&
+      interactive(
+        'main a.primary:is([href="/app/paco"],[href^="/app/paco?intent="])',
+      ) &&
       (account === "fresh" || !!q('main a[href^="/app/progression?date="]')) &&
       !q('main [role="alert"]')
     );
@@ -140,15 +142,32 @@ function ready({ scenario, account, answer }) {
       !!q('[role="log"]') &&
       !q('main [role="alert"]')
     );
-  if (["progression", "back", "reload"].includes(scenario))
+  if (["progression", "back", "reload"].includes(scenario)) {
+    if (location.pathname !== "/app/progression") return false;
+    // The goals view only displays its primary link after the journal read.
+    // The comparison target may still open directly on the previous reports.
+    if (q("#tab-objectifs"))
+      return (
+        !!q('#tab-objectifs[aria-selected="true"]') &&
+        interactive('#panel-objectifs a.primary[href^="/app/paco"]') &&
+        !q('#panel-objectifs [role="alert"]')
+      );
     return account === "fresh"
       ? interactive('[aria-labelledby="bilans"] a.primary')
       : visible(q('details[id^="bilan-"][open] dl dd')) &&
           !!q('details[open] a[href^="/app/paco"]');
+  }
   if (scenario === "text")
-    return [...document.querySelectorAll('[role="log"] p')].some(
-      (p) => visible(p) && p.textContent.includes(answer),
-    );
+    return [...document.querySelectorAll('[role="log"] p')].some((p) => {
+      if (!p.textContent.includes(answer)) return false;
+      // A vocal arrives with a folded transcript. Require the exact answer
+      // and the live player, rather than counting a hidden paragraph alone.
+      return (
+        visible(p) ||
+        (!!p.closest('[data-message="assistant"] details') &&
+          interactive('[role="log"] button[aria-label="Écouter Paco"]:enabled'))
+      );
+    });
   const media = q(
     scenario === "media" ? "dialog[open] video" : "audio[data-vocal]",
   );

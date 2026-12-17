@@ -2,20 +2,61 @@ import "server-only";
 import { z } from "zod";
 import { billingScope, permissions } from "./billing/policy";
 import { gatewayScope } from "./ai/gateway";
+import { monthlyCaps, withUsageBudget } from "./ai/costs";
 import type { Json } from "./database.types";
 import { admin, readData } from "./server";
-import { withUsageBudget, voiceBudgetAvailable } from "./ai/coach-budget";
+import type { ReplyBalance, ReplyVoices } from "./reply-types";
 import { voiceCredit } from "./vocal/credit";
-import { voiceBudget, voiceLedger } from "./vocal/ledger";
-import { authorizedVoice, realVoiceReady } from "./vocal/policy";
-import { synthesize } from "./vocal/synthesis";
-import { coachingTurn, replySettings, speakable } from "./vocal/reply-policy";
+import { voiceLimits } from "./vocal/ledger";
+import {
+  authorizedReply,
+  mockReply,
+  replyAvailable,
+} from "./vocal/reply-access";
+import { synthesizeReply, validReplyAudio } from "./vocal/reply-synthesis";
+import {
+  coachingTurn,
+  replyCharacters,
+  replySettings,
+  speakable,
+} from "./vocal/reply-policy";
 
-type ReplyAction = "draw" | "available" | "claim" | "finish" | "allowed";
+const state = z.enum(["available", "ready", "session", "cached", "quota"]);
+const ticket = z.object({
+  operation: z.uuid().optional(),
+  reservation: z.uuid().optional(),
+  allowed: z.boolean().optional(),
+  cached: z.boolean().optional(),
+  pending: z.boolean().optional(),
+  quota: z.boolean().optional(),
+  persistent: z.boolean().optional(),
+  text: z.string().optional(),
+  audio: z.string().max(1360000).optional(),
+  state: state.optional(),
+  voices: z.record(z.uuid(), state).optional(),
+});
+const balance = z.object({
+  tier: z.enum(["free", "pilot", "premium"]),
+  start: z.string().nullable(),
+  end: z.string().nullable(),
+  count: z.int().nonnegative(),
+  characters: z.int().nonnegative(),
+  countLimit: z.int().nonnegative(),
+  characterLimit: z.int().nonnegative(),
+});
 
-async function replyAction(
+type Command =
+  | "allowed"
+  | "configured"
+  | "balance"
+  | "offer"
+  | "available"
+  | "claim"
+  | "active"
+  | "finish";
+async function request(
   userId: string,
-  action: ReplyAction,
+  action: Command,
   input: Record<string, Json> = {},
 ) {
   const { data, error } = await admin()
@@ -24,64 +65,73 @@ async function replyAction(
       p_action: action,
       p_input: input,
     })
-    .abortSignal(AbortSignal.timeout(3500));
+    .abortSignal(AbortSignal.timeout(action === "finish" ? 6000 : 3500));
   if (error) throw Error("REPLY_UNAVAILABLE");
-  return z
-    .object({
-      id: z.uuid().optional(),
-      operation: z.uuid().optional(),
-      allowed: z.boolean().optional(),
-      text: z.string().optional(),
-    })
-    .parse(data);
+  return data;
 }
 
+async function action(
+  userId: string,
+  command: Command,
+  input: Record<string, Json> = {},
+) {
+  return ticket.parse(await request(userId, command, input));
+}
 export async function writtenOnly(userId: string) {
-  return !(await replyAction(userId, "allowed").catch(() => null))?.allowed;
+  return !(await action(userId, "allowed").catch(() => null))?.allowed;
 }
 
-// Use the existing grant only as a gate. Neither this read nor listening
-// issues a call session, spends a minute or reserves an analysis.
-async function permission(userId: string) {
-  const budget = voiceBudget();
-  const settings = replySettings();
+// Use one verified grant for both history access and generation allowances.
+async function rights(userId: string) {
+  const { plan } = await voiceCredit(userId);
+  return {
+    tier: plan,
+    mode: billingScope(),
+    pilot: process.env.PILOT_ENABLED === "true",
+  };
+}
+export async function replyBalance(userId: string): Promise<ReplyBalance> {
+  return balance.parse(await request(userId, "balance", await rights(userId)));
+}
+export async function replyConfigured(userId: string) {
+  try {
+    const access = await grant(userId);
+    return (
+      !!access &&
+      (await replyAvailable(userId)) &&
+      !!(await action(userId, "configured", access)).allowed
+    );
+  } catch {
+    return false;
+  }
+}
+async function grant(userId: string) {
+  if (!authorizedReply(userId)) return null;
+  const verified = await rights(userId);
+  const { daily } = voiceLimits();
   if (
-    !settings.monthly ||
-    !settings.verified ||
-    !budget ||
-    !authorizedVoice(userId) ||
-    !realVoiceReady() ||
-    !(await voiceBudgetAvailable())
-  )
-    return null;
-  const credit = await voiceCredit(userId);
-  if (!permissions(credit.plan).voice) return null;
-  // state.consent is for an ongoing call and can only be obtained by
-  // starting one. A bubble uses the AI agreement + written_only checks
-  // in SQL and the separate, informed POST from the Listen control.
-  const state = await voiceLedger(userId, credit, budget);
-  if (
-    !state.available ||
-    state.error ||
-    state.active ||
-    state.remaining < 1 ||
-    state.maxSeconds < 1
+    !mockReply() &&
+    process.env.PACO_VOICE_DAILY_BUDGET_CENTS !== undefined &&
+    !daily
   )
     return null;
   return {
-    tier: credit.plan,
-    mode: billingScope(),
+    ...verified,
+    mock: mockReply(),
+    history: permissions(verified.tier).fullHistory ? 30 : 6,
+    rate: permissions(verified.tier).perMinute,
     scope: gatewayScope(),
-    budget: { monthly: settings.monthly, daily: budget.daily },
+    caps: monthlyCaps(),
+    budget: { monthly: replySettings().monthly, daily },
   };
 }
 
+// No random draw, second generation or debit. The final, persisted pair alone
+// supplies the answer, including eligible local coaching. Retries are inert.
 export async function offerVoice(
   userId: string,
   id: string,
-  vocal: boolean,
-  textOnly = false,
-): Promise<void> {
+): Promise<ReplyVoices[string] | undefined> {
   try {
     const db = admin();
     const { data: pair, error } = await db
@@ -96,82 +146,121 @@ export async function offerVoice(
     if (error || !pair) return;
     const question = pair.find((m) => m.role === "user")?.content;
     const answer = pair.find((m) => m.role === "assistant")?.content;
-    if (!question || !answer || !coachingTurn(question, answer)) return;
+    if (!question || !answer) return;
     const { data } = await readData(userId, db);
-    // A useful local answer closes today's decision without offering paid audio.
-    const grant =
-      !textOnly &&
+    const eligible =
       data.profile.ai &&
-      speakable(answer, data.profile.gearbox !== "manual", question)
-        ? await permission(userId).catch(() => null)
-        : null;
-    const rates = replySettings();
-    await replyAction(userId, "draw", {
+      coachingTurn(question, answer) &&
+      speakable(answer, data.profile.gearbox !== "manual", question) &&
+      (await replyAvailable(userId));
+    const access = eligible ? await grant(userId) : null;
+    const offer = await action(userId, "offer", {
+      ...(access ?? (await rights(userId))),
       id,
-      ...grant,
-      first: rates.first,
-      next: vocal ? rates.vocal : rates.written,
+      eligible: !!access,
+      characters: replyCharacters(answer),
     });
+    return offer.state;
   } catch {
     // Voice is optional. A failed side effect must not interrupt a saved chat.
     console.warn("PACO_REPLY_UNAVAILABLE");
   }
 }
 
-export async function availableVoice(userId: string): Promise<string | null> {
+export async function availableVoices(
+  userId: string,
+  ids: string[],
+): Promise<ReplyVoices> {
   try {
-    const settings = replySettings();
-    if (!settings.monthly || !settings.verified || !realVoiceReady())
-      return null;
-    const { id } = await replyAction(userId, "available");
-    if (!id) return null;
-    const grant = await permission(userId);
-    if (!grant) return null;
-    return (await replyAction(userId, "available", grant)).id ?? null;
+    if (!ids.length) return {};
+    const access = await grant(userId);
+    if (!access) return {};
+    const { voices = {} } = await action(userId, "available", {
+      ...access,
+      ids: [...new Set(ids)],
+    });
+    // The global bucket may have closed after the original offer. Never
+    // remove a private replay just because new synthesis is unavailable.
+    const offered = Object.keys(voices).filter(
+      (id) => voices[id] === "available" || voices[id] === "session",
+    );
+    if (offered.length && !(await replyAvailable(userId))) {
+      for (const id of offered) delete voices[id];
+    }
+    return voices;
   } catch {
-    return null;
+    return {};
   }
 }
 
+function audioResult(encoded: string, persistent: boolean) {
+  const audio = new Uint8Array(Buffer.from(encoded, "base64"));
+  if (!validReplyAudio(audio)) throw Error("REPLY_INVALID_AUDIO");
+  return { audio, persistent };
+}
+
 export async function listenVoice(userId: string, id: string) {
-  const grant = await permission(userId);
-  if (!grant) return null;
-  const { operation, text } = await replyAction(userId, "claim", {
-    id,
-    ...grant,
-  });
+  const access = await grant(userId);
+  if (!access) return null;
+  const query = { ...access, id };
+  // Only the transaction which changed offered → requested receives the
+  // dispatch ticket. A concurrent click waits for that exact result.
+  let claim = await action(userId, "claim", query);
+  const deadline = Date.now() + 20000;
+  for (
+    let pause = 200;
+    claim.pending && Date.now() < deadline;
+    pause = Math.min(1200, pause * 2)
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, pause));
+    claim = await action(userId, "claim", query);
+  }
+  if (claim.quota) return "quota";
+  if (claim.cached) return "cached";
+  if (claim.audio) return audioResult(claim.audio, true);
+  const { operation, text, reservation, persistent } = claim;
   if (!operation || !text) return null;
-  let success = false;
+  let committed = false;
   try {
-    // Never use the inbound connection as the lifecycle of the financial
-    // transaction. The existing gateway adapter binds and settles exactly once.
+    // Never use the inbound connection as the lifetime of the transaction.
     const mp3 = await withUsageBudget(
       {
         id: operation,
         session: operation,
         userId,
-        plan: grant.tier,
-        tier: grant.tier,
+        plan: access.tier,
+        tier: access.tier,
         feature: "voice",
-        replyBudget: grant.budget,
+        replyBudget: access.budget,
+        replyReservation: reservation,
       },
       () =>
-        synthesize(text, AbortSignal.timeout(15000), async () => {
+        synthesizeReply(text, AbortSignal.timeout(20000), async () => {
           const { data } = await readData(userId, admin());
           if (
             !data.profile.ready ||
             !data.profile.ai ||
-            !speakable(text, data.profile.gearbox !== "manual") ||
-            (await permission(userId))?.tier !== grant.tier
+            !speakable(text, data.profile.gearbox !== "manual", "", 0) ||
+            !authorizedReply(userId) ||
+            (!access.mock && !reservation) ||
+            !(await action(userId, "active", { ...query, operation })).allowed
           )
             throw Error("REPLY_EXPIRED");
         }),
     );
-    success = true;
-    return new Uint8Array(Buffer.from(mp3, "base64"));
+    const result = audioResult(mp3, !!persistent);
+    const done = await action(userId, "finish", {
+      ...query,
+      operation,
+      success: true,
+      ...(persistent ? { audio: mp3 } : {}),
+    });
+    committed = !!done.allowed;
+    return committed ? result : null;
   } finally {
-    await replyAction(userId, "finish", { operation, success }).catch(() =>
-      console.warn("PACO_REPLY_METRIC"),
-    );
+    if (!committed)
+      await action(userId, "finish", { operation, success: false }).catch(() =>
+        console.warn("PACO_REPLY_FINALIZATION"),
+      );
   }
 }

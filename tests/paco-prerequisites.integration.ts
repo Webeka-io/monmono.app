@@ -22,12 +22,16 @@ test("Droits historiques et confirmés, repli et restauration sans pertes", asyn
     ).rows[0].digest;
   }
   const mainHash = "82c05ea54e2fc1123158032340f039c2";
-  for (const migration of readdirSync("supabase/migrations").sort()) {
-    if (
-      !migration.endsWith(".sql") ||
-      migration.slice(0, 14) <= "20261216000700"
+  // Exercise the historical rollback against its actual Flash version
+  // before migrating the restored data to the per-turn v4 schema.
+  const migrations = readdirSync("supabase/migrations")
+    .filter(
+      (name) => name.endsWith(".sql") && name.slice(0, 14) > "20261216000700",
     )
-      continue;
+    .sort();
+  const flash = "20261218000400";
+  for (const migration of migrations) {
+    if (migration.slice(0, 14) > flash) break;
     if (migration === "20261218000100_paco_journal.sql")
       assert.equal(await gatewayHash(), mainHash);
     await sql.query(readFileSync("supabase/migrations/" + migration, "utf8"));
@@ -103,4 +107,21 @@ test("Droits historiques et confirmés, repli et restauration sans pertes", asyn
   );
   assert.equal(await gatewayHash(), withReplies);
   assert.deepEqual(await privileges(), enabled);
+
+  for (const migration of migrations) {
+    if (migration.slice(0, 14) > flash)
+      await sql.query(readFileSync("supabase/migrations/" + migration, "utf8"));
+  }
+  assert.equal(await gatewayHash(), "74d34675d35c4e2c8717885d269750bd");
+  assert.deepEqual(await privileges(), enabled);
+  assert.equal(await tier("live"), "pilot");
+  assert.equal(
+    (
+      await sql.query(
+        "select public.paco_reply_action($1,'balance',$2) as balance",
+        [owner, { mode: "test", tier: "pilot", pilot: true }],
+      )
+    ).rows[0].balance.characterLimit,
+    30000,
+  );
 });

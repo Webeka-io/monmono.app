@@ -6,31 +6,35 @@ Le micro permet d’enregistrer, de réécouter et d’annuler sur l’appareil.
 
 Paco conserve une seule réponse écrite dans le fil. Quand une écoute est proposée, la première demande transmet le texte contrôlé à ElevenLabs via Vercel AI Gateway. Aucun audio n’est produit à l’ouverture. Le réglage **Réponses écrites uniquement** bloque les nouvelles synthèses du fil et les appels continus. Il laisse la dictée disponible selon les droits.
 
-## Une seule occasion par jour
+## La bulle de réponse
 
-La date du serveur suit Europe/Paris. Après l’enregistrement d’une paire complète de messages, le serveur exclut les salutations, les erreurs, les alertes et les réponses de sécurité. Il applique à la première réponse utile les contrôles de contenu, d’accès et de coût. Une liste, une réponse sensible, inachevée ou de plus de 200 unités UTF-16 reste écrite. Le texte n’est jamais tronqué ni reformulé par un second appel au modèle.
+Le serveur choisit une seule fois après la réponse définitive, que l’élève ait écrit ou dicté. Jusqu’à 80 caractères inclus, les phrases restent écrites. Pour un conseil de 81 à 300 caractères, le serveur vérifie le contenu et les droits. Les questions brèves, alertes, listes complexes, liens, erreurs, propos sensibles et réponses dépassant 300 caractères restent en texte intégral. La décision appartient au compte et au tour assistant. Les anciennes réponses écrites restent écrites.
 
-La RPC de service `paco_reply_action` sérialise par compte et conserve dans `paco_reply_decisions` une décision, y compris le choix du texte. La clé unique compte/jour limite aussi les onglets et appareils concurrents. Le premier tirage éligible depuis la migration a priorité sur le mode du message. Les anciens échanges ne sont pas analysés. Les taux s’appliquent aux seules réponses admissibles.
+La réponse du serveur et le dernier événement du flux peuvent porter un état `voice`. L’historique renvoie un dictionnaire `voices` indexé par tour. La transcription repliée est le texte final. L’ouvrir ou consulter un [objectif](paco-objectifs.md) ne réserve ni crédit ni audio. La génération n’est jamais nécessaire pour enregistrer l’objectif.
 
-| Variable du serveur          | Défaut    | Usage                                                                        |
-| ---------------------------- | --------- | ---------------------------------------------------------------------------- |
-| `PACO_REPLY_FIRST_PERCENT`   | 80        | Premier échange éligible                                                     |
-| `PACO_REPLY_VOCAL_PERCENT`   | 50        | Autre jour, transcription envoyée                                            |
-| `PACO_REPLY_WRITTEN_PERCENT` | 25        | Autre jour, texte envoyé                                                     |
-| `PACO_REPLY_MONTHLY_CENTS`   | 0         | Enveloppe mensuelle interne commune aux réponses vocales, en centimes d’euro |
-| `PACO_REPLY_TIMBRE_VERIFIED` | désactivé | Attestation après contrôle à l’écoute de la [voix privée](eleven-vocal.md)   |
+## Première demande et réécoutes
 
-Un taux hors de 0 à 100 ou non entier vaut zéro. Une enveloppe absente ou invalide ferme les propositions. Le maximum est d’une offre par jour et de huit offres par mois civil de Paris, même sans écoute. Le plafond supplémentaire de découverte est d’une offre à vie pour les comptes qui y auraient droit. Un essai pédagogique ne constitue pas un crédit d’appel.
+`POST /api/voice/listen` exige une session, une origine et un en-tête `x-student` cohérents. Le corps est limité à `{"id":"UUID du tour"}`. Le serveur relit la paire de messages terminée du compte dans la fenêtre d’historique autorisée. Il vérifie les préférences et la configuration. Les demandes d’un même élève sont sérialisées. Seule la transaction qui réserve le tour obtient le droit de joindre la passerelle. Elle contrôle aussi les deux quotas individuels et le budget financier. Une requête simultanée attend l’issue du premier traitement.
 
-## Une écoute et une dépense au plus
+Avec les bilans activés, un MP3 validé de 1 Mo au maximum est conservé dans `paco_voice.reply_audio`, schéma privé de PostgreSQL Supabase exclu de PostgREST. Aucune URL publique. Seul le serveur peut rendre les octets après vérification, avec `Cache-Control: private, no-store`. Les clés étrangères et les déclencheurs purgent le fichier quand sa source disparaît ou à la révocation. Sans accord de conservation, la réécoute se limite au fichier en mémoire de la session, après nouveau contrôle serveur. Un fichier perdu ou effacé ne déclenche jamais une seconde synthèse. La [notice de confidentialité](privacy.md) précise les durées et les retraits.
 
-`POST /api/voice/listen` exige une session confirmée, la même origine, `x-student` cohérent et uniquement `{"id":"UUID du tour"}`. Le serveur relit le texte final du propriétaire, le droit, l’accord IA, la préférence, la date, le solde de voix et les plafonds. Le clic est la demande explicite de lecture. La transition atomique de l’offre vers une demande empêche un second envoi, y compris après perte de la réponse HTTP.
+Si la demande échoue, l’élève garde le texte. Une tentative échouée ou abandonnée ne débite pas définitivement le quota de génération. Le registre financier conserve une dépense connue ou une provision en attente de preuve. Le rapport compte des demandes de lecture et de réécoute, sans affirmer que le son a été entendu en entier. Les données Flash restent identifiables. Une offre historique sans écoute ne consomme aucun crédit.
 
-La réservation Gateway se fait sous le verrou budgétaire existant. Une preuve d’écoute de moins de 30 secondes remplace la preuve d’appel pour la seule étape de synthèse de ce tour. Les plafonds globaux, vocaux, en dollars et l’arrêt d’urgence continuent de s’appliquer. La limite interne mensuelle s’ajoute à ces contrôles. Aucune seconde d’appel, analyse, dictée ou question n’est débitée par l’écoute. L’adaptateur conserve le justificatif de génération et solde la tentative une fois, même si le client se déconnecte. Une preuve incomplète garde la provision jusqu’au rapprochement. Voir les [formules et limites](quotas.md).
+## Réglages du fil
 
-Le MP3 est renvoyé en privé avec `no-store`. Seule la session courante peut le relire en mémoire. Un échec conserve le texte, sans nouvelle synthèse. Le journal de décision consigne le tour, le jour, l’offre, le geste d’écoute et l’issue technique. Il ne contient aucun enregistrement, texte ou caractéristique de la voix. Le geste indique une écoute demandée, sans affirmer que le son a été entendu en entier. Les décisions restent liées au compte pour les plafonds à vie et sont supprimées par cascade avec le compte. La comptabilité financière conserve les preuves pseudonymisées.
+| Réglage | Unité et effet |
+|---|---|
+| `PACO_REPLY_TEXT_THRESHOLD` | Caractères, 80 par défaut, de 1 à 299. La borne supérieure vocale reste fixée à 300. |
+| `PACO_REPLY_MONTHLY_CENTS` | Centimes d’euro par mois, communs au fil. Zéro ou absence ferme les nouvelles synthèses. Les autres plafonds globaux, vocaux et l’arrêt d’urgence s’appliquent aussi. |
+| `PACO_REPLY_MODEL` | `elevenlabs/eleven-v4` uniquement, via AI Gateway avec la voix privée `PACO_GATEWAY_PRIVATE_VOICE_ID`. |
+| `PACO_GATEWAY_VERIFIED_REPLY_V4` et `PACO_REPLY_V4_TIMBRE_VERIFIED` | Attestations spécifiques à v4, fermées par défaut. Les contrôles communs de traitement des données et de droits de la voix demeurent nécessaires. |
+| `PACO_REPLY_MOCK` | Seulement avec `PACO_VOICE_MODE=mock` et Supabase en boucle locale. Le transport renvoie du silence au format MP3. |
 
-## Ce que l'on peut essayer
+Les [quotas](quotas.md) dans `paco_voice.reply_limits` sont distincts des appels continus et des questions. Découverte reçoit 5 générations et 1 000 caractères à vie. Premium reçoit 200 générations et 30 000 caractères par période mensuelle de droits. Le texte effectivement envoyé est élagué aux extrémités, normalisé en NFC et compté en points de code Unicode. Une réponse trop longue pour le solde reste intégralement disponible à l’écrit. Une réponse plus courte peut encore passer.
+
+Vérifier le [contrat v4, les droits et les prix](eleven-vocal.md) avant toute activation et suivre la [procédure de migration et de repli](paco-migrations.md). Le test local `pnpm e2e e2e/follow-up.spec.ts` utilise le serveur compilé et deux sessions. Aucun justificatif fournisseur réel ne résulte de ce test.
+
+## Appels continus
 
 Conversation libre, débrief guidé, question sur une correction déjà affichée, passage d'une vidéo accessible et trois fiches d'examen vérifiées selon les droits. Le chat et la dictée gardent chacun leur parcours et leur compteur. Aucun appel de téléphone. Aucune action de paiement sur cet écran.
 
@@ -53,7 +57,7 @@ PACO_VOICE_MODE=mock PACO_VOICE_MONTHLY_BUDGET_CENTS=10000 PACO_VOICE_MAX_BASE_M
 
 ## Temps et dépenses
 
-- Le plafond se trouve dans `lib/billing/offer.ts` et les tarifs dans `lib/billing/catalogue.ts`. Le serveur ouvre 1 200 secondes par mois anniversaire UTC à l’intérieur de la période acquittée, pour chacune des trois offres. Le temps inutilisé ne se reporte pas. Les 120 secondes gratuites sont liées au compte à vie, y compris pendant la semaine de découverte. Le reliquat gratuit reprend après la fin des droits payés. Le pilote dispose de 1 200 secondes par mois civil de Paris par défaut. `PACO_VOICE_PILOT_SECONDS` peut le restreindre. Voir les [règles de transition](quotas.md).
+- Le plafond se trouve dans `lib/billing/offer.ts` et les tarifs dans `lib/billing/catalogue.ts`. Le serveur ouvre 1 200 secondes par mois anniversaire UTC à l’intérieur de la période acquittée, pour chacune des trois offres. Le temps inutilisé ne se reporte pas. Les 120 secondes gratuites sont liées au compte à vie. Le reliquat gratuit reprend après la fin des droits payés. Le pilote dispose de 1 200 secondes par mois civil de Paris par défaut. `PACO_VOICE_PILOT_SECONDS` peut le restreindre. Voir les [règles de transition](quotas.md).
 - Les limites de la plateforme suivent les jours et mois de Paris. Elles n'ajoutent aucune seconde aux crédits élèves. Le plafond mensuel est obligatoire et le quotidien facultatif. En simulation, réserver la base technique et le maximum par seconde multiplié par les secondes proposées, en millionièmes d'euro entiers. Arrondir les bornes vers le haut. Refuser si le montant ne tient pas. Une seule transaction réserve temps et coût. Une seule conversation active par compte. Une session non connectée expire en 30 secondes. Une session connectée exige un signal toutes les 5 secondes et se clôt au plus tard 20 secondes après le dernier signal en simulation. Un montant inconnu reste provisionné jusqu'au rapprochement.
 - Avant un essai facturable, valider le plafond, les frais de démarrage, voix, modèle, transcription, synthèse, jetons, change, majorations, fiscalité et arrondis. Aucun crédit Studio imputé au vocal. Le calcul actuel suppose un projet isolé sans forfait fixe partagé. En présence d'un forfait, bloquer l'ouverture tant que sa part fixe attribuée n'a pas été réservée une seule fois et que seuls les suppléments hors forfait ne sont pas prouvés. Ne pas compter deux fois une minute déjà incluse.
 - La vue **Budget Paco Vocal** dans les [réglages privés](/admin/studio-paco?vocal=budget) affiche les montants réservés et confirmés, le temps par formule, les seuils de 80, 90 et 100 % et l'arrêt d'urgence. Le journal de 90 jours ne contient aucun enregistrement vocal. Appels soldés conservés 30 jours, soldes Premium 90 jours après échéance, agrégats anonymes 13 mois. Le consentement et le reliquat de découverte disparaissent avec le compte. La purge intervient au premier passage de la journée. Contrôler les anciennes promesses commerciales avant tout changement. La dictée ne débite rien ici.

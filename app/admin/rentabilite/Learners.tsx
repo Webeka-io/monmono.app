@@ -31,6 +31,7 @@ import {
   useReport,
   type Session,
 } from "./learner-ui";
+import { ReplyUsage } from "./ReplyUsage";
 import { Reconcile } from "./Gateway";
 import LearnerDetail from "./LearnerDetail";
 import s from "./panel.module.css";
@@ -501,6 +502,12 @@ export default function Learners({
             </p>
           )}
           <Summary report={report} dashboard={data} />
+          <ReplyUsage
+            key={session.userId + data.updatedAt}
+            session={session}
+            from={data.window.from}
+            to={data.window.to}
+          />
           <section className={s.block}>
             <div className={s.title}>
               <h2 ref={results} tabIndex={-1}>

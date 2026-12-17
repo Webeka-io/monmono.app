@@ -6,8 +6,13 @@ import { fold } from "../ai/stop";
 import { localReply } from "@/app/app/paco/local-reply";
 
 // Only controlled vocabulary, never raw evidence or a prompt from a journal edit.
-export function journalContext(data: Data, days: Day[], target?: Day) {
-  const goal = studentGoal(data, days[0]);
+export function journalContext(
+  data: Data,
+  days: Day[],
+  target?: Day,
+  active?: { goal: string } | null,
+) {
+  const goal = active === undefined ? studentGoal(data, days[0]) : active;
   return {
     priorité:
       goal && !guard(goal.goal)?.rejected
