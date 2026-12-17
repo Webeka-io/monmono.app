@@ -145,14 +145,19 @@ function Conversation() {
     window.addEventListener("hashchange", checkHash, {
       signal: request.signal,
     });
-    (
-      reads?.take("/api/chat", userId) ??
-      fetch("/api/chat", {
-        headers: { "x-student": userId },
-        signal: request.signal,
-        cache: "no-store",
-      })
-    )
+    async function historyResponse() {
+      const queued = await reads?.take("/api/chat", userId);
+      if (request.signal.aborted) return;
+      return (
+        queued ??
+        fetch("/api/chat", {
+          headers: { "x-student": userId },
+          signal: request.signal,
+          cache: "no-store",
+        })
+      );
+    }
+    historyResponse()
       .then(async (response) => {
         if (!response?.ok) throw new Error();
         const history = await response.json();

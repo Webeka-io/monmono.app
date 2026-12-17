@@ -25,11 +25,11 @@ export function useWarmLinks() {
       );
     const timer = window.setTimeout(update, 150);
     document.addEventListener("visibilitychange", update);
-    connection?.addEventListener("change", update);
+    connection?.addEventListener?.("change", update);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", update);
-      connection?.removeEventListener("change", update);
+      connection?.removeEventListener?.("change", update);
     };
   }, []);
   return active;

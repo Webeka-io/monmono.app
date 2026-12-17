@@ -47,7 +47,7 @@ export function navigationReads(student: string) {
       )
         start("/api/journal?");
       // A cancelled or superseded navigation must not seed a later visit.
-      timer = setTimeout(clear, 2000);
+      timer = setTimeout(clear, 8000);
     },
     take(url: Endpoint, userId: string) {
       if (student !== userId) return;

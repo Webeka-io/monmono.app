@@ -19,8 +19,15 @@ for (const saveData of [true, false]) {
       await withStudent(page, async () => {
         const calls: string[] = [];
         const bundles: string[] = [];
+        const reminders: string[] = [];
         page.on("request", (r) => {
           const { pathname } = new URL(r.url());
+          if (pathname === "/api/push" && r.method() === "POST") {
+            // ReminderProvider checks the current installation on /app,
+            // regardless of the connection or of any navigation intent.
+            reminders.push(r.postDataJSON().action);
+            return;
+          }
           if (pathname.startsWith("/api/"))
             calls.push(r.method() + " " + pathname);
           if (pathname.startsWith("/_next/static/chunks/app/app/paco/page-"))
@@ -55,6 +62,9 @@ for (const saveData of [true, false]) {
           expect(calls.filter((s) => s === "GET /api/" + api)).toHaveLength(1);
         }
         expect(calls.filter((s) => s.startsWith("POST "))).toEqual([]);
+        expect(reminders.length).toBeLessThanOrEqual(1);
+        for (const action of reminders)
+          expect(["read", "reconcile"]).toContain(action);
         expect(bundles).toHaveLength(1);
         await page.locator('nav a[href="/app/progression"]').click();
         await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();

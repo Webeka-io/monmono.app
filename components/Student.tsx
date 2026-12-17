@@ -57,6 +57,7 @@ const tabs = [
 function Navigation({ path }: { path: string }) {
   const { data } = useStudent();
   const warm = useWarmLinks();
+  const [intent, setIntent] = useState("");
   const reads = useNavigationReads();
   return (
     <header className={`top ${ui.header}`}>
@@ -67,7 +68,17 @@ function Navigation({ path }: { path: string }) {
             <Link
               key={url}
               href={url}
-              prefetch={warm && path !== url && url !== "/app"}
+              prefetch={
+                warm &&
+                path !== url &&
+                url !== "/app" &&
+                (intent === url ||
+                  (path === "/app/paco" && url === "/app/progression"))
+              }
+              onFocus={() => setIntent(url)}
+              onMouseEnter={() => setIntent(url)}
+              onBlur={() => setIntent("")}
+              onMouseLeave={() => setIntent("")}
               onNavigate={() => {
                 if (path !== url) reads?.navigate(url);
               }}
