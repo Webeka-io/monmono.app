@@ -151,3 +151,25 @@ pnpm e2e e2e/performance.spec.ts --output=test-results/smoke-d2
 pnpm e2e --workers=3
 pnpm exec tsx --env-file=.env.local scripts/perf/history.mjs
 ```
+
+Pour [WebKit](webkit.md), le moteur vidéo doit pouvoir écrire dans le répertoire temporaire du système. La comparaison des durées est réservée à Chromium. Attendre la fin des compilations et suites avant les mesures. Les fichiers d’entrée du banc sont créés en mode exclusif. Changer de répertoire pour chaque répétition.
+
+```sh
+pnpm bench --url http://127.0.0.1:3013 --other http://127.0.0.1:3000 --runs 10 --out ../work/final --paired --shots
+node scripts/perf/server.mjs ../work/final/before.jsonl ../work/ab-ref docs/performance/avant.jsonl
+node scripts/perf/server.mjs ../work/final/after.jsonl ../work/after-start docs/performance/apres.jsonl
+pnpm bench:compare docs/performance/avant.jsonl docs/performance/apres.jsonl docs/performance/comparaison.md > ../work/comparison.json
+```
+
+Le banc alterne A puis B aux passages impairs et B puis A aux passages pairs, sur les mêmes comptes, en commençant par le mobile. Avec `--paired`, il ouvre simultanément deux contextes de la **même version**, invité et connecté puis neuf et Premium. Les deux versions ne sont jamais mesurées en même temps. Cela limite la durée du test et crée de la contention sur ce poste partagé. Les chiffres caractérisent ce profil de charge. Pour isoler une seule visite, omettre `--paired`. Les captures de la première itération se font après la mesure de chaque écran à cache initial vide. Utiliser par exemple `--scenario fresh,heavy --profile mobile --label reference --otherLabel candidat` pour cibler l’espace privé. Les quatre scénarios sélectionnables sont `guest`, `connected`, `fresh` et `heavy`.
+
+Dans cette série, `calls` inclut les requêtes Fetch, XHR et API du site, dont la vérification privée du bouton. Chromium classe le préchargement HTML de `/api/session` dans Other. Les premières sondes ne l’incluaient que dans les totaux et dans les traces côté serveur des personnes connectées. `anticipations` et `preloadBytes` désignent uniquement les requêtes signalées Next ou Purpose. Les modules associés et la vérification du bouton entrent dans le bilan du chargement. `unfinished` signale les transferts non terminés à la fin de la fenêtre. Une réponse arrivée plus tard peut échapper au détail HTTP. `cancelled` compte les annulations du navigateur à part. `networkErrors` indique les autres échecs réseau. `errors` additionne ces derniers, les codes HTTP ≥ 400, les erreurs de page et les messages console de niveau erreur. Le rapport distingue ces signaux des échecs de parcours.
+
+Pour contrôler les en-têtes sans imprimer de cookie, utiliser par exemple les sondes locales suivantes.
+
+```sh
+for url in http://127.0.0.1:3013/ http://127.0.0.1:3000/ http://127.0.0.1:3000/api/session
+do
+  curl -sS -D - -o /dev/null "$url" | grep -Ei 'HTTP/|^cache-control:|^vary:|^x-nextjs-cache:|^X-Robots-Tag:'
+done
+```

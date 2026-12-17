@@ -48,3 +48,25 @@ MM_LOCAL_PORT=3011 pnpm e2e --config=playwright.webkit.config.ts --list e2e/publ
 ```
 
 Un premier lancement a échoué avant l’extraction de libgles2. Après extraction, l’ouverture d’une page synthétique a réussi. Un appui tactile a modifié le contenu attendu et `canPlayType` a renvoyé « probably » pour MP4 H.264 / AAC. Les scénarios réels de lecture restent à valider par Playwright.
+
+## Vérification des scénarios réels
+
+Le lecteur système ouvre un fichier temporaire `/var/tmp/WebKit-Media-XXXXXX`. Au premier essai, le téléchargement MP4 a abouti, mais GStreamer n’avait pas le droit de créer ce fichier. Il a renvoyé le code média 4, malgré un geste actif. En autorisant cette écriture pour les tests locaux, la même vidéo atteint `readyState=4` et avance au premier geste. Le test du lot public seul est passé sur les dix scénarios après reprise des deux cas vidéo.
+
+Le premier essai sur la référence a donné 7 succès et 5 échecs. Les deux vidéos étaient bloquées comme décrit ci-dessus. Les trois interceptions du journal étaient contournées par le service worker. Un contrôle séparé d’une requête a donné 401 via le serveur local, au lieu du 418 imposé par le double, puis 418 après blocage du service worker. Le profil `webkit-interceptions` désactive le worker pour les seuls fichiers `journal` et `landing-cache`. La PWA et les autres parcours conservent le worker. Le test du choix des réponses écrites attend aussi la fin de la sauvegarde, puisque la case se coche avant la réponse du serveur. L’assertion sur la préférence persistée est conservée. Le second passage de référence atteint 12/12. Le cas « Dictée » utilise le MediaRecorder natif de Chromium avec une source synthétique et reste couvert dans la suite complète de ce navigateur.
+
+Commandes depuis le worktree portant les tests. Un serveur à la fois sur 3000, sauf pour la vérification du lot public seul. Sur WebKit, utiliser un exécuteur autorisé à écrire dans le répertoire temporaire des médias.
+
+```sh
+export PLAYWRIGHT_BROWSERS_PATH=/workspace/work/webkit
+# Référence, premier passage, puis même sélection après correction du dispositif
+pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts --grep-invert 'Dictée'
+pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts --grep-invert 'Dictée' --output=test-results/before-wk
+# Lot public sur 3011
+MM_LOCAL_PORT=3011 pnpm e2e --config=playwright.webkit.config.ts e2e/landing-cache.spec.ts e2e/public.spec.ts
+MM_LOCAL_PORT=3011 pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts --output=test-results/webkit-video -g 'présentation|Défi public'
+# Candidat final
+pnpm e2e --config=playwright.webkit.config.ts e2e/public.spec.ts e2e/progression.spec.ts e2e/journal.spec.ts e2e/landing-cache.spec.ts e2e/performance.spec.ts --grep-invert 'Dictée' --output=test-results/after-wk
+```
+
+Les 18 cas du candidat passent avec ce profil, dont les six contrôles ajoutés pour le cache, la session et la navigation. Les deux modes d’économie de données, l’écoute, la pause, la réécoute et la persistance du choix écrit ont été exercés. La validation sur appareil iOS physique reste à faire.
