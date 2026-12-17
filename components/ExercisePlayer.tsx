@@ -364,9 +364,48 @@ export function StepFilm({
   src: string;
   point?: (zone: number) => void;
 }) {
-  const { clip } = useMedia(0);
+  const clip = useRef<HTMLVideoElement>(null);
   const [failed, fail] = useState(false);
   const [ended, end] = useState(false);
+  // One short private clip at a time. WebKit can stall when reopening
+  // a session-bound URL after changing its requested byte range.
+  useEffect(() => {
+    const player = clip.current;
+    if (!player) return;
+    const abort = new AbortController();
+    let local: string | undefined;
+    fetch(src + "mp4", { cache: "no-store", signal: abort.signal })
+      .then(async (response) => {
+        if (!response.ok) throw Error("media");
+        const blob = await response.blob();
+        if (abort.signal.aborted) return;
+        local = URL.createObjectURL(blob);
+        player.src = local;
+        player.muted = true;
+        if (
+          !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+          !document.hidden
+        )
+          void player.play().catch(() => {
+            player.controls = true;
+          });
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) fail(true);
+      });
+    const pause = () => {
+      if (document.hidden) player.pause();
+    };
+    document.addEventListener("visibilitychange", pause);
+    return () => {
+      abort.abort();
+      document.removeEventListener("visibilitychange", pause);
+      player.pause();
+      player.removeAttribute("src");
+      player.load();
+      if (local) URL.revokeObjectURL(local);
+    };
+  }, [src]);
   if (failed)
     return <small>Vidéo indisponible. Continue avec la question.</small>;
   return (
@@ -384,7 +423,7 @@ export function StepFilm({
             borderRadius: 14,
             display: "block",
           }}
-          src={src + "mp4"}
+          data-source={src + "mp4"}
           onError={() => fail(true)}
           onEnded={() => end(true)}
           onPlay={() => end(false)}

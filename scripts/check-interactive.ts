@@ -26,7 +26,7 @@ async function check(engine: typeof chromium) {
   const page = await browser.newPage({
     baseURL:
       "http://127.0.0.1:" +
-      (["3011", "3013"].includes(process.env.MM_LOCAL_PORT || "")
+      (["3011", "3013", "3014"].includes(process.env.MM_LOCAL_PORT || "")
         ? process.env.MM_LOCAL_PORT
         : "3000"),
     viewport: { width: 360, height: 740 },
@@ -47,7 +47,7 @@ async function check(engine: typeof chromium) {
   };
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true }).click({ timeout: 45000 });
-  const video = page.locator('video[src*="interactif"]').first();
+  const video = page.locator('video[data-source*="interactif"]').first();
   page.on("response", (r) => {
     if (r.url().includes("interactif"))
       console.log(
@@ -68,7 +68,7 @@ async function check(engine: typeof chromium) {
     );
     const origin =
       "http://127.0.0.1:" +
-      (["3011", "3013"].includes(process.env.MM_LOCAL_PORT || "")
+      (["3011", "3013", "3014"].includes(process.env.MM_LOCAL_PORT || "")
         ? process.env.MM_LOCAL_PORT
         : "3000");
     const res = await page.request.post("/auth/session", {
@@ -84,7 +84,7 @@ async function check(engine: typeof chromium) {
     await page.goto("/app/entrainement/oral?serie=02");
     await button("Commencer");
     await video.waitFor({ timeout: 35000 });
-    const url = (await video.getAttribute("src"))!;
+    const url = (await video.getAttribute("data-source"))!;
     expect(
       (
         await page.request.get(
@@ -157,7 +157,9 @@ async function check(engine: typeof chromium) {
       user_id,
     ]);
     expect(
-      (await page.request.get((await video.getAttribute("src"))!)).status(),
+      (
+        await page.request.get((await video.getAttribute("data-source"))!)
+      ).status(),
     ).toBe(404);
     console.log(engine.name(), "OK");
   } catch (e) {
