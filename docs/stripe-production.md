@@ -10,7 +10,30 @@ La version à trois formules doit être déployée et ses migrations appliquées
 
 Ouvre le [Dashboard Stripe](https://dashboard.stripe.com/). Sors du bac à sable et désactive l’affichage des données de test. Vérifie le nom de l’entreprise, l’identité, le compte bancaire de versement et l’autorisation d’encaisser par carte.
 
-Dans **Paramètres → Informations du compte**, relève l’identifiant `acct_…`. Dans [Développeurs → Clés API](https://dashboard.stripe.com/apikeys), utilise la clé secrète `sk_live_…`. Conserve-la uniquement dans Vercel, côté serveur. Les clés `pk_…`, `rk_…` et `sk_test_…` ne fonctionnent pas avec cette configuration.
+Dans **Paramètres → Informations du compte**, relève l’identifiant `acct_…` de Webeka qui détient le produit Mon Mono. Le nom de l’équipe Webeka dans Vercel ne suffit pas à identifier ce compte Stripe. Dans [Développeurs → Clés API](https://dashboard.stripe.com/apikeys), privilégie une **clé restreinte dédiée à Mon Mono** `rk_live_…`. La clé secrète standard existante `sk_live_…` reste compatible et donne un accès beaucoup plus large. Ne modifie pas une clé partagée avec une autre activité.
+
+Enregistre une seule de ces clés dans `STRIPE_SECRET_KEY`, côté serveur en **Production uniquement**. Aucune clé réelle en Preview, en local ou dans le navigateur. Une clé publique `pk_…` ne convient pas. Le [bac à sable](stripe-demarrage.md) utilise exclusivement `sk_test_…`.
+
+### Droits de la clé restreinte
+
+Pars des droits désactivés et vérifie les opérations suivantes sur le compte lui-même. Les chemins sont relatifs à `/v1`. Stripe peut regrouper plusieurs opérations sous un même droit. Vérifie aussi les lectures des objets inclus par `expand`.
+
+| Parcours | Accès Stripe nécessaire |
+| --- | --- |
+| Compte et catalogue | Lecture de `GET /account`, des prix par `GET /prices/{id}` et du produit associé. Inclure les anciens prix mensuels conservés. |
+| Portail dédié | Lecture de `GET /billing_portal/configurations/{id}` et création de session par `POST /billing_portal/sessions`. |
+| Titulaire et droits | Lecture de `GET /customers/{id}`, `GET /subscriptions`, `GET /invoices` et `GET /invoices/{id}`. Inclure les lignes, les prix et les paiements des factures, dont `data.latest_invoice.payments` et `data.payments`. |
+| Notifications, paiements et frais | Lecture de `GET /payment_intents/{id}` et `GET /charges/{id}`, y compris la dernière charge et son opération de solde `latest_charge.balance_transaction`. |
+| Rapprochement des corrections | Lecture des remboursements `GET /refunds`, des avoirs `GET /credit_notes` et des litiges `GET /disputes`. |
+| Suivi de Checkout et suppression du compte élève | Lecture de `GET /checkout/sessions` avec les lignes, expiration des sessions ouvertes par `POST /checkout/sessions/{id}/expire`. Les fiches client réelles sont conservées. |
+| Résiliation, réactivation et suppression du compte élève | Écriture sur les abonnements par `POST /subscriptions/{id}` pour le renouvellement et `DELETE /subscriptions/{id}` pour l’arrêt immédiat lors d’une suppression de compte. |
+| Nouvelles ventes uniquement | Création d’une fiche client par `POST /customers` et d’une session d’abonnement par `POST /checkout/sessions`. |
+
+Ventes fermées, conserve les droits de gestion des abonnés, y compris les écritures de résiliation, de portail et d’expiration. Le droit d’écriture Checkout peut couvrir à la fois l’expiration et la création. Le serveur bloque les nouveaux achats avec `BILLING_SALES_ENABLED=false`. L’application ne demande aucune écriture directe sur les paiements, remboursements, versements, prix, produits, configurations de portail ou destinations webhook. Elle vérifie les signatures localement avec le secret de la destination.
+
+**Compte partagé Webeka.** Les permissions de la clé portent sur des catégories de ressources et peuvent couvrir les autres activités. Réserve à Mon Mono sa clé, ses fiches client, son portail et sa destination webhook. Les notifications complètes peuvent concerner toute l’activité du compte. Pour identifier le client, le serveur doit parfois lire une charge, une facture ou une intention de paiement avant de vérifier son appartenance à Mon Mono. Il ignore les clients inconnus sans inscrire l’événement au registre. Évite toute journalisation des corps de requête ou de réponse.
+
+**Restriction IP.** Si tu limites la clé par IP, autorise les adresses de sortie publiques fixes de toutes les régions Vercel utilisées et des processus de rapprochement autorisés. Les sorties Vercel peuvent varier sans option d’IP fixe. L’adresse du domaine, celle du navigateur et les IP d’envoi des webhooks ne déterminent pas la sortie du serveur. Vérifie la connectivité depuis chaque environnement autorisé avant la mise en service.
 
 ## 2 Crée un seul produit avec trois tarifs
 
@@ -97,10 +120,10 @@ Ouvre [Vercel → projet qui porte www.monmono.app](https://vercel.com/webeka), 
 | `SUPABASE_ENV`            | `production`                                               |
 | `STRIPE_MODE`             | `live`                                                     |
 | `STRIPE_ACCOUNT_ID`       | Compte réel de l’étape 1 · `acct_…`                        |
-| `STRIPE_SECRET_KEY`       | Clé secrète du compte · `sk_live_…`                        |
+| `STRIPE_SECRET_KEY`       | Clé dédiée `rk_live_…` ou clé existante `sk_live_…`         |
 | `STRIPE_WEBHOOK_SECRET`   | Secret de l’étape 5 · `whsec_…`                            |
 | `STRIPE_PORTAL_CONFIGURATION_ID` | Portail dédié de l’étape 3 · `bpc_…`                  |
-| `STRIPE_PRODUCT_ID`       | Identifiant `prod_…` de l’étape 1                          |
+| `STRIPE_PRODUCT_ID`       | Identifiant `prod_…` de l’étape 2                          |
 | `STRIPE_PRICE_PREMIUM_1M` | Identifiant `price_…` du tarif 9,99 €                      |
 | `STRIPE_PRICE_PREMIUM_3M` | Identifiant `price_…` du tarif 24,99 €                     |
 | `STRIPE_PRICE_PREMIUM_6M` | Identifiant `price_…` du tarif 39,99 €                     |
@@ -168,7 +191,11 @@ Déploie la version à trois formules en gardant les ventes fermées. Vérifie d
 
 **10 Vérifie la configuration, ventes fermées.**
 
-Exécute `pnpm stripe:catalogue --check` dans l’environnement privé de production. Vérifie le mode réel, les trois tarifs, le portail dédié et `ventes: false`. Si le contrôle échoue, corrige la configuration dédiée sans modifier les réglages partagés.
+Avec la gestion réelle autorisée et les ventes fermées, exécute `pnpm stripe:catalogue --check` dans l’environnement privé de production. La commande utilise uniquement des GET Stripe pour le compte, les trois tarifs, les produits associés, les anciens tarifs éventuels et le portail dédié. Vérifie le mode réel et la fermeture des ventes. Si le contrôle échoue, corrige la configuration dédiée sans modifier les réglages partagés.
+
+Pour une vérification ponctuelle depuis Vercel, limite `MONMONO_STRIPE_AUDIT=readonly` à la construction du candidat Production. La commande `pnpm exec tsx scripts/stripe-permissions.ts` exige la clé restreinte et la gestion réelle avec les ventes fermées. Elle confirme le compte, les tarifs avec leur produit et le portail. Pour les dix autres catégories, seules des lectures de listes avec une date de création strictement antérieure au 1er janvier 1970 à 00 h 00 min 01 s UTC sont émises. Le résultat doit être vide. Toute erreur bloque cette construction. Les journaux n'affichent que des catégories et des résultats sans identifiant. Aucune route publique de diagnostic n'est ajoutée.
+
+Pour contrôler les autres lectures, utilise uniquement des identifiants déjà rattachés à Mon Mono et les filtres par client, abonnement, facture ou charge. Sans données correspondantes, indique les parcours non vérifiés. Évite les listes sans filtre sur le compte partagé. Un GET réussi ne prouve ni les droits d’écriture, ni la livraison du webhook, ni le bon fonctionnement d’un paiement. Vérifie les droits d’écriture dans le Dashboard sans créer de client, ouvrir de session ou modifier d’abonnement.
 
 **Ouverture ultérieure, uniquement après autorisation explicite**
 

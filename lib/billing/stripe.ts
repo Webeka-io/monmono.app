@@ -7,6 +7,7 @@ import {
   offerForPrice,
   portalConfigured,
   priceFor,
+  validStripeKey,
   type BillingConfig,
 } from "./policy";
 import { offer } from "./offer";
@@ -66,9 +67,9 @@ const supported = new Set([
 const customerId = z.string().regex(/^cus_[\w-]{1,128}$/);
 
 function client(config: BillingConfig) {
-  if (!config.key.startsWith("sk_" + config.mode + "_"))
+  if (!validStripeKey(config.mode, config.key))
     throw new Error("mode_mismatch");
-  return new Stripe(config.key, {
+  return new Stripe(config.key.trim(), {
     telemetry: false,
     timeout: 7000,
     maxNetworkRetries: 1,

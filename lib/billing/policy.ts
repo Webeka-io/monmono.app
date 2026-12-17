@@ -118,7 +118,9 @@ export function quotasOffline() {
 }
 
 export function validStripeKey(mode: BillingConfig["mode"], key?: string) {
-  return new RegExp("^sk_" + mode + "_[a-zA-Z0-9]+$").test(key?.trim() ?? "");
+  const value = key?.trim() ?? "";
+  if (mode === "live") return /^(?:rk|sk)_live_[a-zA-Z0-9]+$/.test(value);
+  return mode === "test" && /^sk_test_[a-zA-Z0-9]+$/.test(value);
 }
 
 export function validWebhookSecret(secret?: string) {
