@@ -7,6 +7,7 @@ import {
   internalPath,
 } from "./app/auth/config";
 import type { Database } from "./lib/database.types";
+import { localPerf, perfHeader, timedFetch } from "./lib/perf-server";
 
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith("/api/studio-paco/make/")) {
@@ -15,6 +16,8 @@ export async function proxy(request: NextRequest) {
       response.headers.set(k, v);
     return response;
   }
+  const trace = localPerf() ? crypto.randomUUID() : null;
+  if (trace) request.headers.set(perfHeader, trace);
   let subject: string | undefined;
   request.headers.delete("x-student-return");
   if (request.nextUrl.pathname.startsWith("/app/")) {
@@ -36,6 +39,7 @@ export async function proxy(request: NextRequest) {
       settings.NEXT_PUBLIC_SUPABASE_URL,
       settings.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
       {
+        ...(trace && { global: { fetch: timedFetch(trace, fetch, true) } }),
         cookieOptions: {
           httpOnly: true,
           sameSite: "lax",
@@ -93,6 +97,7 @@ export async function proxy(request: NextRequest) {
   ) {
     response.headers.set("Referrer-Policy", "same-origin");
   }
+  if (trace) response.headers.set(perfHeader, trace);
   return response;
 }
 

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { localPerf, perfHeader, timedFetch } from "./perf-server";
 import { authConfig } from "@/app/auth/config";
 import { dataSchema, emptyData, type Data } from "@/lib/model";
 import type { Database } from "@/lib/database.types";
@@ -21,8 +22,18 @@ export function origin(): string {
   return requiredConfig().APP_URL;
 }
 
-const noCache: typeof fetch = (input, init) =>
-  fetch(input, { ...init, cache: "no-store" });
+const noCache: typeof fetch = async (input, init) => {
+  const options = { ...init, cache: "no-store" as const };
+  // Only for already dynamic no-store requests. CLI jobs have no HTTP context.
+  if (localPerf()) {
+    const id = await headers()
+      .then((h) => h.get(perfHeader))
+      .catch(() => null);
+    if (id && /^[a-f0-9-]{36}$/.test(id))
+      return timedFetch(id, fetch)(input, options);
+  }
+  return fetch(input, options);
+};
 const isolated = {
   auth: {
     autoRefreshToken: false,
