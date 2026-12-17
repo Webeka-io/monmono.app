@@ -1,0 +1,136 @@
+.page {
+  width: min(1100px, 92%);
+  margin: auto;
+  padding: 16px 0 64px;
+}
+.page header,
+.actions,
+.page nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.page header {
+  justify-content: space-between;
+  font-size: 0.95rem;
+}
+.page a {
+  color: inherit;
+  font-weight: bold;
+  text-underline-offset: 4px;
+}
+.page h1,
+.page h2 {
+  font-family: Poppins, sans-serif;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+}
+.page h1 {
+  font-size: clamp(2rem, 5vw, 3.8rem);
+  margin: 24px 0;
+}
+.page h2 {
+  margin: 8px 0 18px;
+  font-size: clamp(1.3rem, 3vw, 1.65rem);
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(292px, 1fr);
+  align-items: start;
+  gap: 32px;
+}
+.caption {
+  font-weight: bold;
+  font-size: 0.92rem;
+}
+.page video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: var(--navy);
+  border-radius: 18px;
+}
+.page section p {
+  font-size: 1.16rem;
+  font-weight: bold;
+}
+.picker {
+  background: var(--navy);
+  color: var(--cream);
+  padding: 24px;
+  border-radius: 22px;
+  min-width: 0;
+}
+.picker h2 {
+  color: var(--cyan);
+}
+.picker label {
+  display: block;
+  font-weight: bold;
+  margin: 16px 0;
+}
+.picker select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+  background: white;
+  color: var(--navy);
+  padding: 12px;
+  border: 0;
+  border-radius: 12px;
+  margin-top: 5px;
+  text-overflow: ellipsis;
+}
+.picker small {
+  display: block;
+  border-top: 1px solid #ffffff50;
+  padding-top: 16px;
+}
+.actions a {
+  padding: 12px 19px;
+  border-radius: 28px;
+  background: white;
+  border: 2px solid var(--navy);
+  text-decoration: none;
+}
+.actions a:last-child {
+  background: var(--cyan);
+  box-shadow: 0 3px var(--navy);
+}
+.actions a:hover {
+  background: #ffbb88;
+}
+.page nav {
+  margin-top: 24px;
+  font-size: 0.94rem;
+}
+.page nav [aria-current] {
+  background: #ffcfac;
+  padding: 4px 8px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+@media (max-width: 780px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+  .page header {
+    font-size: 0.84rem;
+  }
+  .page header img {
+    width: 112px;
+  }
+  .picker {
+    padding: 18px;
+  }
+  .page h1 {
+    margin: 14px 0;
+  }
+  .page nav {
+    gap: 9px;
+    font-size: 0.85rem;
+  }
+}

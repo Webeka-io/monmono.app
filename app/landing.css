@@ -939,7 +939,7 @@ body:has(.landing dialog[open]) {
       left: 4%;
     }
   }
-  @media (max-width: 800px) {
+  @media (max-width: 1070px) {
     .hamburger {
       display: flex;
       flex-direction: column;
@@ -998,6 +998,8 @@ body:has(.landing dialog[open]) {
     nav a:after {
       display: none;
     }
+  }
+  @media (max-width: 800px) {
     .character {
       height: min(53vw, 390px);
       right: 0;

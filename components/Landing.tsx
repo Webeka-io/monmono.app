@@ -16,7 +16,7 @@ export default function Landing({ connected }: { connected: boolean }) {
   const trigger = useRef<HTMLElement | null>(null);
   useEffect(() => {
     function resize() {
-      if (innerWidth > 800) setMenu(false);
+      if (innerWidth > 1070) setMenu(false);
     }
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape" && menu) {
@@ -138,6 +138,9 @@ export default function Landing({ connected }: { connected: boolean }) {
           >
             <a href="#rubriques">Les rubriques</a>
             <a href="#fonctionnement">Comment ça marche ?</a>
+            <Link href="/videos-paco" prefetch={false}>
+              Vidéos de Paco
+            </Link>
             <Link href="/premium" prefetch={false}>
               Premium
             </Link>

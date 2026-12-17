@@ -52,7 +52,7 @@ export async function bootstrap(welcome = false) {
     .order("created_at", { ascending: false })
     .limit(rights.fullHistory ? 1000 : 1);
   if (error) throw Error("ATTEMPTS_READ");
-  let interactive = false;
+  let interactive = process.env.SUPABASE_ENV === "production" && rights.exam;
   let previewFiles: string[] | undefined;
   if (
     (process.env.PACO_RECAP_LOCAL_DIR || process.env.PACO_APP_DIR) &&

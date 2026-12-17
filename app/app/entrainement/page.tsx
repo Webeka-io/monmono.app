@@ -168,6 +168,9 @@ export default function Training() {
           <Flag aria-hidden size={18} /> Jour J
         </Link>
       </div>
+      <Link href="/videos-paco" prefetch={false}>
+        Voir toutes les vidéos de Paco →
+      </Link>
       <nav aria-label="Choisir une activité" className={styles.paths}>
         {paths.map(([href, title, hint, Icon]) => (
           <Link
