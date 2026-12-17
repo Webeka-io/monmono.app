@@ -62,7 +62,7 @@ export default async function StudioPage({
     <>
       {catalogue && (
         <details className={layout.drafts} open>
-          <summary>Exercices interactifs · essais privés muets</summary>
+          <summary>Exercices interactifs · essais privés</summary>
           <nav aria-label="Lots privés">
             {Array.from({ length: 19 }, (_, i) => (
               <a

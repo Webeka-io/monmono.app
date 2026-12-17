@@ -32,7 +32,7 @@ function Scene({ id, session, rev, corrected, point, practice }: Props) {
   const [draft, edit] = useState("");
   const [prompt, ask] = useState("");
   const [active, record] = useState(false);
-  const [info, set] = useState<{ text: string; point: boolean }>();
+  const [info, set] = useState<{ text: string; point: boolean } | null>();
   const quotas = usePacoQuotas(userId, !!practice);
   const phase = corrected || reveal ? "correction" : "question";
   const src =
@@ -44,14 +44,29 @@ function Scene({ id, session, rev, corrected, point, practice }: Props) {
   useEffect(() => {
     const abort = new AbortController();
     fetch(src + "script", { signal: abort.signal, cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : undefined))
+      .then((r) => (r.ok ? r.json() : null))
       .then((v) => {
         if (!abort.signal.aborted) set(v);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!abort.signal.aborted) set(null);
+      });
     return () => abort.abort();
   }, [src]);
-  if (!info) return null;
+  if (info === null) return null;
+  if (!info)
+    return (
+      <div aria-busy="true" aria-label="Chargement de la scène">
+        <div
+          style={{
+            aspectRatio: "16 / 9",
+            borderRadius: 14,
+            background: "#091436",
+          }}
+        />
+        <div style={{ height: 76 }} />
+      </div>
+    );
   return (
     <section className="stack" style={{ gap: 5 }} data-scene>
       <StepFilm
@@ -126,7 +141,7 @@ function Scene({ id, session, rev, corrected, point, practice }: Props) {
         </>
       ) : (
         <details style={{ fontSize: 14 }}>
-          <summary>Lire · essai muet</summary>
+          <summary>Lire la transcription</summary>
           {info.text}
         </details>
       )}

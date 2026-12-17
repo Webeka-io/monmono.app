@@ -357,6 +357,7 @@ export function ExercisePlayer({
 }
 
 /** Clips indépendants. La fin de lecture ne modifie jamais la tentative. */
+let voiceRequested = false;
 export function StepFilm({
   src,
   point,
@@ -366,6 +367,8 @@ export function StepFilm({
 }) {
   const clip = useRef<HTMLVideoElement>(null);
   const [failed, fail] = useState(false);
+  const [spoken, setSpoken] = useState(false);
+  const [quiet, setQuiet] = useState(true);
   const [ended, end] = useState(false);
   // One short private clip at a time. WebKit can stall when reopening
   // a session-bound URL after changing its requested byte range.
@@ -381,13 +384,17 @@ export function StepFilm({
         if (abort.signal.aborted) return;
         local = URL.createObjectURL(blob);
         player.src = local;
-        player.muted = true;
+        player.muted = !voiceRequested;
         if (
           !matchMedia("(prefers-reduced-motion: reduce)").matches &&
           !document.hidden
         )
           void player.play().catch(() => {
-            player.controls = true;
+            if (abort.signal.aborted) return;
+            player.muted = true;
+            void player.play().catch(() => {
+              player.controls = true;
+            });
           });
       })
       .catch(() => {
@@ -415,7 +422,12 @@ export function StepFilm({
           playsInline
           muted
           controls={!ended}
-          aria-label="Scène avec Paco, essai muet"
+          aria-label="Scène avec Paco"
+          onLoadedMetadata={(event) => {
+            setSpoken(event.currentTarget.videoWidth === 768);
+            setQuiet(event.currentTarget.muted);
+          }}
+          onVolumeChange={(event) => setQuiet(event.currentTarget.muted)}
           ref={clip}
           style={{
             width: "100%",
@@ -426,7 +438,12 @@ export function StepFilm({
           data-source={src + "mp4"}
           onError={() => fail(true)}
           onEnded={() => end(true)}
-          onPlay={() => end(false)}
+          onPlay={(event) => {
+            end(false);
+            document.querySelectorAll("video,audio").forEach((el) => {
+              if (el !== event.currentTarget) (el as HTMLMediaElement).pause();
+            });
+          }}
         >
           <track
             kind="captions"
@@ -448,8 +465,8 @@ export function StepFilm({
               key={i}
               style={{
                 position: "absolute",
-                left: x / 5.76 + "%",
-                top: y / 3.24 + "%",
+                left: x / (spoken ? 7.68 : 5.76) + "%",
+                top: (spoken ? (y + 22) / 4.32 : y / 3.24) + "%",
                 transform: "translate(-50%,-50%)",
                 width: 44,
                 height: 44,
@@ -461,10 +478,31 @@ export function StepFilm({
             />
           ))}
       </div>
+      {spoken && (
+        <button
+          type="button"
+          className="link"
+          style={{ fontSize: 14, marginRight: 14, minHeight: 44 }}
+          onClick={() => {
+            const v = clip.current;
+            if (!v) return;
+            voiceRequested = v.muted;
+            v.muted = !voiceRequested;
+            if (voiceRequested) {
+              v.currentTime = 0;
+              void v.play().catch(() => {
+                v.controls = true;
+              });
+            }
+          }}
+        >
+          {quiet ? "Écouter Paco" : "Couper le son"}
+        </button>
+      )}
       <button
         type="button"
         className="link"
-        style={{ fontSize: 14 }}
+        style={{ fontSize: 14, minHeight: 44 }}
         onClick={() => {
           if (clip.current) {
             clip.current.currentTime = 0;

@@ -47,7 +47,7 @@ export function Case({
   }
   return (
     <div className="stack">
-      {!item.exerciceId.startsWith("mm-c1-6-") && (
+      {(item.exerciceId !== "mm-c1-6-s2" || gearbox !== "manual") && (
         <Interactive id={item.exerciceId} corrected={!!result} />
       )}
       <h3 ref={title} tabIndex={-1} id="question">

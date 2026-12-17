@@ -26,7 +26,9 @@ async function check(engine: typeof chromium) {
   const page = await browser.newPage({
     baseURL:
       "http://127.0.0.1:" +
-      (["3011", "3013", "3014"].includes(process.env.MM_LOCAL_PORT || "")
+      (["3011", "3013", "3014", "3016", "3017"].includes(
+        process.env.MM_LOCAL_PORT || "",
+      )
         ? process.env.MM_LOCAL_PORT
         : "3000"),
     viewport: { width: 360, height: 740 },
@@ -68,7 +70,9 @@ async function check(engine: typeof chromium) {
     );
     const origin =
       "http://127.0.0.1:" +
-      (["3011", "3013", "3014"].includes(process.env.MM_LOCAL_PORT || "")
+      (["3011", "3013", "3014", "3016", "3017"].includes(
+        process.env.MM_LOCAL_PORT || "",
+      )
         ? process.env.MM_LOCAL_PORT
         : "3000");
     const res = await page.request.post("/auth/session", {
@@ -105,6 +109,18 @@ async function check(engine: typeof chromium) {
         timeout: 45000,
       })
       .toBeGreaterThan(0);
+    if (await video.evaluate((v: HTMLVideoElement) => v.videoWidth === 768)) {
+      await button("Écouter Paco");
+      await expect
+        .poll(() =>
+          video.evaluate(
+            (v: HTMLVideoElement) => !v.muted && !v.paused && v.currentTime > 0,
+          ),
+        )
+        .toBeTruthy();
+      await button("Couper le son");
+      console.log(engine.name(), "audio OK");
+    }
     await video.evaluate((v: HTMLVideoElement) => {
       v.currentTime = v.duration - 0.25;
       return v.play();
@@ -123,6 +139,17 @@ async function check(engine: typeof chromium) {
     await button("J’ai retrouvé l’essentiel");
     await button("Question suivante");
     await button("Je ne sais pas");
+    await expect
+      .poll(
+        () =>
+          video.evaluate(
+            (v: HTMLVideoElement) =>
+              v.readyState >= 2 &&
+              v.dataset.source?.includes("phase=correction"),
+          ),
+        { timeout: 45000 },
+      )
+      .toBeTruthy();
     await button("Voir mon bilan");
     await page.getByText("Choisir un nouvel entraînement").waitFor();
     console.log(engine.name(), "série 02 terminée");
