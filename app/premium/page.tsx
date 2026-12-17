@@ -157,6 +157,17 @@ function Compare({ details }: { details: Details }) {
       (rule.day ? rule.day + " par jour et " : "") + rule.month + " par mois"
     );
   }
+  function vocaux(paid: boolean) {
+    const rule = paid ? details.replyLimits?.paid : details.replyLimits?.free;
+    if (!rule) return "À confirmer";
+    if (!rule.generations || !rule.characters) return "Désactivé";
+    return [
+      rule.generations === 1 ? "1 vocal" : rule.generations + " vocaux",
+      "et",
+      rule.characters.toLocaleString("fr-FR"),
+      paid ? "caractères par mois" : "caractères à vie par compte",
+    ].join(" ");
+  }
   const rows = [
     ["Débrief manuel et défi du jour", "Inclus", "Inclus"],
     [
@@ -164,7 +175,13 @@ function Compare({ details }: { details: Details }) {
       "Premier bilan, dernier objectif et progression de base",
       "Historique complet, mémoire avec ton accord et exercices ciblés",
     ],
-    ["Questions écrites à Paco", amounts(free.chat), amounts(paid.chat), !chat],
+    ["Messages à Paco", amounts(free.chat), amounts(paid.chat), !chat],
+    [
+      "Vocaux de Paco dans le fil",
+      vocaux(false),
+      vocaux(true),
+      !details.replies,
+    ],
     [
       legacySchema()
         ? "Analyses de leçons par l’IA"
@@ -276,6 +293,27 @@ function Faq({ details, discovery }: { details: Details; discovery: boolean }) {
               voix en texte. Elle ne consomme pas tes minutes d’appel.
             </>
           )}
+        </p>
+      </details>
+      <details>
+        <summary>Comment sont comptés les vocaux de Paco&nbsp;?</summary>
+        <p>
+          Tu peux lire la transcription gratuitement. Lors de la première
+          écoute, la création du vocal utilise un crédit et autant de caractères
+          que le texte lu.{" "}
+          {details.replyLimits && (
+            <>
+              Avec Premium, une moyenne de 200 caractères permet ainsi jusqu’à{" "}
+              {Math.min(
+                details.replyLimits.paid.generations,
+                Math.floor(details.replyLimits.paid.characters / 200),
+              )}{" "}
+              vocaux par mois.{" "}
+            </>
+          )}
+          Si le message dépasse ton solde, tu gardes tout le texte et peux
+          encore écouter un message plus court. Les réécoutes d’un fichier
+          disponible sont illimitées. Tes minutes d’appel restent séparées.
         </p>
       </details>
       {voice && (

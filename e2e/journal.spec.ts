@@ -6,9 +6,14 @@ import { today } from "../lib/model";
 import { studentBalances } from "../tests/student-balances";
 import { localOrigin, withStudent } from "./helpers";
 
+// Let Playwright intercept every simulated provider request, including WebKit
+// requests issued after the application shell would normally claim the page.
+test.use({ serviceWorkers: "block" });
+
 const origin = localOrigin;
 const widths = [
   [320, 568],
+  [375, 812],
   [390, 844],
   [430, 932],
   [1440, 900],
@@ -41,13 +46,17 @@ async function checkLayout(page: Page, name: string, action: string) {
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
+    if (name === "premiere-visite" || name === "accueil") {
+      await expect(page.getByText("Raconter ma dernière leçon")).toHaveCount(0);
+      await expect(page.locator("main a.primary")).toHaveCount(1);
+      await expect(
+        page.locator("main a.primary + section[aria-labelledby=objectif]"),
+      ).toHaveCount(name === "accueil" ? 1 : 0);
+    }
     if (process.env.PACO_JOURNAL_SHOTS) {
-      const publishedWidth = name === "progression" ? 430 : 390;
       await page.screenshot({
         path:
-          width === publishedWidth
-            ? process.env.PACO_JOURNAL_SHOTS + "/" + name + ".png"
-            : test.info().outputPath(name + "-" + width + ".png"),
+          process.env.PACO_JOURNAL_SHOTS + "/" + name + "-" + width + ".png",
         animations: "disabled",
         caret: "hide",
       });
@@ -71,9 +80,9 @@ test("Nouvel élève, navigation clavier et aucun envoi à l’ouverture", async
           paid.push(r.url());
       });
       await page.goto("/app");
-      const start = page.getByRole("link", { name: "Raconter ma leçon" });
+      const start = page.getByRole("link", { name: "Parler à Paco" });
       await expect(page.getByText(/Salut, moi c’est Paco/)).toBeVisible();
-      await checkLayout(page, "premiere-visite", "Raconter ma leçon");
+      await checkLayout(page, "premiere-visite", "Parler à Paco");
       const nav = page.getByRole("navigation", { name: "Espace élève" });
       await nav.getByRole("link", { name: "Accueil" }).focus();
       await page.keyboard.press("Tab");
@@ -83,11 +92,35 @@ test("Nouvel élève, navigation clavier et aucun envoi à l’ouverture", async
         nav.getByRole("link", { name: "Progression" }),
       ).toBeFocused();
       await page.keyboard.press("Enter");
+      const goals = page.getByRole("tab", { name: "Objectifs" });
+      const reports = page.getByRole("tab", { name: "Progression" });
+      await expect(page.getByRole("tab")).toHaveText([
+        "Objectifs",
+        "Progression",
+      ]);
+      await expect(goals).toHaveAttribute("aria-selected", "true");
+      await goals.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect(reports).toBeFocused();
+      await expect(page).toHaveURL(/tab=progression$/);
+      await page.keyboard.press("Home");
+      await expect(goals).toBeFocused();
+      await expect(page).toHaveURL(/tab=objectifs$/);
+      await page.keyboard.press("End");
+      await expect(reports).toBeFocused();
       await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+      await page.goBack();
+      await expect(goals).toHaveAttribute("aria-selected", "true");
+      await page.goForward();
+      await expect(reports).toHaveAttribute("aria-selected", "true");
+      await page.reload();
+      await expect(reports).toHaveAttribute("aria-selected", "true");
       await checkLayout(page, "premier-bilan", "Parler à Paco");
       await nav.getByRole("link", { name: "Accueil" }).click();
+      await expect(page).toHaveURL(/\/app$/);
+      await expect(page.getByText(/Salut, moi c’est Paco/)).toBeVisible();
       await start.press("Enter");
-      await expect(page).toHaveURL(/intent=raconter/);
+      await expect(page).toHaveURL(/\/app\/paco$/);
       await expect(
         page.getByRole("textbox", { name: "Message", exact: true }),
       ).toBeEditable();
@@ -288,7 +321,35 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     await page.goto("/app");
     await expect(page.getByText(/créneau/i).first()).toBeVisible();
     await checkLayout(page, "accueil", "Préparer ma leçon avec Paco");
+    const goal = latest.goals.find((item: { active: boolean }) => item.active);
+    expect(goal).toBeDefined();
+    await expect(
+      page.getByRole("heading", { name: "Ta prochaine leçon" }),
+    ).toBeVisible();
+    await expect(page.getByText(goal.goal, { exact: true })).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: "Préparer ma leçon avec Paco" }),
+    ).toHaveAttribute("href", "/app/paco?intent=preparer&goalId=" + goal.id);
+    await page.getByRole("link", { name: "Voir mes objectifs" }).click();
+    await expect(page).toHaveURL(/tab=objectifs$/);
+    await expect(page.getByText(goal.goal, { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(goal.criterion, { exact: false }),
+    ).toBeVisible();
+    await checkLayout(page, "objectifs", "Faire le point avec Paco");
+    await page.getByRole("link", { name: "Faire le point avec Paco" }).click();
+    await expect(page).toHaveURL(
+      new RegExp("intent=bilan&goalId=" + goal.id + "$"),
+    );
+    await expect(page.getByRole("log")).toContainText(goal.goal);
+    expect(posts).toHaveLength(3);
+    await page.goto("/app");
     await page.getByRole("link", { name: "Voir mon bilan" }).click();
+    await expect(
+      page.getByRole("tab", { name: "Progression", selected: true }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp("date=" + today() + "$"));
+    await expect(page.locator("#bilan-" + today())).toContainText(goal.goal);
     await expect(
       page.getByRole("heading", { name: "Où tu en es" }),
     ).toBeVisible();
@@ -315,7 +376,7 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
     });
     expect(stale.ok()).toBe(false);
     expect((await journal()).days).toEqual(latest.days);
-    await page.goto("/app/progression");
+    await page.goto("/app/progression?tab=progression");
     const details = page.getByText("Origine et corrections");
     await details.click();
     await expect(page.getByText(/En fait il m’a guidé/)).toBeVisible();
@@ -333,24 +394,21 @@ test("Dictée corrigée, bilan du jour, rectification et reprise sans ressaisie"
       [yesterday],
     );
     await page.goto("/app");
+    await expect(page.getByText(/Insertions/)).toBeVisible();
+    await expect(page.getByText(/créneau/i)).toHaveCount(0);
     await expect(
-      page.getByText(/choix du moment pour t’insérer/),
-    ).toBeVisible();
-    await page
-      .getByRole("link", { name: "Préparer ma leçon avec Paco" })
-      .click();
-    await expect(page.getByRole("log")).toContainText(
-      /choix du moment pour t’insérer/,
-    );
+      page.getByRole("link", { name: "Voir mes objectifs" }),
+    ).toHaveCount(0);
+    expect((await journal()).goals).toHaveLength(0);
     expect(posts).toHaveLength(3);
-    await page.goto("/app/progression");
+    await page.goto("/app/progression?tab=progression");
     await details.click();
     page.once("dialog", (dialog) => dialog.accept());
     await button("Supprimer le bilan").click();
     await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
     await page.goto("/app");
     await expect(
-      page.getByRole("link", { name: "Raconter ma leçon" }),
+      page.getByRole("link", { name: "Parler à Paco" }),
     ).toBeVisible();
     expect((await journal()).days).toHaveLength(0);
   });
@@ -374,7 +432,7 @@ test("Écoute volontaire, pause, réécoute et repli texte après rechargement",
         json: {
           configured: true,
           conversationId: userId,
-          voiceId: attempts ? null : id,
+          voices: attempts ? {} : { [id]: "available" },
           messages: [
             { ...pair, role: "user", content: "Comment revoir mon créneau ?" },
             { ...pair, role: "assistant", content: text },
@@ -412,13 +470,22 @@ test("Écoute volontaire, pause, réécoute et repli texte après rechargement",
         page.getByRole("button", { name, exact: true });
       const listen = button("Écouter Paco");
       await expect(listen).toBeVisible();
-      await expect(page.getByText(text, { exact: true })).toHaveCount(1);
+      const transcription = page.getByText("Voir la transcription", {
+        exact: true,
+      });
+      const written = page.getByText(text, { exact: true });
+      await expect(written).toBeHidden();
+      await transcription.focus();
+      await transcription.press("Enter");
+      await expect(written).toBeVisible();
+      await transcription.click();
+      await expect(written).toBeHidden();
       expect(attempts).toBe(0);
       await listen.evaluate((el: HTMLButtonElement) => {
         el.click();
         el.click();
       });
-      await expect(page.getByText(/Chargement…/)).toBeVisible();
+      await expect(page.getByText(/Préparation du vocal…/)).toBeVisible();
       await expect(listen).toBeDisabled();
       gate.resolve();
       const pause = button("Mettre en pause");
@@ -426,6 +493,11 @@ test("Écoute volontaire, pause, réécoute et repli texte après rechargement",
       await expect(
         page.getByRole("slider", { name: "Position du vocal" }),
       ).toHaveAttribute("aria-valuetext", /sur 0:05/);
+      const speed = page.getByRole("button", { name: /Changer la vitesse/ });
+      for (const rate of ["1,5×", "2×", "1×"]) {
+        await speed.click();
+        await expect(speed).toHaveText(rate);
+      }
       await button("Réécouter Paco").click();
       await pause.click();
       await page.reload();
@@ -504,7 +576,7 @@ test("Journal en cours de chargement, erreur réseau et reprise sans données in
         await gate.promise;
         return route.fulfill({ status: 503, json: { error: "Essai local." } });
       });
-      await page.goto("/app/progression");
+      await page.goto("/app/progression?tab=progression");
       await expect(
         page.getByRole("status").filter({ hasText: /Ouverture de tes bilans/ }),
       ).toBeVisible();
@@ -523,5 +595,149 @@ test("Journal en cours de chargement, erreur réseau et reprise sans données in
     } finally {
       gate.resolve();
     }
+  });
+});
+
+test("L’objectif de Paco se retrouve sans écoute, se corrige et reste ouvert faute d’occasion", async ({
+  page,
+}) => {
+  await withStudent(page, async (userId) => {
+    const headers = { origin, "x-student": userId };
+    const chat = await (
+      await page.request.get("/api/chat", { headers })
+    ).json();
+    expect(chat.configured).toBe(false);
+    expect(
+      (
+        await page.request.post("/api/journal", {
+          headers,
+          data: { journal: true },
+        })
+      ).ok(),
+    ).toBe(true);
+    let listens = 0;
+    let turns = 0;
+    page.context().on("request", (req) => {
+      if (req.url().endsWith("/api/voice/listen")) listens++;
+      if (req.method() === "POST" && req.url().endsWith("/api/chat")) turns++;
+    });
+    const home = await page.context().newPage();
+    try {
+      await home.goto("/app");
+      await expect(
+        home.getByRole("link", { name: "Parler à Paco" }),
+      ).toBeVisible();
+      await page.goto("/app/paco");
+      const draft = page.getByRole("textbox", { name: "Message", exact: true });
+      await draft.fill(
+        "J’ai réussi mon créneau, mais il me disait à chaque fois quand tourner.",
+      );
+      await draft.press("Enter");
+      await expect(draft).toHaveValue("");
+      await expect(draft).toBeEditable();
+      await home.bringToFront();
+      const card = home.getByRole("region", {
+        name: "Mon objectif pour la prochaine leçon",
+      });
+      await expect(card).toContainText("expliquer mon repère");
+      await page.bringToFront();
+      await page.goto("/app/progression");
+      await expect(
+        page.getByRole("tab", { name: "Objectifs", selected: true }),
+      ).toBeVisible();
+      await expect(page.getByText("À travailler")).toBeVisible();
+      await page.getByRole("button", { name: "Pas eu l’occasion" }).click();
+      await expect(
+        page.getByText(/Pas eu l’occasion de l’essayer/),
+      ).toBeVisible();
+      await expect(page.getByText("À travailler")).toBeVisible();
+      await page.getByRole("button", { name: "Corriger l’objectif" }).click();
+      const newGoal =
+        "Au prochain créneau, annoncer le moment où je tournerais.";
+      const newCriterion =
+        "J’explique à ma monitrice ce que je vois dans le rétroviseur.";
+      await page
+        .getByRole("textbox", { name: "Mon objectif", exact: true })
+        .fill(newGoal);
+      await page
+        .getByRole("textbox", { name: "Comment le vérifier" })
+        .fill(newCriterion);
+      await page
+        .getByRole("button", { name: "Enregistrer", exact: true })
+        .click();
+      await expect(page.getByText("Objectif corrigé.")).toBeVisible();
+      await expect(page.getByText(newGoal)).toBeVisible();
+      await expect(page.getByText(newCriterion)).toBeVisible();
+      await page.reload();
+      await expect(page.getByText(newGoal)).toBeVisible();
+      await home.bringToFront();
+      await expect(card).toContainText(newGoal);
+      await home
+        .getByRole("link", { name: "Préparer ma leçon avec Paco" })
+        .click();
+      await expect(home.getByRole("log")).toContainText(newGoal);
+      expect(turns).toBe(1);
+      expect(listens).toBe(0);
+    } finally {
+      await home.close();
+    }
+  });
+});
+
+test.describe("Suivi tactile", () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test("Une nouvelle conclusion garde l’essai précédent dans l’historique et son bilan d’origine", async ({
+    page,
+  }) => {
+    await withStudent(page, async (userId) => {
+      const headers = { origin, "x-student": userId };
+      const chat = await (
+        await page.request.get("/api/chat", { headers })
+      ).json();
+      expect(chat.configured).toBe(false);
+      expect(
+        (
+          await page.request.post("/api/journal", {
+            headers,
+            data: { journal: true },
+          })
+        ).ok(),
+      ).toBe(true);
+      const send = async (text: string) => {
+        const response = await page.request.post("/api/chat", {
+          headers,
+          data: { id: randomUUID(), conversationId: userId, text },
+        });
+        expect(response.ok()).toBe(true);
+      };
+      await send(
+        "Aujourd’hui, j’ai réussi mon créneau, mais il me disait à chaque fois quand tourner.",
+      );
+      await send("Ok merci !");
+      await send(
+        "Aujourd’hui j’ai trouvé mon repère toute seule mais j’ai eu du mal à expliquer pourquoi.",
+      );
+      await page.goto("/app/progression");
+      const history = page.getByRole("region", {
+        name: "Mes objectifs précédents",
+      });
+      await expect(history.getByRole("article")).toHaveCount(1);
+      await expect(history.getByText("Essayé")).toBeVisible();
+      await expect(history).toContainText("expliquer mon repère");
+      await expect(
+        page.getByText(/Expliquer en une phrase ce qui me permet/),
+      ).toBeVisible();
+      await page.getByRole("tab", { name: "Progression" }).tap();
+      await expect(
+        page.getByRole("tab", { name: "Progression", selected: true }),
+      ).toBeVisible();
+      await expect(page.locator("#bilan-" + today())).toContainText(
+        "expliquer mon repère",
+      );
+      await page.getByRole("tab", { name: "Objectifs" }).tap();
+      await expect(page).toHaveURL(/tab=objectifs$/);
+      await expect(history).toContainText("expliquer mon repère");
+    });
   });
 });

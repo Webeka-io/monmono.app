@@ -126,7 +126,7 @@ export function Subscription({
   const focus = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const result = useRef<HTMLParagraphElement>(null);
-  const quotas = usePacoQuotas(userId, !billing.balancesOffline);
+  const quotas = usePacoQuotas(userId, !billing.balancesOffline, true);
   const item = isOffer(billing.offerCode) ? catalogue[billing.offerCode] : null;
   const end = billing.end && date(billing.end) ? parisTime(billing.end) : null;
   const current = billing.active || billing.subscribed;
@@ -395,7 +395,10 @@ export function Subscription({
               <p className="muted">
                 Les heures sont celles de Paris. La première limite atteinte
                 s’applique, sans report. Une dictée de 90 secondes maximum est
-                distincte d’un appel en direct. Tu peux toujours écrire ton
+                distincte d’un appel en direct. Générer un vocal dans le fil
+                utilise un crédit et le nombre de caractères du message, sans
+                prendre de minutes d’appel. Les transcriptions et les réécoutes
+                d’un vocal disponible sont incluses. Tu peux toujours écrire ton
                 bilan à la main.
               </p>
             </div>

@@ -51,7 +51,7 @@ export type GatewayHistory = {
   actual: number | null;
 };
 export type GatewayDiagnostic = {
-  task: "chat" | "analysis" | "transcription" | "speech";
+  task: "chat" | "analysis" | "transcription" | "speech" | "reply";
   identity: "key" | "oidc" | null;
   modelVerified: boolean;
   model: string | null;

@@ -18,7 +18,7 @@ test("Le raccourci de l’application ouvre l’accueil et suit la navigation é
   );
 });
 
-test("L’accueil et le fil privilégient l’objectif confirmé du jour et oublient une suggestion supprimée", () => {
+test("L’accueil et le fil privilégient l’objectif confirmé même plus ancien et oublient une suggestion supprimée", () => {
   const profile = emptyData();
   const [day] = reconcile([], {
     id: "fd01c420-ce59-4236-a739-5c0ba10c1785",
@@ -43,6 +43,6 @@ test("L’accueil et le fil privilégient l’objectif confirmé du jour et oubl
     confirmed: true,
   });
   profile.notes[0] = { ...confirmed, date: "2026-03-15" };
-  assert.equal(studentGoal(profile, day)?.confirmed, false);
+  assert.equal(studentGoal(profile, day)?.confirmed, true);
   assert.equal(studentGoal(profile)?.goal, confirmed.text);
 });

@@ -76,7 +76,7 @@ export default async function Programme() {
         sur écran restent séparées de ta pratique. Ton moniteur pourra t’aider à
         faire le point.
       </p>
-      <Link className="secondary" href="/app/progression">
+      <Link className="secondary" href="/app/progression?tab=progression">
         Mes bilans
       </Link>
     </div>

@@ -4,7 +4,30 @@
 
 Les adaptateurs de transcription et de synthèse ont été exercés avec des réponses simulées. L’accès à la voix privée de Paco avec les crédits Gateway de Mon Mono, son rendu, la latence et la conservation des données restent à vérifier. Garder les appels fermés et conserver la version servie jusqu’à décision. Le contrôle de la voix n’empêche ni d’écrire, ni d’ouvrir séparément la dictée ou le chat après leurs propres vérifications.
 
-La voix configurée porte la référence `2obo5BDZJao0uNveDo1G`. Le modèle vidéo `eleven_v4` est indépendant de la voie conversationnelle `elevenlabs/eleven-flash-v2.5`. Les [réponses du fil](paco-vocal.md) exigent en outre une enveloppe et une validation du timbre.
+La voix configurée est **Mon Mono - Paco**. Le serveur compare `PACO_GATEWAY_PRIVATE_VOICE_ID` à la référence privée du kit. Les appels continus conservent Flash. Le fil de discussion possède sa propre route pour Eleven v4 standard. Le worker vidéo garde sa configuration existante.
+
+## Réponses du fil avec Eleven v4
+
+Le [catalogue public de Vercel](https://ai-gateway.vercel.sh/v1/models) consulté le 17 décembre 2026 indique pour `elevenlabs/eleven-v4` une facturation au caractère en entrée de 0,00008 USD et les spécifications v3 et v4. La [grille ElevenLabs API](https://elevenlabs.io/pricing/api) affiche 0,08 USD par millier pour v4 standard. Les deux valeurs correspondent à 80 USD par million de caractères. La [documentation Vercel](https://vercel.com/docs/ai-gateway/modalities/text-to-speech) décrit la génération avec une voix explicite. Les paramètres de [Text to Dialogue](https://elevenlabs.io/docs/api-reference/text-to-dialogue/convert) autorisent notamment une langue et le contrôle de normalisation. Le SDK transmet un seul texte et une voix, via Gateway exclusivement. La fiche du modèle ne garantit ni la conservation nulle ni l’exclusion de l’entraînement. L’option `enableLogging: false` du SDK ne constitue pas une garantie contractuelle.
+
+| Paramètre serveur | Contrôle du fil |
+| --- | --- |
+| `PACO_AI_MODE`, `PACO_VOICE_MODE`, `PACO_VOICE_TRANSPORT` | `gateway`, environnement autorisé du tableau ci-dessous, `direct` côté navigateur vers Mon Mono. Les modes fermés prévalent. |
+| `PACO_REPLY_MODEL` | `elevenlabs/eleven-v4` exclusivement, modèle fournisseur `eleven_v4`. Une autre valeur ferme la synthèse. |
+| `PACO_GATEWAY_PRIVATE_VOICE_ID`, `PACO_GATEWAY_VOICE_RIGHTS_VERIFIED` | Voix privée exacte et droits vérifiés par le titulaire. |
+| `PACO_GATEWAY_VERIFIED_REPLY_V4` | Désactivé par défaut. Attester séparément la route, le prix effectif, le comptage, les traitements de données, l’absence de BYOK et de relance et les droits sur cette voix avec v4. |
+| `PACO_REPLY_V4_TIMBRE_VERIFIED` | Désactivé par défaut. Attendre la validation du rendu français par le titulaire. Les anciennes attestations Flash ne suffisent jamais. |
+| `PACO_REPLY_MONTHLY_CENTS` | Enveloppe commune en centimes d’euro par mois civil de Paris. Zéro ou absence ferme le service. Conserver également les deux plafonds mensuels voix et global, ainsi que l’éventuel plafond quotidien voix. |
+| `PACO_REPLY_TEXT_THRESHOLD` | Taille maximale d’un message bref écrit, 80 caractères par défaut, de 1 à 299. Au-delà de 300 caractères, conserver intégralement le texte. |
+| `PACO_REPLY_MOCK` | Réservé aux tests avec `PACO_VOICE_MODE=mock`, application et Supabase en boucle locale hors Vercel. Un MP3 silencieux de cinq secondes sert à tester le lecteur. |
+
+L’application conserve les contrôles d’identité, de confidentialité et de financement du [guide Gateway](gateway-monmono.md). Il faut un tarif daté propre à v4 dans le registre de rentabilité, en USD par caractère, un change documenté et une provision couvrant le coût maximum du message. À titre d’exemple, 300 caractères à 0,00008 USD représenteraient 0,024 USD avant éventuels suppléments. La migration ne fixe ni prix, ni change, ni crédit. La vérification de l’enveloppe ne consomme aucune minute d’appel.
+
+**Contrat de comptage.** Le texte est débarrassé des espaces périphériques puis normalisé en NFC. Les espaces internes et les apostrophes restent intacts. Le serveur compte les points de code Unicode du texte transmis, comme `char_length` en PostgreSQL. Il conserve séparément la mesure `usage.inputCharacters` renvoyée par le fournisseur lorsqu’elle existe. Le catalogue ne précise pas le traitement d’un caractère astral ou d’un accent décomposé. Avant ouverture, comparer des exemples fictifs avec les justificatifs du compte autorisé. En cas d’écart, garder les attestations désactivées et adapter la convention.
+
+**Lecture et coût.** Seul le clic explicite ouvre la transaction de réservation. Une seule activation du ticket autorise le SDK. Le serveur envoie exclusivement le texte final, avec `maxRetries: 0`, sans balises d’expression, sans voix de secours et sans bascule de modèle. Il contrôle les trames MP3 à 44,1 kHz et 128 kbit/s, la durée de 0,5 à 60 secondes et la limite de 1 000 000 d’octets. La synthèse dispose de 15 secondes au maximum. Une suppression, un retrait des droits, un avertissement ou un fichier non conforme suspend la lecture. Le texte reste disponible. L’échec avant activation libère la provision si le registre confirme l’absence d’envoi. Si le processus perd le ticket avant de l’activer, le registre constate l’absence de tout envoi après deux minutes, lors du prochain contrôle de disponibilité, de la prochaine réservation ou de l’ouverture du tableau de bord. Il traite dix lignes au plus par passage sous verrou. Un ticket activé reste provisionné en cas de coupure incertaine, même sans identifiant de génération, jusqu’au rapprochement. Voir les [modalités de réécoute et de conservation](paco-vocal.md).
+
+**Retour arrière.** Suspendre les nouvelles synthèses et laisser terminer les tentatives en cours. `supabase/rollback/20261218000700_paco_reply_gateway.sql` ferme le financement v4 sans supprimer les tarifs, les anciennes dépenses Flash, les preuves ou les accès de rapprochement. Exécuter ensuite la procédure de suspension de la migration des tours. Pour rétablir après le repli complet, exécuter dans l’ordre `supabase/rollback/restore_paco_goals.sql`, `supabase/rollback/restore_paco_reply_turns.sql` puis `supabase/rollback/restore_paco_reply_gateway.sql` et vérifier les droits du fil. Les paramètres et attestations ne changent jamais automatiquement.
 
 ## Transport et fournisseur
 
@@ -32,7 +55,8 @@ Les plafonds mensuels `PACO_AI_GLOBAL_MONTHLY_CENTS` et `PACO_VOICE_MONTHLY_BUDG
 ## Contrôles locaux
 
 ```sh
-pnpm exec tsx --test tests/voice-direct.test.ts tests/voice-client-direct.test.ts tests/vocal-client.test.ts tests/ai.test.ts
+pnpm exec tsx --test tests/voice-reply.test.ts tests/voice-direct.test.ts tests/voice-client-direct.test.ts tests/vocal-client.test.ts tests/ai.test.ts
+pnpm exec tsx --env-file=.env.local --test tests/reply-gateway.integration.ts tests/voice-reply.integration.ts
 pnpm exec playwright test e2e/voice.spec.ts e2e/ai.spec.ts
 ```
 

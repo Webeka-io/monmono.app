@@ -22,7 +22,7 @@ export const features: Record<Feature, string> = {
   analysis: "Débriefs",
   oral: "Corrections orales",
   transcribe: "Dictées",
-  voice: "Appels",
+  voice: "Appels et vocaux",
 };
 export const states: Record<CostFilter, string> = {
   actual: "Confirmé",

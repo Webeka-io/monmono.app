@@ -1,6 +1,6 @@
 # Mon Mono · Recette du parcours élève
 
-Les captures ont été réalisées sur la version fusionnée avec `main`, avec des comptes fictifs et sans appel payant. Les services et droits déjà publiés sont conservés.
+Les captures et résultats de ce document décrivent la version historique du journal avant les onglets Objectifs et Progression. La recette utilisait des comptes fictifs sans appel payant. Pour les contrôles actuels, consulter [la recette avec captures](recette-suivi-v4.md), [les vocaux et les réécoutes](paco-vocal.md) et [la synthèse v4](eleven-vocal.md).
 
 | [Accueil](captures/accueil.png) | [Paco](captures/paco.png) | [Progression](captures/progression.png) |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Les captures ont été réalisées sur la version fusionnée avec `main`, avec d
 
 Les captures Chromium utilisent des récits fictifs. Voir aussi la [première ouverture](captures/premiere-visite.png) et le [journal vide](captures/premier-bilan.png).
 
-## Parcours vérifié
+## Parcours historique vérifié
 
 1. L’élève active l’aide de Paco puis les bilans. Il réécoute sa dictée locale et demande la transcription. Il remplace « insertion » par « créneau » puis envoie « Aujourd’hui, j’ai réussi un créneau sans aide. » Seule cette dernière version est enregistrée.
 2. Le serveur rattache l’extrait au message accepté et à la date de Paris. Paco lui propose de vérifier ses repères dans un autre contexte accompagné. Le journal indique « Réussi seul une fois ».
@@ -19,7 +19,9 @@ Les captures Chromium utilisent des récits fictifs. Voir aussi la [première ou
 
 ## Dépenses et voix
 
-[Plafonds et calcul](quotas.md) · Pour un mois pilote, au plus 300 chats, 30 dictées et 8 synthèses du fil. Aux tarifs vérifiés, la borne des opérations réussies est `300 × C_chat + 30 × C_dictée + 8 × C_voix` avec les provisions unitaires converties dans la même devise. Le bilan automatique ajoute zéro. Les échecs potentiellement facturés restent soumis aux plafonds globaux et par poste. Le plafond réel partagé est aussi limité à 14,95 USD par mois. Sans tarif ou enveloppe vérifiable, le poste est fermé. La découverte conserve une dictée à vie et son droit vocal existant. Une seule offre de synthèse du fil à vie est possible en découverte, sous réserve des contrôles.
+[Plafonds et calcul](quotas.md) · Le nouveau fil donne jusqu’à cinq synthèses et 1 000 caractères à vie en Découverte, 200 synthèses et 30 000 caractères par période mensuelle en Premium. Les plafonds financiers communs, les accords, les droits et la validation de la voix restent prioritaires. Le bilan automatique ne déclenche pas de synthèse.
+
+### État relevé lors de la recette antérieure
 
 Le 17 décembre 2026, le registre Gateway de production indiquait les tarifs suivants. Ils sont relus avant chaque réservation.
 
@@ -31,9 +33,7 @@ Le 17 décembre 2026, le registre Gateway de production indiquait les tarifs sui
 
 Avec les plafonds pilotes par défaut, le chat et la dictée représentent donc au plus `300 × 0,030 + 30 × 0,008 = 9,24 USD` de provisions sur les opérations réussies d’un mois. Ce montant exclut les autres usages et les tentatives potentiellement facturées. Les plafonds communs restent prioritaires. Le montant réellement débité dépend des consommations rapprochées.
 
-[Voix privée](eleven-vocal.md) · La référence du fichier est `2obo5BDZJao0uNveDo1G`. Au contrôle de mise en service, `PACO_GATEWAY_PRIVATE_VOICE_ID` était absent en local et de la configuration de production du projet. Le transport simulé a été testé. L’accès Gateway à la voix, les droits réels, la tarification de la synthèse et le timbre à l’écoute restent à vérifier. Le modèle conversationnel prévu est `elevenlabs/eleven-flash-v2.5`. Les vidéos restent inchangées.
-
-[Réglages](paco-vocal.md) · Les modes IA et voix sont désactivés par défaut. L’enveloppe `PACO_REPLY_MONTHLY_CENTS` vaut zéro et `PACO_REPLY_TIMBRE_VERIFIED` est faux. Une fois les prérequis vérifiés, les taux initiaux sont 80 % au premier échange éligible, puis 50 % après une dictée ou 25 % après un écrit les jours suivants. Une seule décision par jour. Seul **Écouter** peut engager une synthèse, dans la limite de 200 caractères.
+[Voix privée](eleven-vocal.md) · Les vérifications de la nouvelle route v4 sont locales et simulées. L’accès Gateway à la voix, les droits, la facture et le timbre restent à confirmer. Les appels continus gardent Flash et les vidéos restent inchangées.
 
 ## Recette locale de la fusion avec `main`
 

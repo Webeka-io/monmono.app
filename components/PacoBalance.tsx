@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { ReplyBalance } from "@/lib/reply-types";
 import { parisTime } from "@/lib/billing/presentation";
 import {
   quotaVersion,
@@ -15,7 +16,10 @@ const titles = {
   transcribe: "Dictées",
 };
 const resources = Object.keys(titles) as Resource[];
-type Snapshot = QuotaSummary | null | undefined;
+type Balances = QuotaSummary & {
+  replies?: (ReplyBalance & { configured: boolean }) | null;
+};
+type Snapshot = Balances | null | undefined;
 
 export function refreshBalances() {
   window.dispatchEvent(new Event("paco-quota-change"));
@@ -23,7 +27,11 @@ export function refreshBalances() {
 
 // Refresh when this device finishes an operation or comes back to the app.
 // Only the server can decide whether a request is still permitted.
-export function usePacoQuotas(student: string, enabled = true): Snapshot {
+export function usePacoQuotas(
+  student: string,
+  enabled = true,
+  includeReplies = false,
+): Snapshot {
   const [record, setRecord] = useState<{
     student: string;
     balances: Snapshot;
@@ -43,11 +51,14 @@ export function usePacoQuotas(student: string, enabled = true): Snapshot {
         const res = await fetch("/api/quotas", {
           cache: "no-store",
           redirect: "error",
-          headers: { "x-student": student },
+          headers: {
+            "x-student": student,
+            ...(includeReplies && { "x-paco-replies": "1" }),
+          },
           signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
         });
         if (!res.ok) throw Error();
-        const balances: QuotaSummary = await res.json();
+        const balances: Balances = await res.json();
         if (
           balances?.version !== quotaVersion ||
           resources.some(
@@ -59,6 +70,9 @@ export function usePacoQuotas(student: string, enabled = true): Snapshot {
         setRecord({ student, balances });
         const now = Date.parse(res.headers.get("date") || "") || Date.now();
         const soonest = Math.min(
+          balances.replies?.end
+            ? Date.parse(balances.replies.end) - now
+            : Infinity,
           ...resources
             .flatMap((key) => [balances[key].day, balances[key].month])
             .map((entry) =>
@@ -81,7 +95,7 @@ export function usePacoQuotas(student: string, enabled = true): Snapshot {
       lifecycle.abort();
       window.clearTimeout(timer);
     };
-  }, [student, enabled]);
+  }, [student, enabled, includeReplies]);
   return record?.student === student && enabled ? record.balances : undefined;
 }
 
@@ -155,6 +169,59 @@ export function PacoBalance({ quotas, resource }: Props) {
           </div>
         );
       })}
+      {!resource && quotas.replies !== undefined && (
+        <ReplyQuotas balance={quotas.replies} />
+      )}
+    </div>
+  );
+}
+
+function ReplyQuotas({ balance }: { balance: Balances["replies"] }) {
+  if (!balance)
+    return (
+      <div>
+        <strong>Vocaux du fil</strong>Solde temporairement indisponible.
+      </div>
+    );
+  const remaining = Math.max(0, balance.countLimit - balance.count);
+  const characters = Math.max(0, balance.characterLimit - balance.characters);
+  const exhausted = !remaining || !characters;
+  return (
+    <div className={exhausted ? "quota-warning" : undefined}>
+      <strong>Vocaux du fil</strong>
+      <div>
+        <div>
+          <b>
+            {remaining} sur {balance.countLimit}
+          </b>{" "}
+          pour les nouveaux vocaux
+        </div>
+        <div>
+          <b>
+            {characters.toLocaleString("fr-FR")} sur{" "}
+            {balance.characterLimit.toLocaleString("fr-FR")}
+          </b>{" "}
+          caractères
+        </div>
+        <div>
+          {balance.tier === "free" ? (
+            "À vie sur ce compte"
+          ) : balance.start && balance.end ? (
+            <>
+              Du {parisTime(balance.start)} au {parisTime(balance.end)} exclu
+            </>
+          ) : (
+            "Période à vérifier"
+          )}
+        </div>
+        {exhausted ? (
+          <b>Limite atteinte. Tu peux toujours lire les transcriptions.</b>
+        ) : (
+          !balance.configured && (
+            <b>Nouveaux vocaux indisponibles pour le moment.</b>
+          )
+        )}
+      </div>
     </div>
   );
 }

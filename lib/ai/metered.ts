@@ -3,7 +3,7 @@ import { gatewayEvidence, openGateway } from "./gateway";
 import { bind, provision, settle, result, generationId } from "./costs";
 import { ProviderIssue } from "./issues";
 
-type Task = "chat" | "analysis" | "transcription" | "speech";
+type Task = "chat" | "analysis" | "transcription" | "speech" | "reply";
 type Limits = {
   signal: AbortSignal;
   maxInput?: number;
@@ -45,7 +45,22 @@ export function attempt(task: Task, limits: Limits) {
     fetch: limits.fetch,
     onGeneration: remember,
     beforeSend: async (bytes, body) => {
-      const step = task === "chat" || task === "analysis" ? "text" : task;
+      const step =
+        task === "chat" || task === "analysis"
+          ? "text"
+          : task === "reply"
+            ? "speech"
+            : task;
+      if (
+        task === "reply" &&
+        (body.voice !== process.env.PACO_GATEWAY_PRIVATE_VOICE_ID ||
+          typeof body.text !== "string" ||
+          body.text !== body.text.trim().normalize("NFC") ||
+          [...body.text].length !== limits.characters ||
+          body.language !== "fr" ||
+          body.outputFormat !== "mp3_44100_128")
+      )
+        throw new ProviderIssue("configuration");
       if (
         step === "text" &&
         (body.maxOutputTokens !== limits.maxOutput ||
@@ -97,8 +112,11 @@ export function attempt(task: Task, limits: Limits) {
     if (typeof byok === "boolean") metrics.byok = byok;
     if (usage.type === "duration" && typeof usage.seconds === "number")
       metrics.durationMs = count(Math.ceil(usage.seconds * 1000));
-    if (task === "speech")
-      metrics.characters = count(usage.characters) ?? limits.characters;
+    if (task === "speech" || task === "reply")
+      metrics.characters =
+        count(usage.inputCharacters) ??
+        count(usage.characters) ??
+        limits.characters;
     if (count(usage.inputTokens) !== undefined)
       metrics.input = count(usage.inputTokens);
     if (count(usage.outputTokens) !== undefined)

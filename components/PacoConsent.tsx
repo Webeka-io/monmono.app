@@ -10,14 +10,16 @@ function Information() {
       <p>
         À ta demande, Paco transmet à OpenAI, via Vercel AI Gateway, ton texte
         et les extraits utiles de ton suivi ou de tes échanges. Pour une dictée,
-        tu choisis quand envoyer ton enregistrement. Mon Mono ne garde pas le
-        son. Les prestataires ont leurs propres règles de conservation. Évite
+        tu choisis quand envoyer ton enregistrement. Mon Mono ne garde pas ta
+        voix. Les prestataires ont leurs propres règles de conservation. Évite
         les noms et coordonnées.
       </p>
       <p>
         Si tu choisis d’écouter une réponse, ElevenLabs reçoit son texte via
-        Vercel AI Gateway. Les appels demandent un accord séparé. Tu peux
-        continuer sans IA. Retirer ton accord efface les bilans automatiques de
+        Vercel AI Gateway. Avec les bilans activés, le vocal de Paco reste
+        privé, lié au message. Sinon, tu peux le réécouter pendant cette
+        session. Les appels demandent un accord séparé. Retirer ton accord IA
+        efface les bilans automatiques, les objectifs proposés et les vocaux de
         Paco.{" "}
         <a
           className="link"

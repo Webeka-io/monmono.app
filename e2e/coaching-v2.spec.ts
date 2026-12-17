@@ -88,7 +88,9 @@ test("Lucas V2 · deux objectifs confirmés, une priorité et son rappel", async
     await page
       .getByRole("link", { name: "Préparer ma leçon avec Paco" })
       .click();
-    await expect(page).toHaveURL(/intent=preparer$/);
+    await expect(page).toHaveURL(
+      new RegExp("intent=preparer&goalId=" + lesson.id + "$"),
+    );
     await expect(
       page.getByRole("textbox", { name: "Message", exact: true }),
     ).toBeEditable();

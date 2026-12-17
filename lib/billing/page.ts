@@ -1,5 +1,8 @@
+import { z } from "zod";
+import { replyAvailable } from "@/lib/vocal/reply-access";
+import { replyConfigured } from "@/lib/voice-offer";
 import { availability } from "@/lib/ai/costs";
-import { identity, readData } from "@/lib/server";
+import { admin, identity, readData } from "@/lib/server";
 import { billingOptions, publicMembership } from "@/lib/access";
 import { gatewaySettings } from "@/lib/ai/config";
 import { audioConfig } from "@/lib/ai/audio";
@@ -10,6 +13,26 @@ import { quotaRules } from "./quotas";
 import type { OfferCode } from "./catalogue";
 import { currentIntent, activityFor } from "./intent";
 import { stripeProvider } from "./stripe";
+
+// Read the same two rows that enforce the limits. Never promise a fallback
+// allowance if the database is unavailable or has not yet been migrated.
+const limit = z.object({
+  generations: z.int().nonnegative(),
+  characters: z.int().nonnegative(),
+});
+async function replyPlans() {
+  const { data, error } = await admin()
+    .rpc("paco_reply_limits")
+    .abortSignal(AbortSignal.timeout(2500));
+  if (error) return null;
+  const [free, paid] = z
+    .tuple([
+      limit.extend({ paid: z.literal(false) }),
+      limit.extend({ paid: z.literal(true) }),
+    ])
+    .parse(data);
+  return { free, paid };
+}
 
 export async function getPremiumPage() {
   let unavailable = false;
@@ -52,7 +75,11 @@ export async function getPremiumPage() {
   }
   const free = quotaRules("free"),
     full = quotaRules("premium");
-  const budget = await availability();
+  const [budget, replyLimits, replies] = await Promise.all([
+    availability(),
+    replyPlans().catch(() => null),
+    (userId ? replyConfigured(userId) : replyAvailable("")).catch(() => false),
+  ]);
   const chat = budget.text && !!gatewaySettings("chat") && !!full.perMinute;
   const video = !!(
     profile?.ready &&
@@ -72,6 +99,8 @@ export async function getPremiumPage() {
       intent,
       billing.active || billing.pilot || !!billing.trialUntil,
     ),
+    replies: !!replyLimits && replies,
+    replyLimits,
     voice: budget.voice && authorizedVoice(userId ?? "") && !!voiceBudget(),
     video,
     dictation: budget.audio && !!audioConfig() && !!full.perMinute,

@@ -4,6 +4,7 @@ import type { Account } from "./server";
 import type { Message } from "./context";
 import { Busy, ForgottenTurn } from "./request";
 import { DuplicateUsage } from "../access";
+import { goalDecision, type GoalConclusion } from "../journal/goals";
 
 export async function recent(
   { db, userId }: Account,
@@ -104,7 +105,26 @@ export async function claim(
   return async function finish(
     content: string,
     status: "complete" | "interrupted",
+    conclusion?: GoalConclusion,
   ) {
+    if (status === "complete" && conclusion) {
+      const event = goalDecision(conclusion, created_at, crypto.randomUUID());
+      if (event) {
+        const { data, error } = await client.rpc("paco_goal_action", {
+          p_user: userId,
+          p_action: "finish",
+          p_input: {
+            turn: id,
+            at: created_at,
+            answer: content,
+            epoch: conclusion.epoch,
+            event,
+          },
+        });
+        if (error || !data) throw new Error("turn_update");
+        return;
+      }
+    }
     const { data, error } = await client
       .from("messages")
       .update({ content, status })

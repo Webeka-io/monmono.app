@@ -119,37 +119,47 @@ export function internalPath(next: unknown) {
     next === "/app/progression?vue=conduite" ||
     next === "/app/progression?vue=defis"
   )
-    return "/app/progression";
+    return "/app/progression?tab=progression";
+  if (typeof next !== "string") return "/app";
+  const dated = next.match(
+    /^\/app\/progression\?vue=(?:conduite|defis)&date=(\d{4}-\d{2}-\d{2})$/,
+  );
+  if (dated && z.iso.date().safeParse(dated[1]).success)
+    return "/app/progression?date=" + dated[1];
+  const target = next.match(
+    /^\/app\/paco\?intent=(?:preparer|bilan)&goalId=(.+)$/,
+  );
+  if (target && z.uuid().safeParse(target[1]).success) return next;
   if (
-    typeof next === "string" &&
     /^\/app\/rappel\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
       next,
     )
   )
     return next;
   if (
-    typeof next === "string" &&
-    (/^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget|make=connexion))?$/.test(
+    /^\/admin\/studio-paco(?:\?(?:semaine=\d{4}-\d{2}-\d{2}|videotheque=eleves|vocal=budget|make=connexion))?$/.test(
       next,
     ) ||
-      /^\/app\/paco\?intent=(?:preparer|raconter|commencer|revoir&date=\d{4}-\d{2}-\d{2})$/.test(
-        next,
-      ) ||
-      /^\/app\/progression\?date=\d{4}-\d{2}-\d{2}$/.test(next) ||
-      /^\/app\/videos(?:\?id=[A-Za-z0-9_-]{1,80})?$/.test(next) ||
-      (next.startsWith("/app/videos?video=") &&
-        z.uuid().safeParse(next.slice("/app/videos?video=".length)).success) ||
-      next === "/app/paco#preparation" ||
-      next === "/app/preparation?fiche=1" ||
-      next === "/premium" ||
-      next === "/premium?billing=returned" ||
-      next === "/app/parametres#mon-abonnement")
+    /^\/app\/paco\?intent=(?:preparer|raconter|commencer|revoir&date=\d{4}-\d{2}-\d{2})$/.test(
+      next,
+    ) ||
+    /^\/app\/progression\?tab=(?:objectifs|progression)$/.test(next) ||
+    /^\/app\/progression\?(?:tab=progression&)?date=\d{4}-\d{2}-\d{2}$/.test(
+      next,
+    ) ||
+    /^\/app\/videos(?:\?id=[A-Za-z0-9_-]{1,80})?$/.test(next) ||
+    (next.startsWith("/app/videos?video=") &&
+      z.uuid().safeParse(next.slice("/app/videos?video=".length)).success) ||
+    next === "/app/paco#preparation" ||
+    next === "/app/preparation?fiche=1" ||
+    next === "/premium" ||
+    next === "/premium?billing=returned" ||
+    next === "/app/parametres#mon-abonnement"
   )
     return next;
-  return typeof next === "string" &&
-    /^\/(?:bienvenue|app(?:\/(?:debrief|paco|preparation|progression|suivi|parametres|entrainement(?:\/(?:[a-zA-Z0-9_-]+|programme\/C[1-4]\.[1-9]))?))?)$/.test(
-      next,
-    )
+  return /^\/(?:bienvenue|app(?:\/(?:debrief|paco|preparation|progression|suivi|parametres|entrainement(?:\/(?:[a-zA-Z0-9_-]+|programme\/C[1-4]\.[1-9]))?))?)$/.test(
+    next,
+  )
     ? next
     : "/app";
 }

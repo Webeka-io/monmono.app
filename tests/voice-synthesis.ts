@@ -1,19 +1,42 @@
-// La requête est interceptée avant tout accès réseau. Les deux trames
-// synthétiques ne constituent ni un échantillon de voix ni un test d’écoute.
+// Exerce les versions installées des deux SDK avec des transports HTTP et
+// Supabase simulés. Aucun accès réseau, ni audio d'un élève ou d'un fournisseur.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { withUsageBudget } from "../lib/ai/costs";
-import { synthesize } from "../lib/vocal/synthesis";
+import { synthesizeReply, validReplyAudio } from "../lib/vocal/reply-synthesis";
+import {
+  replyCharacters,
+  normalizeReply,
+  replyModel,
+} from "../lib/vocal/reply-policy";
 
 async function simulate() {
-  const text = "Compare ces gestes au calme avec ton moniteur.";
+  const text =
+    "  E\u0301coute l’avis de ton moniteur. " + "é".repeat(265) + "  ";
+  const characters = replyCharacters(text);
+  assert.ok(characters > 240 && characters <= 300);
   const frame = Buffer.alloc(417);
   frame.set([0xff, 0xfb, 0x90, 0]);
-  const audio = Buffer.concat([frame, frame]).toString("base64");
+  const audio = Buffer.concat(Array(140).fill(frame));
+  assert.equal(validReplyAudio(audio), true);
+  assert.equal(validReplyAudio(audio.subarray(0, -1)), false);
+  assert.equal(validReplyAudio(frame), false);
+  assert.equal(validReplyAudio(Buffer.concat(Array(2300).fill(frame))), false);
+  assert.equal(validReplyAudio(Buffer.alloc(1000001)), false);
   const userId = randomUUID();
-  const replyBudget = { monthly: 100000, daily: null };
-  const synth = () => {
+  let requests = 0;
+  let dispatched = 0;
+  const settlements: string[] = [];
+  const outcomes: string[] = [];
+  let failure: unknown;
+  let simulation = "ok";
+  let stop = new AbortController();
+  let reservation = randomUUID();
+  const synth = (mode: string) => {
+    simulation = mode;
+    stop = new AbortController();
     const operation = randomUUID();
+    reservation = randomUUID();
     return withUsageBudget(
       {
         id: operation,
@@ -22,17 +45,19 @@ async function simulate() {
         plan: "pilot",
         tier: "pilot",
         feature: "voice",
-        replyBudget,
+        replyBudget: { monthly: 100000, daily: null },
+        replyReservation: reservation,
       },
-      () => synthesize(text, AbortSignal.timeout(10000), async () => {}),
+      () =>
+        synthesizeReply(
+          text,
+          AbortSignal.any([AbortSignal.timeout(10000), stop.signal]),
+          async () => {
+            if (mode === "revoked") throw Error("revoked");
+          },
+        ),
     );
   };
-  const id = randomUUID();
-  let requests = 0;
-  let reserved = 0;
-  let settled = 0;
-  let failure: unknown;
-  const outcomes: string[] = [];
   globalThis.fetch = async (input, init) => {
     try {
       const payload = String(init?.body);
@@ -44,22 +69,25 @@ async function simulate() {
       ) {
         const { p_action: action, p_input: args } = data;
         assert.ok(!payload.includes(text));
-        if (action === "reserve") {
-          reserved++;
+        assert.equal(args.id, reservation);
+        if (action === "reply_dispatch") {
+          if (simulation === "used") return Response.json({ ok: false });
+          dispatched++;
           assert.equal(args.operation, args.session);
-          assert.deepEqual(args.replyBudget, replyBudget);
-          assert.equal(args.characters, text.length);
+          assert.equal(args.characters, characters);
+          assert.equal(args.model, replyModel);
           assert.equal(args.step, "speech");
           assert.equal(args.bucket, "voice");
           assert.equal(args.attempt, 1);
-          if (reserved === 3) return Response.json({ ok: false });
-        } else if (action === "settle") settled++;
+        } else if (action === "settle") settlements.push(args.technical);
+        else if (action === "reply_cancel")
+          return Response.json({ ok: simulation === "revoked" });
         else if (action === "result") outcomes.push(args.outcome);
         else assert.equal(action, "bind");
-        return Response.json({ ok: true, id });
+        return Response.json({ ok: true, id: reservation });
       }
       requests++;
-      assert.equal(requests, reserved);
+      assert.equal(requests, dispatched);
       assert.equal(
         String(input),
         "https://ai-gateway.vercel.sh/v4/ai/speech-model",
@@ -67,20 +95,42 @@ async function simulate() {
       assert.ok(!payload.includes(userId));
       assert.equal(data.voice, "2obo5BDZJao0uNveDo1G");
       assert.equal(data.language, "fr");
-      assert.equal(data.text, text);
+      assert.equal(data.text, normalizeReply(text));
+      assert.equal(data.outputFormat, "mp3_44100_128");
+      assert.deepEqual(data.providerOptions.gateway.only, ["elevenlabs"]);
+      assert.equal(data.providerOptions.gateway.models, undefined);
       assert.equal(data.providerOptions.elevenlabs.enableLogging, false);
       assert.equal(
-        new Headers(init?.headers).get("ai-model-id"),
-        "elevenlabs/eleven-flash-v2.5",
+        data.providerOptions.elevenlabs.applyTextNormalization,
+        "off",
       );
-      if (requests === 2)
-        return Response.json({ error: { message: "refus" } }, { status: 403 });
+      assert.equal(new Headers(init?.headers).get("ai-model-id"), replyModel);
+      if (simulation === "refused" || simulation === "timeout")
+        return Response.json(
+          { error: { message: "refus" } },
+          { status: simulation === "timeout" ? 504 : 403 },
+        );
+      if (simulation === "aborted") {
+        stop.abort();
+        return Promise.reject(stop.signal.reason);
+      }
+      if (simulation === "disconnected")
+        return Promise.reject(new Error("ECONNRESET"));
       return Response.json({
-        audio,
+        audio: (simulation === "broken" ? frame : audio).toString("base64"),
         warnings: [],
+        usage: { inputCharacters: characters },
         providerMetadata: {
           gateway: { generationId: "gen-simulation" },
-          elevenlabs: { voiceId: data.voice, outputFormat: "mp3_44100_128" },
+          elevenlabs: {
+            voiceId: simulation === "wrong" ? "other" : data.voice,
+            modelId:
+              simulation === "wrongModel" ? "eleven_v4_turbo" : "eleven_v4",
+            ...(simulation === "mixedVoices" && {
+              voiceSegments: [{ voiceId: data.voice }, { voiceId: "other" }],
+            }),
+            outputFormat: "mp3_44100_128",
+          },
         },
       });
     } catch (error) {
@@ -90,13 +140,34 @@ async function simulate() {
   };
   try {
     assert.equal(requests, 0);
-    assert.equal(await synth(), audio);
-    await assert.rejects(synth());
-    await assert.rejects(synth());
-    assert.equal(requests, 2);
-    assert.equal(reserved, 3);
-    assert.equal(settled, 2);
-    assert.deepEqual(outcomes, ["accepted", "rejected"]);
+    assert.equal(await synth("ok"), audio.toString("base64"));
+    for (const mode of [
+      "refused",
+      "timeout",
+      "disconnected",
+      "wrong",
+      "broken",
+      "wrongModel",
+      "mixedVoices",
+      "aborted",
+      "used",
+      "revoked",
+    ])
+      await assert.rejects(synth(mode));
+    assert.equal(requests, 9);
+    assert.equal(dispatched, 9);
+    assert.deepEqual(settlements, [
+      "success",
+      "failed",
+      "failed",
+      "failed",
+      "success",
+      "success",
+      "success",
+      "success",
+      "aborted",
+    ]);
+    assert.deepEqual(outcomes, ["accepted", ...Array(8).fill("rejected")]);
   } finally {
     if (failure) throw failure;
   }

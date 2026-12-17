@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 import { existsSync } from "node:fs";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+// Do not pass the system Chromium binary to the WebKit runner.
+const webkit = process.env.MM_BROWSER === "webkit";
 export default defineConfig({
   testDir: "e2e",
   timeout: 90000,
@@ -14,10 +16,13 @@ export default defineConfig({
     locale: "fr-FR",
     timezoneId: "Europe/Paris",
     viewport: { width: 390, height: 844 },
-    launchOptions: {
-      executablePath:
-        process.env.CHROMIUM_PATH ||
-        (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
-    },
+    browserName: webkit ? "webkit" : "chromium",
+    launchOptions: webkit
+      ? {}
+      : {
+          executablePath:
+            process.env.CHROMIUM_PATH ||
+            (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
+        },
   },
 });

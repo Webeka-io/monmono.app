@@ -328,7 +328,7 @@ const features: Record<string, string> = {
   analysis: "Analyses",
   audio: "Dictées",
   transcribe: "Dictées",
-  voice: "Appels",
+  voice: "Appels et vocaux",
   oral: "Oral d’examen",
 };
 function Usage({ data: { current: r } }: Props) {

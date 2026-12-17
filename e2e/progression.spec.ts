@@ -4,7 +4,7 @@ import { admin } from "./helpers";
 import { emptyLesson } from "../lib/coach";
 import { emptyData, frenchDate, today } from "../lib/model";
 
-test("Le journal reste seul dans Progression et les archives du compte respectent les droits", async ({
+test("Le journal reste accessible par date et les archives du compte respectent les droits", async ({
   page,
   baseURL,
 }) => {
@@ -115,11 +115,9 @@ test("Le journal reste seul dans Progression et les archives du compte respecten
     await expect(
       page.locator("article").getByText("J’ai réussi à me garer."),
     ).toBeVisible();
-    const results = page
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", { name: "Résultats des défis" }),
-      });
+    const results = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Résultats des défis" }),
+    });
     await expect(results.getByText("Premières tentatives")).toBeVisible();
     await expect(results.getByText("Nouveaux essais")).toBeVisible();
     await expect(results.locator("summary")).toHaveCount(2);
@@ -151,7 +149,7 @@ test("Le journal reste seul dans Progression et les archives du compte respecten
     await expect(page.getByText("Temps de conduite")).toHaveCount(0);
     await expect(lessons).toHaveCount(0);
     await page.getByRole("link", { name: "Retour à mes bilans" }).click();
-    await expect(page).toHaveURL(/\/app\/progression$/);
+    await expect(page).toHaveURL(/\/app\/progression\?tab=progression$/);
     await expect(journal).toBeVisible();
     await expect(results).toHaveCount(0);
   } finally {

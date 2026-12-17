@@ -1,11 +1,16 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BookOpen, CalendarDays, ChevronRight } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  Flag,
+} from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { useJournal } from "@/components/useJournal";
 import { lessonReminder } from "@/lib/v2/coaching";
-import { studentGoal } from "@/lib/journal/priority";
 import { summary } from "@/lib/journal/presentation";
 import { frenchDate, today } from "@/lib/model";
 import ui from "./home.module.css";
@@ -20,19 +25,25 @@ function concise(text: string) {
 
 export default function CoachingHome() {
   const { data, userId, rights } = useStudent();
-  const { days, error, pending, loading, refresh } = useJournal(userId);
+  const {
+    days,
+    activeGoal: goal,
+    error,
+    pending,
+    loading,
+    refresh,
+  } = useJournal(userId);
   const { nextLesson } = data.profile;
   const last = days[0];
   const entry = last && summary(last);
-  const goal = studentGoal(data, last);
   const lesson = [...data.lessons]
     .sort((a, b) => a.date.localeCompare(b.date))
     .at(-1);
-  const canPrepare = !!goal;
   const hasPractice = !!(lesson || last);
+  const beginner = !hasPractice && data.profile.stage === "beginner";
   const reminder = rights.personalized && lessonReminder(data, today());
   const scheduled = nextLesson && nextLesson >= today();
-  if (loading && !last && !error)
+  if (loading && !goal && !last && !error)
     return <p role="status">Ouverture de ton espace…</p>;
   return (
     <div className={ui.home}>
@@ -54,48 +65,45 @@ export default function CoachingHome() {
               {reminder || "Leçon du " + frenchDate(nextLesson)}
             </p>
           )}
-          {goal?.confirmed ? (
-            <>
-              <p className={ui.hello}>À ta prochaine leçon</p>
-              <h1>{concise(goal.goal)}</h1>
-            </>
-          ) : goal ? (
-            <h1>À ta prochaine leçon, travaille {goal.goal}.</h1>
+          {goal ? (
+            <h1>Ta prochaine leçon</h1>
           ) : (
             <>
               {!hasPractice && (
                 <p className={ui.hello}>Salut, moi c’est Paco, ton coach IA.</p>
               )}
-              <h1>Comment s’est passée ta dernière leçon&nbsp;?</h1>
+              <h1>
+                {beginner
+                  ? "On prépare ta première leçon ?"
+                  : "Comment s’est passée ta dernière leçon ?"}
+              </h1>
             </>
           )}
           <Link
             className="primary"
             href={
-              canPrepare
-                ? "/app/paco?intent=preparer"
-                : "/app/paco?intent=raconter"
+              goal
+                ? `/app/paco?intent=preparer&goalId=${goal.id}`
+                : beginner
+                  ? "/app/paco?intent=commencer"
+                  : "/app/paco"
             }
           >
-            {canPrepare ? "Préparer ma leçon avec Paco" : "Raconter ma leçon"}{" "}
+            {goal ? "Préparer ma leçon avec Paco" : "Parler à Paco"}{" "}
             <ArrowRight aria-hidden size={19} />
           </Link>
-          <Link
-            className="link"
-            href={
-              canPrepare
-                ? "/app/paco?intent=raconter"
-                : hasPractice
-                  ? "/app/paco?intent=preparer"
-                  : "/app/paco?intent=commencer"
-            }
-          >
-            {canPrepare
-              ? "Raconter ma dernière leçon"
-              : hasPractice
-                ? "Préparer ma leçon avec Paco"
-                : "Je n’ai pas encore commencé"}
-          </Link>
+          {goal && (
+            <section className={ui.goal} aria-labelledby="objectif">
+              <h2 id="objectif">
+                <Flag size={19} aria-hidden /> Mon objectif pour la prochaine
+                leçon
+              </h2>
+              <p>{goal.goal}</p>
+              <Link className="link" href="/app/progression?tab=objectifs">
+                Voir mes objectifs <ChevronRight size={17} aria-hidden />
+              </Link>
+            </section>
+          )}
         </div>
       </section>
       {entry && (
@@ -111,7 +119,6 @@ export default function CoachingHome() {
             <p>
               {entry.success ||
                 entry.difficulty ||
-                entry.next ||
                 concise(last.facts[0].excerpt)}
             </p>
           </div>

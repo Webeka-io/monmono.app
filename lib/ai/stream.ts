@@ -7,7 +7,9 @@ type StreamCallbacks = {
   signal: AbortSignal;
   usage: { commit(): Promise<void>; release(): Promise<void> };
   stop?: () => void;
-  complete: (text: string) => Promise<void>;
+  complete: (
+    text: string,
+  ) => Promise<void | import("../reply-types").ReplyVoices[string] | undefined>;
   interrupted: () => Promise<void>;
 };
 
@@ -73,8 +75,8 @@ export function replyStream({
         if (!reply.trim() || cancelled || signal.aborted)
           throw new Error("incomplete");
         finishing = true;
-        await complete(reply);
-        emit({ done: true });
+        const voice = await complete(reply);
+        emit({ done: true, ...(voice && { voice }) });
       } catch (error) {
         await interrupt();
         emit({

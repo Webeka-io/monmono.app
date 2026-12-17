@@ -54,13 +54,34 @@ export async function synthesize(
   await stillActive();
   signal.throwIfAborted();
   const abortSignal = AbortSignal.any([signal, AbortSignal.timeout(9000)]);
+  return generateMp3("speech", phrase, phrase.length, abortSignal, validAudio);
+}
+
+// The two routes share the wire format only. They keep separate access checks,
+// prices, duration limits and operation types.
+export async function generateMp3(
+  task: "speech" | "reply",
+  phrase: string,
+  characters: number,
+  abortSignal: AbortSignal,
+  valid: (audio: Uint8Array) => boolean,
+): Promise<string> {
   try {
     return await metered(
-      "speech",
-      { signal: abortSignal, characters: phrase.length },
+      task,
+      { signal: abortSignal, characters },
       async ({ gateway, route, providerOptions, capture }) => {
-        if (route.model !== "elevenlabs/eleven-flash-v2.5")
+        if (
+          route.model !==
+          (task === "reply"
+            ? "elevenlabs/eleven-v4"
+            : "elevenlabs/eleven-flash-v2.5")
+        )
           throw new ProviderIssue("model");
+        const configuredVoice =
+          task === "reply" ? process.env.PACO_GATEWAY_PRIVATE_VOICE_ID : voice;
+        if (!configuredVoice || configuredVoice !== voice)
+          throw new ProviderIssue("configuration");
         const model = gateway.speechModel(route.model);
         const result = await generateSpeech({
           model: {
@@ -74,6 +95,25 @@ export async function synthesize(
               await capture(raw);
               if (raw.warnings.length) throw new ProviderIssue("policy");
               const details = raw.providerMetadata?.elevenlabs;
+              if (
+                task === "reply" &&
+                details?.modelId != null &&
+                details.modelId !== "eleven_v4" &&
+                details.modelId !== route.model
+              )
+                throw new ProviderIssue("model");
+              if (
+                task === "reply" &&
+                Array.isArray(details?.voiceSegments) &&
+                details.voiceSegments.some(
+                  (segment) =>
+                    !segment ||
+                    typeof segment !== "object" ||
+                    !("voiceId" in segment) ||
+                    segment.voiceId !== voice,
+                )
+              )
+                throw new ProviderIssue("model");
               if (details?.voiceId != null && details.voiceId !== voice)
                 throw new ProviderIssue("model");
               if (
@@ -87,7 +127,7 @@ export async function synthesize(
             },
           },
           text: phrase,
-          voice,
+          voice: configuredVoice,
           language: "fr",
           outputFormat: "mp3_44100_128",
           providerOptions: {
@@ -104,7 +144,7 @@ export async function synthesize(
         });
         abortSignal.throwIfAborted();
         const bytes = result.audio.uint8Array;
-        if (!validAudio(bytes)) throw new ProviderIssue("invalid_output");
+        if (!valid(bytes)) throw new ProviderIssue("invalid_output");
         return Buffer.from(bytes).toString("base64");
       },
     );

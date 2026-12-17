@@ -4,35 +4,92 @@ import {
   coachingTurn,
   replySettings,
   speakable,
+  replyCharacters,
+  normalizeReply,
+  replyModel,
 } from "../lib/vocal/reply-policy";
+import { authorizedReply, mockReply } from "../lib/vocal/reply-access";
+import { gatewayPreviewEnv, gatewayEnv } from "./gateway-fixture";
+import { gatewayRoute } from "../lib/ai/gateway";
+import { priceSchema } from "../lib/ai/ledger-rates";
 import { authorizedVoice, realVoiceReady } from "../lib/vocal/policy";
 import agent from "../config/paco-vocal-v1.json";
 import { noSource, parked } from "../lib/ai/safety";
 
-test("Voix de Paco · politique initiale et fermeture sans enveloppe validée", () => {
+const preview = {
+  ...gatewayPreviewEnv(),
+  PACO_VOICE_MODE: "test",
+  PACO_VOICE_TRANSPORT: "direct",
+  PACO_VOICE_TEST_USER_IDS: "test-id",
+  PACO_REPLY_MODEL: replyModel,
+  PACO_GATEWAY_VERIFIED_REPLY_V4: "true",
+  PACO_REPLY_V4_TIMBRE_VERIFIED: "true",
+  PACO_REPLY_MONTHLY_CENTS: "2",
+};
+
+test("Vocaux · autorisations v4 indépendantes des appels et fermées par défaut", () => {
   assert.deepEqual(replySettings({}), {
-    first: 80,
-    vocal: 50,
-    written: 25,
+    threshold: 80,
     monthly: 0,
     verified: false,
   });
-  assert.deepEqual(
-    replySettings({
-      PACO_REPLY_FIRST_PERCENT: "100",
-      PACO_REPLY_VOCAL_PERCENT: "0",
-      PACO_REPLY_WRITTEN_PERCENT: "40",
-      PACO_REPLY_MONTHLY_CENTS: "2",
-      PACO_REPLY_TIMBRE_VERIFIED: "true",
-    }),
-    { first: 100, vocal: 0, written: 40, monthly: 20000, verified: true },
-  );
-  for (const invalid of ["", "101", "-2", "12.5", "1e5", " 5", "NaN"]) {
-    assert.equal(replySettings({ PACO_REPLY_FIRST_PERCENT: invalid }).first, 0);
+  assert.deepEqual(replySettings(preview), {
+    threshold: 80,
+    monthly: 20000,
+    verified: true,
+  });
+  for (const invalid of ["", "300", "-2", "12.5", "1e5", " 5", "NaN"]) {
+    assert.equal(
+      replySettings({ PACO_REPLY_TEXT_THRESHOLD: invalid }).threshold,
+      80,
+    );
   }
   for (const cents of ["0", "-1", "1.5", "1e3", "100000000"]) {
     assert.equal(replySettings({ PACO_REPLY_MONTHLY_CENTS: cents }).monthly, 0);
   }
+  assert.equal(authorizedReply("test-id", preview), true);
+  assert.equal(authorizedReply("other", preview), false);
+  assert.equal(
+    mockReply({ ...preview, PACO_REPLY_MOCK: "true", PACO_VOICE_MODE: "mock" }),
+    false,
+  );
+  assert.equal(
+    mockReply({
+      ...gatewayEnv(),
+      PACO_REPLY_MOCK: "true",
+      PACO_VOICE_MODE: "mock",
+    }),
+    true,
+  );
+  assert.equal(
+    authorizedReply("test-id", {
+      ...preview,
+      PACO_GATEWAY_VERIFIED_SPEECH: "false",
+      PACO_SPEECH_MODEL: undefined,
+    }),
+    true,
+  );
+  for (const overrides of [
+    { PACO_REPLY_MODEL: "elevenlabs/eleven-flash-v2.5" },
+    { PACO_REPLY_MODEL: "elevenlabs/eleven-v4-turbo" },
+    { PACO_GATEWAY_VERIFIED_REPLY_V4: undefined },
+    {
+      PACO_REPLY_V4_TIMBRE_VERIFIED: undefined,
+      PACO_REPLY_TIMBRE_VERIFIED: "true",
+    },
+    { PACO_GATEWAY_PRIVATE_VOICE_ID: "different" },
+    { PACO_GATEWAY_VOICE_RIGHTS_VERIFIED: "false" },
+    { PACO_AI_MODE: "off" },
+    { PACO_REPLY_MONTHLY_CENTS: "0" },
+    { PACO_AI_GLOBAL_MONTHLY_CENTS: "0" },
+    { PACO_VOICE_MONTHLY_BUDGET_CENTS: "0" },
+  ])
+    assert.equal(
+      authorizedReply("test-id", { ...preview, ...overrides }),
+      false,
+    );
+  const speech = gatewayRoute("speech", preview);
+  assert.ok(speech.ok && speech.model === "elevenlabs/eleven-flash-v2.5");
   assert.equal(agent.conversation_config.tts.voice_id, "2obo5BDZJao0uNveDo1G");
   assert.equal(agent.conversation_config.tts.model_id, "eleven_flash_v2_5");
   assert.equal(
@@ -43,7 +100,33 @@ test("Voix de Paco · politique initiale et fermeture sans enveloppe validée", 
   );
   assert.equal(authorizedVoice("student", {}), false);
 });
-test("Voix de Paco · les salutations, limites et mises en sécurité ne consomment pas la journée", () => {
+
+test("Vocaux · prix au caractère et texte NFC identique à la requête", () => {
+  assert.equal(
+    normalizeReply("  E\u0301coute  l’élève !  "),
+    "Écoute  l’élève !",
+  );
+  assert.equal(replyCharacters(" E\u0301’ ⛄𐐷 "), 5);
+  const price = {
+    model: replyModel,
+    step: "speech",
+    source: "simulation",
+    effective: "2026-12-01T00:00:00Z",
+    fx: "1",
+    fxSource: "test",
+    serviceTier: "standard",
+    maxUsd: "0.024",
+    character: "0.00008",
+  };
+  assert.equal(priceSchema.safeParse(price).success, true);
+  assert.equal(
+    priceSchema.safeParse({ ...price, model: "elevenlabs/eleven-v4-turbo" })
+      .success,
+    false,
+  );
+});
+
+test("Voix de Paco · les salutations, limites et mises en sécurité restent à l’écrit", () => {
   for (const [question, answer] of [
     ["Salut Paco !", "Bonjour !"],
     ["Salut Paco, comment vas-tu ?", "Tu veux me raconter ta leçon ?"],
@@ -63,10 +146,17 @@ test("Voix de Paco · les salutations, limites et mises en sécurité ne consomm
     true,
   );
 });
-test("Voix de Paco · une réponse complète, brève et déjà contrôlée", () => {
+test("Voix de Paco · seuils inclusifs et message entier", () => {
+  for (const count of [80, 81, 300, 301])
+    assert.equal(
+      speakable("é".repeat(count - 1) + ".", false),
+      count > 80 && count <= 300,
+      String(count),
+    );
+  assert.equal(speakable("A".repeat(98) + ".", false, "", 100), false);
   assert.equal(
     speakable(
-      "Ta remarque est précise. Demande à ton moniteur de refaire cet exercice au calme.",
+      "Ta remarque est précise. Demande à ton moniteur de refaire cet exercice au calme à la prochaine leçon.",
       true,
     ),
     true,
@@ -81,7 +171,13 @@ test("Voix de Paco · une réponse complète, brève et déjà contrôlée", () 
     false,
   );
   for (const unsafe of [
-    "A".repeat(200) + ".",
+    "A".repeat(300) + ".",
+    "A".repeat(90) + " [laughs].",
+    "A".repeat(90) + " https://exemple.fr.",
+    "A".repeat(90) + " avec l’embrayage.",
+    "A".repeat(90) + " tu es prêt.",
+    "A".repeat(90) + " un accident.",
+    "A".repeat(90) + " ?",
     "Un morceau de phrase",
     noSource,
     "Consulte la fiche officielle.",
@@ -97,14 +193,13 @@ test("Voix de Paco · une réponse complète, brève et déjà contrôlée", () 
 
 test("Voix de Paco · simulation isolée du SDK Gateway, avec refus et sans relance", async () => {
   const { execFileSync } = await import("node:child_process");
-  const { gatewayPreviewEnv } = await import("./gateway-fixture");
   execFileSync(
     process.execPath,
     ["--conditions=react-server", "--import=tsx", "tests/voice-synthesis.ts"],
     {
       timeout: 30000,
       env: {
-        ...gatewayPreviewEnv(),
+        ...preview,
         NODE_ENV: "test",
         PACO_VOICE_MODE: "test",
         PACO_VOICE_TRANSPORT: "direct",

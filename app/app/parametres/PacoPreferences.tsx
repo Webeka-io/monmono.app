@@ -4,7 +4,7 @@ import { useStudent } from "@/components/Student";
 import { useJournal } from "@/components/useJournal";
 
 export default function PacoPreferences() {
-  const { userId, data, setReplyAudio } = useStudent();
+  const { userId, data, clearReplyAudio } = useStudent();
   const { preferences, updatePreferences, loading, error, refresh } =
     useJournal(userId);
   const [pending, setPending] = useState(false);
@@ -15,7 +15,7 @@ export default function PacoPreferences() {
       key === "journal" &&
       !enabled &&
       !window.confirm(
-        "Désactiver les bilans automatiques et supprimer les bilans de Paco ? Le fil et tes leçons validées resteront disponibles.",
+        "Désactiver les bilans automatiques et effacer les bilans, les objectifs proposés et les vocaux conservés par Paco ? Le fil et ton suivi validé resteront disponibles.",
       )
     )
       return;
@@ -23,7 +23,7 @@ export default function PacoPreferences() {
     setFeedback("");
     try {
       if (await updatePreferences({ [key]: enabled })) {
-        if (key === "written_only" && enabled) setReplyAudio(null);
+        if (key === "written_only" ? enabled : !enabled) clearReplyAudio();
         setFeedback("Choix enregistré.");
       } else setFeedback("Enregistrement non confirmé.");
     } finally {
@@ -43,8 +43,8 @@ export default function PacoPreferences() {
         Réponses écrites uniquement
       </label>
       <p className="muted">
-        Tu peux toujours dicter tes messages. Si une réponse vocale est
-        proposée, sa lecture ne démarre qu’à ta demande.
+        Ce choix retire les vocaux de Paco enregistrés et désactive les appels.
+        Tu peux toujours dicter tes messages et lire ses réponses.
       </p>
       <label>
         <input
@@ -56,9 +56,11 @@ export default function PacoPreferences() {
         Bilans automatiques
       </label>
       <p className="muted">
-        Paco utilisera tes prochains récits envoyés pour préparer un bilan
-        modifiable par jour de conduite. Désactiver cette option efface ces
-        bilans. Tu peux continuer à discuter avec Paco.
+        Paco utilise tes prochains récits pour préparer un bilan par jour de
+        conduite et te proposer un objectif. Avec cette option, il garde aussi
+        les vocaux que tu demandes pour les réécouter sur tes appareils. Sans
+        elle, la réécoute se limite à cette session. Si tu désactives l’option,
+        tu gardes ton fil et ton suivi validé.
       </p>
       {!data.profile.ai && (
         <a className="link" href="#accord-ia">

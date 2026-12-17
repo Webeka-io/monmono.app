@@ -8,9 +8,12 @@ Exécuter `pnpm quotas:show` depuis la racine. La commande charge les valeurs du
 
 | Fonction | Découverte | Premium 1, 3 ou 6 mois et pilote |
 | --- | --- | --- |
-| Réponse écrite | 3 par jour et 30 par mois | 30 par jour et 300 par mois |
+| Message au coach | 3 par jour et 30 par mois | 30 par jour et 300 par mois |
 | Analyse ou correction IA isolée à l’oral | 2 par mois | 30 par mois |
 | Dictée d’un récit | 1 par compte à vie | 10 par jour et 30 par mois |
+| Nouveaux vocaux dans le fil | 5 par compte à vie | 200 par mois |
+| Caractères du texte synthétisé | 1 000 par compte à vie | 30 000 par mois |
+| Réécoutes d’un fichier accessible et consultation de la transcription | Incluses | Incluses |
 | Conversation vocale si disponible | 120 secondes à vie | 1 200 secondes par mois |
 | Défi vidéo publié | Défi du jour | Catalogue publié compatible |
 
@@ -49,22 +52,34 @@ Le serveur identifie le compte depuis la session. PostgreSQL relit les droits, u
 
 Les jours et les mois gratuits ou pilotes suivent l’heure de Paris. Les mois Premium suivent l’ancre UTC initiale de Stripe, à l’intérieur de la période acquittée. Chaque intervalle comprend son début et exclut sa fin. Le 31 janvier à 13 h 15 UTC conduit au 28 ou 29 février à 13 h 15 UTC, puis au 31 mars à 13 h 15 UTC. Un semestre ouvre six enveloppes de 20 minutes, chacune à sa date. Aucune durée inutilisée ne se reporte. Un accès historique payé sans début vérifiable conserve ses droits jusqu’à l’échéance enregistrée, avec des plafonds écrits mensuels civils. Une facture et des bornes vérifiées restent nécessaires pour le direct Premium.
 
-Un abonnement payé a priorité sur le pilote. Une résiliation programmée conserve l’accès acquis. Le retour au gratuit retrouve les compteurs de cette formule, y compris les essais à vie. Une régularisation dans le même mois payé reprend le solde de ce mois. Si la semaine de découverte est activée par `PACO_TRIAL_START`, les nouveaux comptes confirmés disposent des capacités pédagogiques Premium pendant les 168 heures qui suivent leur création. Ils restent sur les 120 secondes de direct du compte gratuit. La semaine de découverte et le pilote ne créent aucun abonnement.
+Un abonnement payé a priorité sur le pilote. Une résiliation programmée conserve l’accès acquis. Le retour au gratuit retrouve les compteurs de cette formule, y compris les essais à vie. Une régularisation dans le même mois payé reprend le solde de ce mois. Si la semaine de découverte est activée par `PACO_TRIAL_START`, les nouveaux comptes confirmés disposent des capacités pédagogiques Premium pendant les 168 heures qui suivent leur création. L’essai conserve les 120 secondes de direct et le solde de vocaux à vie du compte gratuit. La semaine de découverte et le pilote ne créent aucun abonnement.
 
 Le défi du jour provient des défis approuvés et publiés pour les deux types de boîte. La sélection dépend de la date à Paris. Les nouvelles publications rejoignent la rotation au prochain minuit. À l’ouverture du catalogue, le premier défi est disponible immédiatement. Un contenu retiré cesse d’être accessible. Revoir la question ou recommencer ne remplace jamais le premier résultat et ne consomme aucun nouveau crédit.
 
 ## Comptage des opérations
 
-- `GET /api/quotas` exige la session et l’en-tête `x-student` correspondant. Il renvoie le solde de chaque ressource, les bornes, la disponibilité de configuration et l’avertissement dès 80 %. La consultation est privée et ne réserve rien. L’état vocal reste géré par son registre séparé.
+- `GET /api/quotas` exige la session et l’en-tête `x-student` correspondant. Il renvoie le solde de chaque ressource, les bornes, la disponibilité de configuration et l’avertissement dès 80 %. La consultation est privée et ne réserve rien. Dans les paramètres, l’en-tête supplémentaire `x-paco-replies: 1` ajoute `replies`, le décompte des vocaux du fil. Les minutes d’appel ont leur propre registre.
 - `quota_v2` et `finish_quota_v2` sont réservées au rôle de service. La dictée utilise la ressource historique `audio`. Les demandes simultanées d’un même compte partagent les mêmes plafonds. Une réservation en attente occupe une unité pendant dix minutes au maximum. La réservation du coût intervient séparément avant transmission au fournisseur. Aucun verrou de quota ne reste ouvert pendant un appel externe.
 - Une question est débitée juste avant sa première phrase filtrée. Une coupure après ce point conserve le débit. Une analyse indépendante est décomptée après validation du résultat. Une correction IA de l’oral consomme une analyse. Une transcription consomme une dictée. Demander ensuite une analyse utilise une analyse supplémentaire. Les tours du direct utilisent uniquement le temps de conversation.
 - Les demandes sont liées à un compte, une fonction, un UUID et une empreinte SHA-256 du contenu avec l’identifiant du compte et la fonction. Les anciens clients sans UUID reçoivent un identifiant déterministe pour un même contenu. Les empreintes restent privées. Aucun texte de leçon ou fichier audio n’est enregistré dans le registre des quotas.
 - Une réponse terminée du chat peut être relue. Un doublon ou un identifiant réutilisé avec un contenu différent est refusé avec HTTP 409. Après une panne ou une réservation orpheline, l’unité pédagogique redevient disponible pour une nouvelle opération explicite. L’ancien identifiant ne déclenche jamais une seconde inférence. Un coût fournisseur déjà engagé reste distinct de l’unité pédagogique.
 - HTTP 429 distingue `quota` et `rate_limit`. Le serveur renvoie le solde et `Retry-After` lorsqu’une échéance existe. L’essai unique épuisé n’a aucune date de remise à zéro. HTTP 503 indique une indisponibilité technique ou de configuration. L’absence de session et le défaut d’autorisation restent distingués par HTTP 401 et 403.
 
+## Vocaux du fil
+
+La migration `20261218000600_paco_reply_turns.sql` initialise les deux plafonds par formule dans la table privée `paco_voice.reply_limits`. La ligne gratuite porte les droits à vie. La seconde ligne couvre le pilote au mois civil de Paris et les trois offres Premium au mois de droit. Les périodes suivent les règles ci-dessus. L’interface lit `start` inclus et `end` exclu renvoyés par le serveur. Elle affiche les soldes `countLimit − count` et `characterLimit − characters`, réservations en cours comprises. Le rattachement se fait à la première demande acceptée, même pour une proposition plus ancienne. Une offre ne peut jamais rouvrir des crédits gratuits après passage par Premium.
+
+Le chat consomme son droit habituel une seule fois. Ni l’offre ni la transcription de la réponse ne consomment de crédit vocal. La première demande réserve en une transaction une génération, la longueur complète du texte et les budgets financiers. Le serveur compte les points de code Unicode après suppression des espaces périphériques et normalisation NFC, apostrophes, espaces intérieurs et ponctuation compris. Il transmet cette même chaîne au modèle. Vérifier la concordance avec les reçus du compte Gateway avant ouverture.
+
+Si le solde ne couvre pas toute la réponse, elle reste lisible et le reliquat est disponible pour une réponse plus courte. Un échec de génération libère les crédits de l’élève et laisse les frais engagés ou incertains au registre financier. Aucune réécoute d’un fichier accessible ne débite une seconde fois, même après épuisement du solde. Une perte de fichier laisse le texte disponible.
+
+La reprise Flash conserve les offres et les dépenses. Seules les réussites connues sont reprises dans les crédits individuels. La longueur provient du registre ou, à défaut, du message encore disponible. Une longueur perdue reste inconnue, sans débit de caractères inventé. Aucune ancienne proposition n’est transformée en demande. Les plafonds d’offres quotidiens et mensuels sont retirés.
+
 ## Recette locale
 
 Sur Supabase local, lancer `pnpm exec tsx --test tests/quotas-v2.test.ts tests/voice-policy.test.ts` puis `pnpm exec tsx --env-file=.env.local --test tests/quotas-v2.integration.ts tests/videos.integration.ts tests/voice-ledger.integration.ts`. Ces intégrations créent des bases PostgreSQL jetables sur la boucle locale. Elles vérifient notamment l’historique avant migration, la concurrence, les changements d’heure, la dictée unique et les trois rythmes. Les suites `access.integration.ts`, `stream.integration.ts` et `ai.integration.ts` utilisent le projet Supabase local migré et, pour la dernière, Next local sans clé IA.
+
+Pour le nouveau parcours, lancer `pnpm exec tsx --test tests/reply-usage.test.ts tests/voice-reply.test.ts`, puis les intégrations `tests/voice-reply.integration.ts` et `tests/reply-gateway.integration.ts`. Sur le projet local migré, après compilation et démarrage local, lancer `pnpm e2e e2e/reply-balances.spec.ts e2e/rentabilite.spec.ts`. Ces deux derniers tests utilisent des comptes fictifs, sans paiement ni synthèse.
 
 ## Dépenses et rapprochement
 
@@ -75,17 +90,27 @@ Le serveur valide chaque tarif effectif par environnement, portefeuille, modèle
 | Chat                 | `openai/gpt-4.1-mini`          | Entrée bornée à 65 536 jetons × prix d’entrée + 450 × prix de sortie                 |
 | Analyse indépendante | Modèle autorisé de texte       | Même formule avec 1 400 jetons de sortie                                             |
 | Dictée               | `openai/gpt-transcribe`        | Durée maximale de 90 s, arrondie au palier et minimum tarifaires, × prix par seconde |
-| Voix du fil          | `elevenlabs/eleven-flash-v2.5` | 200 caractères × prix par caractère, au plus une synthèse par réponse offerte        |
+| Voix du fil          | `elevenlabs/eleven-v4` | 300 caractères × prix par caractère, au plus une synthèse par tour        |
 | Bilan automatique    | Aucune inférence               | 0                                                                                    |
 
-Pour une période donnée à tarif et change constants, les opérations réussies d’un élève sur le parcours principal sont bornées par `N_chat × C_chat + N_dictée × C_dictée + N_écoutes × C_voix`. Chaque C est la provision unitaire dans la même devise. Les N respectent les limites quotidiennes et leurs périodes respectives. Sur un mois de Paris couvrant deux périodes Premium, sommer les plafonds applicables à chaque intersection, en gardant la limite de huit écoutes pour le mois civil entier. Ajouter séparément les analyses manuelles et les étapes des appels continus si elles sont utilisées. Pour le vocal seul, les huit offres correspondent au plus à 1 600 caractères facturables. Le coût du bilan automatique ne dépend pas du nombre de tours.
+Au tarif de référence à confirmer de 80 USD par million de caractères, 1 000 caractères représentent 0,08 USD et 30 000 représentent 2,40 USD. Cela correspond à 150 vocaux de 200 caractères ou 200 de 150 caractères par période Premium. Le seuil de 60 000 caractères coûterait 4,80 USD et n’est pas activé. Ces exemples excluent majorations, échecs facturés, stockage, transfert et autres IA. Le montant réel dépend du tarif Gateway applicable et des justificatifs.
 
-Un appel échoué peut coûter au fournisseur sans consommer de droit pédagogique. La borne financière ferme, tous échecs compris, repose donc sur les plafonds communs. Même pour un élève seul, les coûts du fil vocal sont limités par le minimum de huit provisions maximales, de l’enveloppe `PACO_REPLY_MONTHLY_CENTS`, du budget `PACO_VOICE_MONTHLY_BUDGET_CENTS` et de `PACO_AI_GLOBAL_MONTHLY_CENTS`. Le texte et la dictée ont aussi leurs postes `PACO_AI_TEXT_MONTHLY_CENTS` et `PACO_AI_TRANSCRIPTION_MONTHLY_CENTS`. Les plafonds absents ferment les postes concernés. Le plafond USD supplémentaire du registre en mode réel est de 14,95 USD par mois de Paris pour tout le projet élève. Aucune recharge automatique. Aucun tarif réel ni accès fournisseur n’est prouvé sur la base de test, donc aucun montant unitaire réel ne peut être annoncé.
-
-Le rapport par élève distingue les lectures du fil des autres opérations vocales. Les synthèses du fil ont une opération UUID distincte du tour de chat, créée côté base et conservée comme référence de session de la seule tentative. Elles n’ont aucune session d’appel à débiter. La clé technique unique couvre le compte pseudonymisé, l’opération, l’étape et la tentative. Les coûts constatés et les provisions en attente restent séparés. Les décisions et gestes d’écoute sont accessibles sans contenu personnel dans `paco_reply_decisions`. Voir [La voix dans le fil](paco-vocal.md) et les [contrôles Gateway](eleven-vocal.md).
+Les enveloppes en centimes d’euro sont communes aux élèves et suivent le mois de Paris. `PACO_REPLY_MONTHLY_CENTS` ferme la synthèse du fil si la valeur est absente, invalide ou nulle. Elle s’ajoute à `PACO_VOICE_MONTHLY_BUDGET_CENTS` pour la voix, à `PACO_AI_GLOBAL_MONTHLY_CENTS` pour toutes les IA et au plafond vocal quotidien facultatif `PACO_VOICE_DAILY_BUDGET_CENTS`. Le texte et la dictée gardent `PACO_AI_TEXT_MONTHLY_CENTS` et `PACO_AI_TRANSCRIPTION_MONTHLY_CENTS`. Le plafond USD supplémentaire du registre en mode réel reste de 14,95 USD par mois de Paris pour tout le projet élève. Aucune recharge automatique. La [procédure de contrôle de la voix](eleven-vocal.md) détaille les attestations propres à v4 et la vérification des prix à effectuer avant toute ouverture.
 
 ## Lecture de rentabilité
 
-Le rapport serveur `replyUsage` est disponible depuis `POST /api/admin/paco-control` avec `{"action":"usage"}`, la session admin et l’en-tête `x-studio-user` correspondant. Le registre contrôle aussi le rôle administrateur en base. Il couvre le mois de Paris en cours, depuis minuit du premier jour. Les références `MM-…` sont pseudonymes et dépendent de l’environnement. Le résultat ne transmet ni identifiant de compte, ni numéro de tour, ni texte. Pour chaque élève, `offered` compte les propositions, `listened` les demandes explicites d’écoute, `success` les synthèses réussies et `fallback` les échecs après demande. Une demande encore en cours explique une éventuelle différence.
+Dans **Rentabilité → IA par élève → Vocaux du fil par élève**, choisir une période puis déplier le relevé. La recherche par référence est propre aux vocaux. La période couvre toutes les offres et tous les canaux. Le relevé utilise le même pseudonyme par environnement que la vue de marge. Seuls les administrateurs autorisés accèdent aux résultats. Les données retournées excluent les identifiants de compte, de tour et d’opération, les textes et le son.
 
-Les postes `chat`, `transcription`, `analysis`, `voiceReply` et `call` exposent les tentatives, les montants confirmés, les montants estimés sans confirmation et le reste provisionné en micro-euros. Le champ `missing` compte les tentatives dont le coût reste incomplet. Au-delà de 5 000 tentatives ou de 5 000 offres sur ce mois, le rapport refuse de retourner un total partiel.
+Le serveur accepte `POST /api/admin/paco-control` avec `{"action":"usage"}` pour le mois de Paris en cours ou `{"action":"usage","dates":{"from":"2026-12-01","to":"2026-12-15"}}` pour des dates de Paris incluses, dans les limites du tableau. La session et l’en-tête `x-studio-user` doivent correspondre. Le registre contrôle aussi le rôle administrateur en base. Les horodatages `from` et `to` rendus délimitent un intervalle fermé au début, ouvert à la fin.
+
+| Indicateur | Décompte par élève |
+| --- | --- |
+| `offered` | Propositions, à la date de la réponse |
+| `listened` | Premières demandes de génération acceptées, à la date du geste |
+| `success`, `flashSuccess`, `fallback` | Réussites dont Flash et échecs à la date d’issue. Pour les anciennes décisions sans date de fin, la date de demande sert de repère |
+| `characters`, `unknownCharacters` | Caractères des synthèses réussies et nombre de réussites dont la longueur reste inconnue |
+| `replays` | Demandes de réécoute servies ou autorisées par le serveur pendant la période |
+
+Un accès ne prouve aucune écoute complète. Il n’y a pas de mesure de la durée entendue. La date d’une proposition, de son écoute et de sa réécoute peuvent relever de trois périodes différentes.
+
+Les montants des postes `chat`, `transcription`, `analysis`, `voiceReply` et `call` sont en micro-euros. Le coût constaté `actual` remplace l’estimation de la tentative. `estimated` regroupe les estimations sans confirmation. La provision initiale `provision` et le reste engagé `pending` se lisent séparément des coûts. `attempts` compte les tentatives et `missing` celles dont le coût reste incomplet. Les dépenses utilisent la date de l’opération. Une synthèse du fil possède un UUID distinct du chat et égal à sa propre référence de session. Elle n’ajoute aucune minute d’appel. Le rapport refuse les totaux partiels au-delà de 5 000 tentatives, de 5 000 décisions ou de 5 000 réécoutes sur la période.

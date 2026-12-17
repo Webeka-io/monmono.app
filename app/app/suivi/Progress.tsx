@@ -6,6 +6,7 @@ import { ReservedOption, FirstDebrief } from "@/components/PremiumInvite";
 import { Objectives, type ProgressSummary } from "./Objectives";
 import { Award, Flag, Heart, MessageSquareQuote, Route } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { useJournal } from "@/components/useJournal";
 import { Lessons, noteOrigins } from "@/components/Memory";
 import { exercises, skills } from "@/lib/catalog";
 import { activeGoal, theoryHistory } from "@/lib/coach";
@@ -216,14 +217,19 @@ export default function Progression({
 }: {
   initial: ProgressSummary;
 }) {
-  const { data, rights } = useStudent();
-  const goal = activeGoal(data);
+  const { data, rights, userId } = useStudent();
+  const { activeGoal: goal, initialized, error } = useJournal(userId);
+  const validated = activeGoal(data);
+  const detail =
+    validated && goal?.id === validated.id && goal.goal === validated.goal
+      ? validated
+      : undefined;
   const initial = data.profile.initialMinutes;
   const { minutes, timed } = lessonActivity(data.lessons, today());
   return (
     <>
       <h1>Mon suivi</h1>
-      <Link href="/app/progression" className="link">
+      <Link href="/app/progression?tab=progression" className="link">
         Retour à mes bilans
       </Link>
       <FirstDebrief />
@@ -235,16 +241,24 @@ export default function Progression({
           <>
             <p>
               <strong>{goal.goal}</strong>
-              {goal.objectiveId &&
+              {detail?.objectiveId &&
                 rights.personalized &&
-                " · " + goal.objectiveId}
+                " · " + detail.objectiveId}
             </p>
             <small className="muted">
-              {skills[goal.skill]} · Validé par toi le {frenchDate(goal.date)}
+              {detail && skills[detail.skill] + " · "}
+              {goal.origin === "student"
+                ? "Choisi par toi"
+                : "Proposé par Paco"}{" "}
+              le {frenchDate(goal.date)}
             </small>
-            {goal.question && <p className="quote">{goal.question}</p>}
+            {detail?.question && <p className="quote">{detail.question}</p>}
             {!rights.fullHistory && <ReservedOption context="progress" />}
           </>
+        ) : !initialized ? (
+          <p role="status">Ouverture de ton objectif…</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
         ) : (
           <p>
             Aucun objectif ouvert. Tu peux en choisir un à la fin de ton

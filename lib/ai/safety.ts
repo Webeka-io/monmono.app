@@ -268,7 +268,9 @@ export function safeSentence(text: string, automatic: boolean) {
 }
 
 export type ChatEvent =
-  { delta: string } | { done: true } | { error: string; code?: IssueCode };
+  | { delta: string }
+  | { done: true; voice?: import("../reply-types").ReplyVoices[string] }
+  | { error: string; code?: IssueCode };
 
 /**
  * Await complete sentences before displaying them. Never emit partial fragments

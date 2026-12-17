@@ -53,12 +53,21 @@ Le script accepte aussi l’UUID d’un autre compte de test local déjà confir
 
 Sur la pile Supabase locale, sans identifiants de fournisseur IA ni autorisation de dépenses, arrêter le serveur de développement avant la compilation. Exécuter `pnpm build`, puis `pnpm start --hostname 127.0.0.1`. Depuis un deuxième terminal, lancer la suite avec `pnpm e2e`. Les parcours utilisent des comptes fictifs isolés et les suppriment après exécution. Les tests de la réponse locale vérifient que le serveur déclare le fournisseur indisponible avant tout envoi.
 
+### Accès aux deux onglets
+
+- `/app/progression` et `/app/progression?tab=objectifs` ouvrent **Objectifs**. Cette vue et l’accueil affichent la priorité active de `GET /api/journal`. La réponse finale enregistrée suffit pour la retrouver. Les propositions de Paco restent identifiées. « Pas eu l’occasion » laisse l’objectif ouvert. Une correction d’un ancien objectif ne le réactive pas.
+- `/app/progression?tab=progression` ouvre **Progression**. Les liens `?date=AAAA-MM-JJ` mènent au bilan de cette date, en heure de Paris. Les anciens favoris `?vue=defis`, `?vue=conduite` et `/app/progression/route` ouvrent également ce deuxième onglet. La consultation ne crée pas de séance.
+- Utiliser les flèches horizontales, Début et Fin pour sélectionner un onglet. Tester le retour du navigateur et l’actualisation. **Voir mes compétences et mes exercices** donne accès au suivi détaillé selon les droits de l’élève.
+- **Préparer ma leçon avec Paco** et **Faire le point avec Paco** passent respectivement `intent=preparer` et `intent=bilan`, avec la référence `goalId`. Le serveur vérifie l’appartenance et l’actualité de l’objectif. Les anciens liens `/app/paco?intent=raconter` restent valables. Aucun de ces liens ne soumet de message.
+
+### Captures et contrôles
+
 Pour comparer les écrans et le clavier, lancer uniquement les parcours concernés avec les captures activées.
 
 ```sh
-PACO_JOURNAL_SHOTS=docs/captures PACO_CHAT_SHOTS=test-results/chat pnpm e2e e2e/journal.spec.ts e2e/paco-chat.spec.ts
+PACO_JOURNAL_SHOTS=test-results/parcours PACO_CHAT_SHOTS=test-results/chat pnpm e2e e2e/journal.spec.ts e2e/paco-chat.spec.ts e2e/reply-player.spec.ts
 ```
 
-- Les captures d’Accueil et de Paco sont en 390 × 844 et celle de Progression en 430 × 932. Les autres largeurs, dont 320 et 1 440 px, sont enregistrées dans `test-results/`. Playwright contrôle la navigation au clavier, les rôles et les noms accessibles dans Chromium. La réduction de la zone visible simule le clavier mobile. La lecture par VoiceOver ou TalkBack et l’usage sur un véritable téléphone restent à contrôler sur appareil.
-- Le test de dictée donne à MediaRecorder une source sonore artificielle. Il contrôle le fichier envoyé puis simule le service de transcription. L’élève remplace « insertion » par « créneau » avant l’envoi. Le serveur local enregistre le texte corrigé. Après « En fait il m’a guidé », le repère devient « Avec aide ». Le test vérifie l’export, la correction de la date et du contenu, la reprise de l’objectif et la suppression du bilan.
+- Les captures de l’accueil, du fil et des deux onglets sont nommées par vue et par largeur, par exemple `objectifs-390.png`. Les largeurs contrôlées sont 320, 375, 390, 430 et 1 440 px. Le lecteur de réponses simulées est testé à 375, 390 et 1 440 px. Playwright contrôle la navigation au clavier, les rôles et les noms accessibles dans Chromium. La réduction de la zone visible simule le clavier mobile. La lecture par VoiceOver ou TalkBack et l’usage sur un véritable téléphone restent à contrôler sur appareil.
+- Le test de dictée donne à MediaRecorder une source sonore artificielle. Il contrôle le fichier envoyé puis simule le service de transcription. L’élève remplace « insertion » par « créneau » avant l’envoi. Le serveur local enregistre le texte corrigé. Après « En fait il m’a guidé », le repère devient « Avec aide ». Le test vérifie l’export, la reprise de l’objectif, la correction de la date et du contenu et la suppression du bilan. Une réécriture du récit invalide la proposition liée. Un autre scénario vérifie la mise à jour de la carte dans un deuxième onglet sans lecture du vocal.
 - Un scénario distinct simule une offre à écouter et une réponse audio WAV de cinq secondes pour vérifier la mesure de durée, la pause et la réécoute. Cette simulation ne valide ni l’accès à la voix privée ni son timbre et n’interroge aucun fournisseur.

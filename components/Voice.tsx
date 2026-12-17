@@ -75,7 +75,17 @@ function useClip(clip?: Blob) {
       source.current = null;
     };
   }, []);
-  return { playback, attach };
+  function applySpeed(speed: number) {
+    const audio = playback.current;
+    if (!audio) return false;
+    try {
+      audio.playbackRate = speed;
+      return audio.playbackRate === speed;
+    } catch {
+      return false;
+    }
+  }
+  return { playback, attach, applySpeed };
 }
 
 type PlayerProps = { clip: Blob; label: string };
@@ -160,53 +170,43 @@ type Playback = {
   label: string;
   requestClip?: (signal: AbortSignal) => Promise<Blob>;
   consentId?: string;
+  onUnavailable?: () => void;
 };
 
-// A tap is the only way to load an offer. A remount or update may restore
-// a local Blob but must never trigger synthesis or playback.
-export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
-  const { playback, attach } = useClip(clip);
+// A pending fetch may complete after a tap on a different bubble. Attach the
+// file, but let only the most recent explicit tap start playback.
+let playbackIntent = 0;
+const speeds = [1, 1.5, 2];
+export function VoicePlayer({
+  clip,
+  label,
+  requestClip,
+  consentId,
+  onUnavailable,
+}: Playback) {
+  const { playback, attach, applySpeed } = useClip(clip);
   const request = useRef<AbortController | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [unavailable, setUnavailable] = useState(false);
+  const validated = useRef(false);
+  const isReply = !!requestClip;
   useEffect(() => {
-    return () => {
-      request.current?.abort();
-    };
-  }, []);
-  async function toggle() {
+    if (!isReply) return;
     const audio = playback.current;
-    if (!audio || request.current || owner || document.hidden) return;
-    if (!audio.paused) return audio.pause();
-    setFailed(false);
-    if (!audio.hasAttribute("src")) {
-      let source = clip;
-      if (!source && requestClip) {
-        const controller = new AbortController();
-        request.current = controller;
-        setLoading(true);
-        try {
-          source = await requestClip(controller.signal);
-          if (controller.signal.aborted) return;
-        } catch {
-          if (!controller.signal.aborted) setUnavailable(true);
-          return;
-        } finally {
-          request.current = null;
-          if (!controller.signal.aborted) setLoading(false);
-        }
-      }
-      if (!source) return;
-      attach(source);
+    function leave() {
+      ++playbackIntent;
+      validated.current = false;
+      audio?.pause();
     }
-    if (!document.hidden && !owner) {
-      try {
-        await audio.play();
-      } catch {
-        setFailed(true);
-      }
+    function check() {
+      if (document.hidden) leave();
     }
-  }
+    window.addEventListener("blur", leave);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.removeEventListener("blur", leave);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [isReply, playback]);
+  const [loading, setLoading] = useState(false);
   const [levels, setLevels] = useState(silent);
   const [duration, setDuration] = useState(
     () => (clip && durations.get(clip)) || 0,
@@ -214,6 +214,13 @@ export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
   const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [canSpeed, setCanSpeed] = useState(true);
+  useEffect(() => {
+    return () => {
+      request.current?.abort();
+    };
+  }, []);
   useEffect(() => {
     if (!clip) return;
     let current = true;
@@ -228,20 +235,65 @@ export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
     };
   }, [clip]);
 
-  if (unavailable)
-    return (
-      <small role="status">Vocal indisponible. Tu peux lire la réponse.</small>
-    );
+  async function toggle() {
+    const audio = playback.current;
+    if (!audio || request.current || owner || document.hidden) return;
+    const intent = ++playbackIntent;
+    if (!audio.paused) return audio.pause();
+    pauseOthers(audio);
+    setFailed(false);
+    // Pause/resume, seeking and Safari's second gesture always use the ready
+    // file. A new play, including one from a session cache, rechecks rights.
+    if (requestClip && !validated.current) {
+      const controller = new AbortController();
+      request.current = controller;
+      setLoading(true);
+      try {
+        const source = await requestClip(controller.signal);
+        if (controller.signal.aborted) return;
+        attach(source);
+        validated.current = intent === playbackIntent && !document.hidden;
+      } catch {
+        if (!controller.signal.aborted) onUnavailable?.();
+        return;
+      } finally {
+        request.current = null;
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    } else if (clip) attach(clip);
+    if (intent !== playbackIntent || document.hidden || owner || !audio.src)
+      return;
+    try {
+      if (canSpeed && speed !== 1 && !applySpeed(speed)) setCanSpeed(false);
+      await audio.play();
+    } catch (error) {
+      if (!audio.isConnected || intent !== playbackIntent) return;
+      if (
+        error instanceof DOMException &&
+        error.name === "NotSupportedError" &&
+        onUnavailable
+      )
+        onUnavailable();
+      else setFailed(true);
+    }
+  }
+  function changeSpeed() {
+    const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+    if (applySpeed(next)) setSpeed(next);
+    else setCanSpeed(false);
+  }
   const action = playing ? "Mettre en pause" : !clip ? "Écouter Paco" : label;
   const played = duration ? Math.min(1, position / duration) : 0;
   const total = duration ? clock(Math.max(1, Math.round(duration))) : "–:––";
+  const rate = String(speed).replace(".", ",");
   return (
-    <div className={styles.player}>
+    <div className={styles.player} data-reply={!!requestClip}>
       <audio
         hidden
         data-vocal=""
         ref={playback}
         preload="metadata"
+        onError={() => onUnavailable?.()}
         onDurationChange={({ currentTarget }) => {
           if (
             Number.isFinite(currentTarget.duration) &&
@@ -255,6 +307,7 @@ export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
         }}
         onPause={() => setPlaying(false)}
         onEnded={() => {
+          validated.current = false;
           setPlaying(false);
           setPosition(0);
         }}
@@ -264,7 +317,7 @@ export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
       />
       <button
         type="button"
-        className={clip ? styles.play : styles.listen}
+        className={clip && !loading ? styles.play : styles.listen}
         aria-label={action}
         aria-describedby={!clip ? consentId : undefined}
         title={action}
@@ -281,44 +334,66 @@ export function VoicePlayer({ clip, label, requestClip, consentId }: Playback) {
             fill="currentColor"
           />
         )}
-        {!clip && (
-          <span role="status">{loading ? "Chargement…" : "Écouter"}</span>
+        {(!clip || loading) && (
+          <span role="status">
+            {loading ? "Préparation du vocal…" : "Écouter"}
+          </span>
         )}
       </button>
-      {clip && (
-        <div className={styles.track}>
-          <Bars levels={levels} played={played} />
-          <span
-            className={styles.cursor}
-            aria-hidden
-            style={{ left: played * 100 + "%" }}
-          />
-          <span className={styles.time} aria-hidden>
-            {position > 0 ? clock(position) + " / " : ""}
-            {total}
-          </span>
-          <input
-            className={styles.seek}
-            type="range"
-            min={0}
-            max={duration || 1}
-            step={0.1}
-            value={Math.min(duration, position)}
-            disabled={!duration}
-            aria-label="Position du vocal"
-            aria-valuetext={clock(position) + " sur " + total}
-            onChange={(e) => {
-              const audio = playback.current;
-              if (!audio) return;
-              audio.currentTime = e.currentTarget.valueAsNumber;
-              setPosition(audio.currentTime);
-            }}
-          />
-        </div>
+      {!clip || loading ? (
+        <span className={styles.neutral} aria-hidden />
+      ) : (
+        <>
+          <div className={styles.track}>
+            {levels === silent ? (
+              <span className={styles.neutral} aria-hidden />
+            ) : (
+              <Bars levels={levels} played={played} />
+            )}
+            <span
+              className={styles.cursor}
+              aria-hidden
+              style={{ left: played * 100 + "%" }}
+            />
+            <span className={styles.time} aria-hidden>
+              {position > 0 ? clock(position) + " / " : ""}
+              {total}
+            </span>
+            <input
+              className={styles.seek}
+              type="range"
+              min={0}
+              max={duration || 1}
+              step={0.1}
+              value={Math.min(duration, position)}
+              disabled={!duration}
+              aria-label="Position du vocal"
+              aria-valuetext={clock(position) + " sur " + total}
+              onChange={(e) => {
+                const audio = playback.current;
+                if (!audio) return;
+                audio.currentTime = e.currentTarget.valueAsNumber;
+                setPosition(audio.currentTime);
+              }}
+            />
+          </div>
+          {requestClip && canSpeed && (
+            <button
+              type="button"
+              className={styles.speed}
+              onClick={changeSpeed}
+              aria-label={`Changer la vitesse de lecture, actuellement ${rate} fois`}
+            >
+              {rate}×
+            </button>
+          )}
+        </>
       )}
       {failed && (
         <span className={styles.alert} role="alert">
-          Lecture impossible. Réessaie.
+          {requestClip
+            ? "Vocal prêt. Appuie à nouveau pour l’écouter."
+            : "Lecture impossible. Réessaie."}
         </span>
       )}
     </div>
@@ -450,6 +525,7 @@ function RecordVoice({
     window.speechSynthesis?.cancel();
     setError("");
     setPending(true);
+    ++playbackIntent;
     if (chat) pauseOthers();
     const request = new AbortController();
     owner = asking.current = request;
@@ -547,6 +623,7 @@ function RecordVoice({
       return;
     setPending(true);
     setError("");
+    ++playbackIntent;
     if (chat) pauseOthers();
     const form = new FormData();
     form.set("audio", clip.blob, "vocal");

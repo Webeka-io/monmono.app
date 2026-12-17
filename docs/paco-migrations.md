@@ -1,6 +1,22 @@
 # Migrations du parcours élève
 
-## Périmètre et prérequis
+## Objectifs et vocaux par tour
+
+Les trois migrations de cette évolution suivent `20261218000400_paco_forgotten.sql`. Appliquer les fichiers entiers dans l’ordre numérique sur une base isolée sauvegardée. Laisser les budgets et les attestations fermés. Vérifier le schéma de départ décrit plus bas et l’absence de versions locales divergentes. Aucune migration n’installe de tarif, de clé ni de mandat de dépense.
+
+| Version | Effet |
+|---|---|
+| `20261218000500_paco_goals.sql` | Journal des objectifs et finalisation atomique du tour. Réconciliation des sources et droits de lecture par propriétaire. |
+| `20261218000600_paco_reply_turns.sql` | Décision par compte et tour, reprise des consommations connues de Flash, limites et MP3 privés, réécoutes et révocations. |
+| `20261218000700_paco_reply_gateway.sql` | Réservation et justificatifs financiers spécifiques à la synthèse v4 du fil. |
+
+Après 00700, la requête d’empreinte ci-dessous doit renvoyer `74d34675d35c4e2c8717885d269750bd`. Les empreintes et procédures historiques de la section suivante s’appliquent uniquement aux étapes antérieures. Ne pas exécuter les anciens replis du journal ou de Flash sur le schéma par tour.
+
+Pour revenir à la version précédente, suspendre les nouvelles synthèses et les écritures concernées, attendre la fin des demandes et rapprocher les provisions. Prendre une sauvegarde et rétablir le code compatible avec le mode écrit. Exécuter dans `supabase/rollback/` les scripts portant ces trois mêmes noms, en ordre **00700 → 00600 → 00500**. Ce repli fonctionnel conserve les fichiers, compteurs, tarifs, objectifs, dépenses et déclencheurs d’effacement. Il laisse les anciens tirages désactivés.
+
+Pour restaurer, exécuter `restore_paco_goals.sql`, `restore_paco_reply_turns.sql`, puis `restore_paco_reply_gateway.sql` dans ce même répertoire. Remettre le code compatible. Contrôler les droits de lecture, la réécoute d’un fichier existant et l’historique avant de rouvrir les écritures. Les budgets et attestations restent à la charge du propriétaire. Ne pas rejouer les migrations d’installation. Le test de repli combiné de `tests/voice-reply.integration.ts` vérifie la conservation des données.
+
+## Base historique du journal avant 00500
 
 Le parcours élève ajoute trois migrations après les 25 migrations historiques de `main` à `2265504`. La dernière version antérieure attendue est `20261217135634_paco_gateway_usd_limit.sql`. Les schémas de facturation, les quotas, le registre vocal et le contrôle de dépenses Gateway doivent déjà être présents. Aucun tarif ni compte de démonstration n’est créé par ces trois scripts.
 
@@ -39,7 +55,7 @@ Les tables du journal et des offres ont une politique de lecture par propriétai
 
 Lors de l’oubli, `paco_privacy.forgotten_turns` conserve uniquement la clé du compte et une empreinte SHA-256 des deux UUID binaires du compte et du tour. Aucun message, texte haché ou horodatage n’entre dans cette table privée sous RLS. Elle est inaccessible aux clients et à la clé de service. Les déclencheurs vérifient chaque nouvel identifiant sous verrou de conversation, au niveau d’isolation habituel de PostgREST, `READ COMMITTED`. Le code `PT409` signale une tentative de réutiliser un tour effacé. Un autre compte peut utiliser le même identifiant indépendamment. Ces empreintes sont supprimées avec le compte. La protection commence aux oublis réalisés après cette migration.
 
-## Repli et restauration
+## Repli historique du journal avant 00500
 
 Suspendre les écritures et les traitements, fermer le budget des réponses vocales et rapprocher les opérations en cours. Sauvegarder la base. Exécuter chaque fichier intégralement avec le rôle propriétaire de la base de test, en s’arrêtant à la première erreur. Les scripts de repli se trouvent dans `supabase/rollback/`.
 

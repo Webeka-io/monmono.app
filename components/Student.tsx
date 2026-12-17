@@ -1,6 +1,19 @@
 "use client";
-import { useEffect, createContext, useState, useContext, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  createContext,
+  useState,
+  useContext,
+  useRef,
+} from "react";
 import { usePathname } from "next/navigation";
+import { flushSync } from "react-dom";
+import {
+  checkSession,
+  expiredEvent,
+  listenForSignout,
+} from "@/lib/student-session";
 import Link from "next/link";
 import { House, MessagesSquare, BookOpen, UserRound } from "lucide-react";
 import { ReminderProvider } from "./Reminders";
@@ -18,11 +31,12 @@ import {
 import { exercises } from "@/lib/catalog";
 import { firstDebrief } from "@/lib/billing/invites";
 type Current = Awaited<ReturnType<typeof bootstrap>>;
-type ReplyAudio = { id: string; clip: Blob } | null;
+type SessionClips = ReadonlyMap<string, Blob>;
 type State = Current & {
   firstLessonId?: string;
-  replyAudio: ReplyAudio;
-  setReplyAudio: React.Dispatch<React.SetStateAction<ReplyAudio>>;
+  sessionClips: SessionClips;
+  keepSessionClip: (id: string, clip?: Blob) => void;
+  clearReplyAudio: (retain?: ReadonlySet<string>) => void;
   save: (
     data: Data,
     event?: "preparation" | "debrief",
@@ -178,7 +192,64 @@ export function StudentProvider({
   const showPrompts = !standalone && path !== "/app/progression";
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
-  const [replyAudio, setReplyAudio] = useState<ReplyAudio>(null);
+  // Only session-only replies share a Blob across in-app navigation.
+  // The provider is keyed by account. No URL, cookie or browser storage survives a reload.
+  const [sessionClips, setSessionClips] = useState<SessionClips>(
+    () => new Map(),
+  );
+  const keepSessionClip = useCallback((id: string, clip?: Blob) => {
+    setSessionClips((clips) => {
+      const next = new Map(clips);
+      if (clip) next.set(id, clip);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const clearReplyAudio = useCallback(
+    (retain?: ReadonlySet<string>) => {
+      setSessionClips((clips) => {
+        if (!clips.size) return clips;
+        const next = new Map([...clips].filter(([id]) => retain?.has(id)));
+        return next.size === clips.size ? clips : next;
+      });
+      if (!retain && typeof BroadcastChannel !== "undefined") {
+        const channel = new BroadcastChannel("paco-audio-" + initial.userId);
+        channel.postMessage("clear");
+        channel.close();
+      }
+    },
+    [initial.userId],
+  );
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("paco-audio-" + initial.userId);
+    channel.onmessage = () => {
+      setSessionClips(new Map());
+      window.dispatchEvent(new Event("paco-access-change"));
+    };
+    return () => channel.close();
+  }, [initial.userId]);
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    // Unmount the whole private tree, even during a stream. A sibling window
+    // may still be signing out, so do not reload it with the old cookie.
+    function hide() {
+      flushSync(() => {
+        setSessionClips(new Map());
+        setLocked(true);
+      });
+    }
+    const expire = () => {
+      hide();
+      window.location.reload();
+    };
+    const close = listenForSignout(hide);
+    window.addEventListener(expiredEvent, expire);
+    return () => {
+      close();
+      window.removeEventListener(expiredEvent, expire);
+    };
+  }, []);
   const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
   // L’import peut réussir sur /bienvenue, avant que les réglages soient accessibles.
@@ -248,6 +319,8 @@ export function StudentProvider({
           signal: controller.signal,
           cache: "no-store",
         });
+        if (controller.signal.aborted) return;
+        checkSession(response);
         if (!response.ok) return;
         const { plan, rights, billing } = await response.json();
         if (!controller.signal.aborted && plan && rights && billing) {
@@ -307,6 +380,7 @@ export function StudentProvider({
       const { revision } = await response.json();
       if (firstDebrief(event, ref, current.data.lessons.length, data.lessons))
         setFirstLesson(ref);
+      if (!data.profile.ai) clearReplyAudio();
       set((c) => ({ ...c, revision, data }));
       return true;
     } catch {
@@ -345,13 +419,25 @@ export function StudentProvider({
       return false;
     }
   }
+  if (locked)
+    return (
+      <main className="student workspace stack">
+        <p role="status">
+          La session a changé. Vérifie ton compte pour continuer.
+        </p>
+        <a href="/app" className="primary">
+          Rouvrir mon espace
+        </a>
+      </main>
+    );
   return (
     <Context.Provider
       value={{
         ...current,
         firstLessonId,
-        replyAudio,
-        setReplyAudio,
+        sessionClips,
+        keepSessionClip,
+        clearReplyAudio,
         save,
         busy,
         attempt,
