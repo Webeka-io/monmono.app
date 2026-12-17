@@ -7,24 +7,31 @@ type Env = Record<string, string | undefined>;
 export const mockReply = (env: Env = process.env) =>
   voiceMode(env) === "mock" && env.PACO_REPLY_MOCK === "true";
 
-export function authorizedReply(userId: string, env: Env = process.env) {
-  if (mockReply(env)) return true;
+// Offline checks shared by the release script and the request handler.
+// The SQL reservation and the student's permissions are still required.
+export function replyRouteReady(env: Env = process.env) {
   const mode = voiceMode(env);
-  const test =
-    mode === "test" &&
-    (env.PACO_VOICE_TEST_USER_IDS ?? "")
-      .split(",")
-      .some((id) => !!id.trim() && id.trim() === userId);
   const caps = monthlyCaps(env);
   const settings = replySettings(env);
   return (
-    (mode === "live" || test) &&
+    (mode === "live" || mode === "test") &&
     env.PACO_VOICE_TRANSPORT === "direct" &&
     !!settings.monthly &&
     settings.verified &&
     !!caps.global &&
     !!caps.voice &&
     gatewayRoute("reply", env).ok
+  );
+}
+
+export function authorizedReply(userId: string, env: Env = process.env) {
+  if (mockReply(env)) return true;
+  if (!replyRouteReady(env)) return false;
+  return (
+    voiceMode(env) === "live" ||
+    (env.PACO_VOICE_TEST_USER_IDS ?? "")
+      .split(",")
+      .some((id) => !!id.trim() && id.trim() === userId)
   );
 }
 

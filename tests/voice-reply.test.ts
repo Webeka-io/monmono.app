@@ -13,6 +13,7 @@ import { gatewayPreviewEnv, gatewayEnv } from "./gateway-fixture";
 import { gatewayRoute } from "../lib/ai/gateway";
 import { priceSchema } from "../lib/ai/ledger-rates";
 import { authorizedVoice, realVoiceReady } from "../lib/vocal/policy";
+import { voiceReleaseReady } from "../lib/vocal/release";
 import agent from "../config/paco-vocal-v1.json";
 import { noSource, parked } from "../lib/ai/safety";
 
@@ -26,6 +27,69 @@ const preview = {
   PACO_REPLY_V4_TIMBRE_VERIFIED: "true",
   PACO_REPLY_MONTHLY_CENTS: "2",
 };
+
+test("Livraison · v4 et appels Flash se valident indépendamment, sans fournisseur", () => {
+  const live = {
+    ...preview,
+    APP_URL: "https://www.monmono.app",
+    NEXT_PUBLIC_SUPABASE_URL: "https://rnlcflixvukjyrkcpqof.supabase.co",
+    VERCEL_ENV: "production",
+    SUPABASE_ENV: "production",
+    PACO_GATEWAY_SCOPE: "monmono-live",
+    PACO_GATEWAY_ENV: "live",
+    PACO_VOICE_MODE: "live",
+    PACO_GATEWAY_VERIFIED_SPEECH: "false",
+    PACO_SPEECH_MODEL: undefined,
+    PACO_GATEWAY_VERIFIED_TRANSCRIPTION: "false",
+  };
+  assert.equal(voiceReleaseReady({}), true);
+  assert.equal(voiceReleaseReady(live), true);
+  assert.equal(authorizedReply("student", live), true);
+  assert.equal(authorizedVoice("student", live), false);
+  const unavailable = { ...live, PACO_GATEWAY_VERIFIED_REPLY_V4: "false" };
+  assert.equal(voiceReleaseReady(unavailable), false);
+  assert.equal(authorizedReply("student", unavailable), false);
+  assert.equal(
+    voiceReleaseReady({ ...unavailable, PACO_VOICE_MODE: "off" }),
+    true,
+  );
+  for (const change of [
+    { PACO_GATEWAY_PRIVATE_VOICE_ID: "another" },
+    { PACO_GATEWAY_VOICE_RIGHTS_VERIFIED: "false" },
+    { PACO_GATEWAY_BILLING_VERIFIED: "false" },
+    { PACO_GATEWAY_PRIVACY_VERIFIED: "false" },
+    { PACO_REPLY_V4_TIMBRE_VERIFIED: "false" },
+    { PACO_REPLY_MONTHLY_CENTS: "0" },
+    { PACO_VOICE_MONTHLY_BUDGET_CENTS: "0" },
+    { PACO_AI_GLOBAL_MONTHLY_CENTS: "0" },
+    { PACO_AI_MODE: "off" },
+    { PACO_VOICE_TRANSPORT: "off" },
+    { VERCEL_ENV: "preview" },
+  ]) {
+    assert.equal(voiceReleaseReady({ ...live, ...change }), false);
+    assert.equal(authorizedReply("student", { ...live, ...change }), false);
+  }
+  const both = {
+    ...live,
+    PACO_DATABASE_URL: "postgres://127.0.0.1:54322/test_fake",
+    PACO_GATEWAY_VERIFIED_SPEECH: "true",
+    PACO_SPEECH_MODEL: "elevenlabs/eleven-flash-v2.5",
+    PACO_GATEWAY_VERIFIED_TRANSCRIPTION: "true",
+  };
+  assert.equal(voiceReleaseReady(both), true);
+  assert.equal(
+    voiceReleaseReady({ ...both, PACO_REPLY_MONTHLY_CENTS: "0" }),
+    false,
+  );
+  assert.equal(
+    voiceReleaseReady({ ...both, PACO_GATEWAY_VERIFIED_CHAT: "false" }),
+    false,
+  );
+  const calls = { ...both, PACO_GATEWAY_VERIFIED_REPLY_V4: "false" };
+  assert.equal(voiceReleaseReady(calls), true);
+  assert.equal(authorizedReply("student", calls), false);
+  assert.equal(authorizedVoice("student", calls), true);
+});
 
 test("Vocaux · autorisations v4 indépendantes des appels et fermées par défaut", () => {
   assert.deepEqual(replySettings({}), {

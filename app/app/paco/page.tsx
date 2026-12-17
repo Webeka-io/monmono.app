@@ -13,6 +13,7 @@ import { useStudent } from "@/components/Student";
 import { CallButton } from "@/components/vocal/CallButton";
 import {
   PacoBalance,
+  aiReady,
   exhaustedMessage,
   quotaReached,
   refreshBalances,
@@ -591,8 +592,8 @@ function Conversation() {
     <div className={styles.optIn}>
       <p>
         Avec ton accord, Paco prépare des bilans modifiables et un objectif à
-        partir de tes prochains récits. Il conserve aussi les vocaux que tu
-        demandes pour les réécouter sur tes appareils.
+        partir de tes prochains récits. Si tu écoutes une réponse vocale, Paco
+        la garde pour que tu puisses la réécouter sur tes appareils.
       </p>
       <button
         className="link"
@@ -924,6 +925,13 @@ function Conversation() {
               transcription de ta voix utilise une dictée.
             </p>
           ) : null}
+          {!needsConsent && quotas?.replyAudio === false && (
+            <p>
+              Paco répond par écrit pour le moment.
+              {aiReady(quotas.transcribe) &&
+                " Tu peux toujours dicter tes messages."}
+            </p>
+          )}
           <label>
             <input
               type="checkbox"
@@ -936,13 +944,18 @@ function Conversation() {
             Réponses écrites uniquement
           </label>
           <small>
-            Ce choix efface les vocaux de Paco enregistrés et désactive les
-            appels. Tu peux toujours dicter tes messages si la transcription est
-            disponible. La transcription de Paco est gratuite. À la première
-            écoute, un vocal utilise ton solde de vocaux, sans décompter de
-            minute d’appel. La réécoute est gratuite. Les vocaux privés restent
-            liés à leur message. En mode session, ils disparaissent au
-            rechargement.
+            Activer cette option efface les vocaux de Paco enregistrés et
+            désactive les appels.
+            {quotas?.replyAudio !== false && (
+              <>
+                {" "}
+                Tu peux toujours dicter tes messages si la transcription est
+                disponible. Quand Paco propose un vocal, tu peux lire le texte
+                gratuitement. Seule la première écoute utilise ton solde de
+                vocaux, sans décompter de minute d’appel. En mode session,
+                l’audio disparaît au rechargement.
+              </>
+            )}
           </small>
           {!needsConsent && !journal.preferences.journal
             ? optIn

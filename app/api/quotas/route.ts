@@ -1,4 +1,5 @@
 import { replyBalance, replyConfigured } from "@/lib/voice-offer";
+import { authorizedReply, mockReply } from "@/lib/vocal/reply-access";
 import { quotasOffline } from "@/lib/billing/policy";
 import { availability } from "@/lib/ai/costs";
 import { quotaSummary } from "@/lib/access";
@@ -29,6 +30,10 @@ export function GET(req: Request) {
     summary.chat.configured = budget.text && !!gatewaySettings("chat");
     summary.analysis.configured = budget.text && !!gatewaySettings("analysis");
     summary.transcribe.configured = budget.audio && !!audioConfig();
-    return json({ ...summary, replies });
+    // Let the thread explain text-only service without reading private
+    // balances, reserving a voice credit or issuing a second status query.
+    const replyAudio =
+      mockReply() || (budget.reply === true && authorizedReply(userId));
+    return json({ ...summary, replyAudio, replies });
   });
 }
