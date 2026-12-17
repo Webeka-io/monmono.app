@@ -159,6 +159,7 @@ export function ExercisePlayer({
   const [result, setResult] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const replay = useRef(0);
   const { title, clip } = useMedia(result ? 1 : 0);
   const bike = x.id === "cycliste";
   const card = x.type === "card";
@@ -338,10 +339,30 @@ export function ExercisePlayer({
                 title="Revoir la scène"
                 onClick={() => {
                   const el = clip.current!;
-                  el.currentTime = 0;
-                  el.play().catch(() => {
+                  const attempt = ++replay.current;
+                  const manual = () => {
                     el.controls = true;
-                  });
+                  };
+                  el.currentTime = 0;
+                  el.play().then(() => {
+                    // WebKit can report "playing" after a seek yet never
+                    // advance from zero. Only retry a stalled, visible replay.
+                    window.setTimeout(() => {
+                      if (
+                        attempt !== replay.current ||
+                        clip.current !== el ||
+                        document.hidden ||
+                        el.paused ||
+                        el.seeking ||
+                        el.ended ||
+                        el.currentTime !== 0 ||
+                        el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
+                      )
+                        return;
+                      el.load();
+                      el.play().catch(manual);
+                    }, 1200);
+                  }, manual);
                 }}
               >
                 <RotateCcw />
