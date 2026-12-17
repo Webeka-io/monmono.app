@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createHash, randomUUID } from "node:crypto";
 import {
   quotaRules,
@@ -6,7 +7,7 @@ import {
   type QuotaSummary,
 } from "./billing/quotas";
 import type { Json } from "./database.types";
-import { admin, sessionClient } from "@/lib/server";
+import { admin, sessionClient, type VerifiedAccount } from "@/lib/server";
 import {
   AccessError,
   billingConfig,
@@ -31,8 +32,10 @@ export {
   type Plan,
 } from "./billing/policy";
 
-async function entitlement(userId: string) {
-  const db = await sessionClient();
+type Student = string | VerifiedAccount;
+async function entitlement(student: Student) {
+  const userId = typeof student === "string" ? student : student.userId;
+  const db = typeof student === "string" ? await sessionClient() : student.db;
   const common =
     "pilot,customer_id,subscription_id,status,current_period_end,cancel_at,cancel_at_period_end,stripe_mode,paid_from,paid_until,invoice_id" as const;
   const rights = db.from("entitlements");
@@ -59,6 +62,8 @@ async function entitlement(userId: string) {
       );
     if (data) return data;
   }
+  // A verified account already carries the authenticated client for this request.
+  if (typeof student !== "string") return null;
   // RLS also returns zero rows after an account switch. Never apply
   // someone else's lifetime allowance under a stale student identifier.
   const { data: session, error: authError } = await db.auth.getUser();
@@ -88,8 +93,14 @@ export async function planWithPeriod(userId: string) {
     paid: plan === "premium" ? row : null,
   };
 }
-export async function getPlan(userId: string): Promise<Plan> {
-  return planFor(await entitlement(userId));
+// Only share rights within one Server Component render. Voice and payment
+// checks outside that render still read a fresh entitlement.
+const featureAccess = cache(async function featureAccess(student: Student) {
+  const row = await entitlement(student);
+  return { row, plan: planFor(row) };
+});
+export async function getPlan(student: Student): Promise<Plan> {
+  return (await featureAccess(student)).plan;
 }
 export function publicMembership(config = billingConfig()): Membership {
   return {
@@ -109,9 +120,9 @@ export function publicMembership(config = billingConfig()): Membership {
   };
 }
 // A single snapshot controls both the feature set and the subscription UI.
-export async function studentAccess(userId: string) {
-  const row = await entitlement(userId);
-  const plan = planFor(row);
+export async function studentAccess(student: Student) {
+  const userId = typeof student === "string" ? student : student.userId;
+  const { row, plan } = await featureAccess(student);
   const billing = await membership(userId, row, plan);
   return { plan, billing };
 }
@@ -284,8 +295,11 @@ async function quotaAction(userId: string, input: Json) {
   return data;
 }
 
-export async function quotaSummary(userId: string): Promise<QuotaSummary> {
-  const plan = await getPlan(userId);
+export async function quotaSummary(
+  student: VerifiedAccount,
+): Promise<QuotaSummary> {
+  const { userId } = student;
+  const plan = await getPlan(student);
   const data = await quotaAction(userId, {
     ...quotaConfig(),
     action: "read",

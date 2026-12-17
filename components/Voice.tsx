@@ -440,6 +440,9 @@ function RecordVoice({
 }: Dictation & { userId: string }) {
   const exhausted =
     quotaReached(quotas?.transcribe) || quotas?.transcribe.configured !== true;
+  // No probing of an unavailable provider in the chat. The quota refresh
+  // enables the same capability request if dictation becomes available.
+  const skipLimits = !!chat && quotas?.transcribe.configured === false;
   const [limits, setLimits] = useState<AudioLimits | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -466,8 +469,8 @@ function RecordVoice({
   }, [active, compact, error]);
 
   useEffect(() => {
+    if (skipLimits) return;
     const api = new AbortController();
-    controller.current = api;
     fetch("/api/transcribe", {
       headers: { "x-student": userId },
       signal: api.signal,
@@ -475,12 +478,19 @@ function RecordVoice({
     })
       .then(async (response) => {
         if (!response.ok) throw new Error();
-        setLimits(await response.json());
+        const next = await response.json();
+        if (!api.signal.aborted) setLimits(next);
       })
       .catch(() => {
         if (!api.signal.aborted && !compact)
           setError("Transcription indisponible. Tu peux écrire ton récit.");
       });
+    return () => api.abort();
+  }, [userId, compact, reload, skipLimits]);
+
+  useEffect(() => {
+    const api = new AbortController();
+    controller.current = api;
     const cancel = () => {
       if (asking.current) finish();
       transcription.current?.abort();

@@ -1,6 +1,6 @@
 import { authorizedVoice } from "./vocal/policy";
 import { readJson } from "./ai/request";
-import { admin, identity, readData, sameOrigin } from "./server";
+import { admin, identity, renderProfile, sameOrigin } from "./server";
 import { studentAccess, permissions } from "./access";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
@@ -13,9 +13,10 @@ export async function post<T extends z.ZodType>(
   req: Request,
   schema: T,
   max = 16384,
+  options?: { reportAuthOutage: boolean },
 ) {
   if (!sameOrigin(req)) return null;
-  const me = await identity();
+  const me = await identity(options?.reportAuthOutage);
   if (!me || req.headers.get("x-student") !== me.userId) return null;
   if (
     !req.headers.get("content-type")?.startsWith("application/json") ||
@@ -49,17 +50,29 @@ export async function bootstrap(welcome = false) {
     );
   }
   const { userId, db, email } = me;
-  const { data, revision } = await readData(userId, db);
+  // Observe both speculative reads immediately. A failure must neither
+  // override the profile redirect nor leave an unhandled rejection.
+  const profile = renderProfile(userId, db);
+  const rest = Promise.allSettled([
+    studentAccess(me),
+    // Only exerciseFor needs the last attempt. /app/suivi pages the rest.
+    db
+      .from("exercise_attempts")
+      .select("id,exercise_id,version,choice,correct,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1),
+  ]);
+  const { data, revision } = await profile;
   if (data.profile.ready === welcome) redirect(welcome ? "/app" : "/bienvenue");
-  const { plan, billing } = await studentAccess(userId);
+  const [access, history] = await rest;
+  if (access.status === "rejected") throw access.reason;
+  const { plan, billing } = access.value;
   const rights = permissions(plan);
-  const { data: attempts, error } = await db
-    .from("exercise_attempts")
-    .select("id,exercise_id,version,choice,correct,created_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(rights.fullHistory ? 1000 : 1);
-  if (error) throw Error("ATTEMPTS_READ");
+  if (history.status === "rejected" || history.value.error)
+    throw Error("ATTEMPTS_READ");
+  const attempts = history.value.data;
   let interactive = process.env.SUPABASE_ENV === "production" && rights.exam;
   let previewFiles: string[] | undefined;
   if (

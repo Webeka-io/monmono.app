@@ -57,7 +57,7 @@ const examSource = {
   verifiedAt: "2026-12-16",
 };
 
-export const exercises: Exercise[] = [
+export const publicExercises: Exercise[] = [
   {
     ...base,
     id: "cycliste",
@@ -113,6 +113,10 @@ export const exercises: Exercise[] = [
       "En France, en 2026, il faut aussi éviter toute erreur éliminatoire à l’épreuve pratique du permis B. Par exemple, si tu ne marques pas l’arrêt à un stop, même 22 points ne suffisent pas.",
     source: examSource,
   },
+];
+
+export const exercises: Exercise[] = [
+  ...publicExercises,
   // Exercices de réflexion originaux. Aucune valeur réglementaire ni barème officiel.
   {
     ...base,

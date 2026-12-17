@@ -39,7 +39,7 @@ export async function GET(req: Request) {
   return authorized(req, async (account) => {
     const messages = await recent(
       account,
-      (await getPlan(account.userId)) === "free" ? 6 : 30,
+      (await getPlan(account)) === "free" ? 6 : 30,
     );
     return json({
       conversationId: account.userId,
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
     const snapshot = await consent(account);
     if (!snapshot)
       return failure("Active les échanges avec Paco dans tes paramètres.", 403);
-    const plan = await getPlan(account.userId);
+    const plan = await getPlan(account);
     const prior = await lookup(account, id, text);
     if (prior?.status === "complete") {
       // Replaying an old UUID must not extend the authorised history.

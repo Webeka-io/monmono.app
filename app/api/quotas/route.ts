@@ -8,13 +8,14 @@ import { authorized, json, failure } from "@/lib/ai/server";
 
 export const runtime = "nodejs";
 export function GET(req: Request) {
-  return authorized(req, async ({ userId }) => {
+  return authorized(req, async (account) => {
+    const { userId } = account;
     if (req.headers.get("x-student") !== userId || new URL(req.url).search)
       return failure("Vérifie ton compte.", 403);
     if (quotasOffline()) return json({ available: false });
     const includeReplies = req.headers.get("x-paco-replies") === "1";
     const [summary, budget, replies] = await Promise.all([
-      quotaSummary(userId),
+      quotaSummary(account),
       availability(),
       includeReplies
         ? Promise.all([

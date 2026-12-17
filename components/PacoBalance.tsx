@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { ReplyBalance } from "@/lib/reply-types";
+import { useNavigationReads } from "./NavigationReads";
 import { parisTime } from "@/lib/billing/presentation";
 import {
   quotaVersion,
@@ -32,6 +33,7 @@ export function usePacoQuotas(
   enabled = true,
   includeReplies = false,
 ): Snapshot {
+  const reads = useNavigationReads();
   const [record, setRecord] = useState<{
     student: string;
     balances: Snapshot;
@@ -48,15 +50,20 @@ export function usePacoQuotas(
       pending = new AbortController();
       const signal = AbortSignal.any([pending.signal, lifecycle.signal]);
       try {
-        const res = await fetch("/api/quotas", {
-          cache: "no-store",
-          redirect: "error",
-          headers: {
-            "x-student": student,
-            ...(includeReplies && { "x-paco-replies": "1" }),
-          },
-          signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
-        });
+        const res =
+          // A navigation read never includes the private reply balance.
+          (includeReplies
+            ? undefined
+            : await reads?.take("/api/quotas", student)) ??
+          (await fetch("/api/quotas", {
+            cache: "no-store",
+            redirect: "error",
+            headers: {
+              "x-student": student,
+              ...(includeReplies && { "x-paco-replies": "1" }),
+            },
+            signal: AbortSignal.any([signal, AbortSignal.timeout(8000)]),
+          }));
         if (!res.ok) throw Error();
         const balances: Balances = await res.json();
         if (
@@ -95,7 +102,7 @@ export function usePacoQuotas(
       lifecycle.abort();
       window.clearTimeout(timer);
     };
-  }, [student, enabled, includeReplies]);
+  }, [student, enabled, includeReplies, reads]);
   return record?.student === student && enabled ? record.balances : undefined;
 }
 

@@ -2,10 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import Image from "next/image";
-import { Install } from "./Install";
+import dynamic from "next/dynamic";
 import { type Exercise, skills } from "@/lib/catalog";
 import { guestKey, guestLifetime } from "@/lib/guest";
 import { type Answer } from "@/lib/model";
+// Keep both video launchers in the first bundle for mobile gesture policies.
+// Only a successful guest may need the install instructions.
+const Install = dynamic(() => import("./Install").then((m) => m.Install));
+
 function useMedia(revision: number, film = false) {
   const title = useRef<HTMLHeadingElement>(null);
   const clip = useRef<HTMLVideoElement>(null);
@@ -155,6 +159,7 @@ export function ExercisePlayer({
   const [result, setResult] = useState<Answer | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const replay = useRef(0);
   const { title, clip } = useMedia(result ? 1 : 0);
   const bike = x.id === "cycliste";
   const card = x.type === "card";
@@ -197,7 +202,8 @@ export function ExercisePlayer({
         guestKey,
         JSON.stringify({ ...result, expires: Date.now() + guestLifetime }),
       );
-      location.assign(connected ? "/app" : "/inscription");
+      // Leave the advertising SDK document before opening the private space.
+      location.assign(new URL("/api/session?result=1", location.origin));
     } catch {
       setError(
         "Le stockage du navigateur est bloqué. Autorise-le pour conserver ton résultat.",
@@ -222,7 +228,7 @@ export function ExercisePlayer({
         <>
           <div className={"result " + (correct ? "" : "missed")}>
             <Image
-              unoptimized
+              sizes="160px"
               width={120}
               height={140}
               alt=""
@@ -260,7 +266,7 @@ export function ExercisePlayer({
               </button>
             )}
           </div>
-          {correct && !onAnswer && !connected && <Install guest />}
+          {correct && !onAnswer && connected === false && <Install guest />}
           {onAnswer && (
             <p role="status">
               {saving ? (
@@ -333,10 +339,30 @@ export function ExercisePlayer({
                 title="Revoir la scène"
                 onClick={() => {
                   const el = clip.current!;
-                  el.currentTime = 0;
-                  el.play().catch(() => {
+                  const attempt = ++replay.current;
+                  const manual = () => {
                     el.controls = true;
-                  });
+                  };
+                  el.currentTime = 0;
+                  el.play().then(() => {
+                    // WebKit can report "playing" after a seek yet never
+                    // advance from zero. Only retry a stalled, visible replay.
+                    window.setTimeout(() => {
+                      if (
+                        attempt !== replay.current ||
+                        clip.current !== el ||
+                        document.hidden ||
+                        el.paused ||
+                        el.seeking ||
+                        el.ended ||
+                        el.currentTime !== 0 ||
+                        el.readyState < HTMLMediaElement.HAVE_FUTURE_DATA
+                      )
+                        return;
+                      el.load();
+                      el.play().catch(manual);
+                    }, 1200);
+                  }, manual);
                 }}
               >
                 <RotateCcw />

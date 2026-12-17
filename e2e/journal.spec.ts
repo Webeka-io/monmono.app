@@ -511,6 +511,7 @@ test("Écoute volontaire, pause, réécoute et repli texte après rechargement",
       });
       await writtenOnly.click();
       await expect(writtenOnly).toBeChecked();
+      await expect(writtenOnly).toBeEnabled();
       await page.keyboard.press("Escape");
       await expect(button("Enregistrer un vocal")).toBeVisible();
       await page.goto("/app/parametres");

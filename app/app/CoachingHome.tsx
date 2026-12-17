@@ -1,4 +1,5 @@
 "use client";
+import { use } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -9,6 +10,7 @@ import {
   Flag,
 } from "lucide-react";
 import { useStudent } from "@/components/Student";
+import { useNavigationReads } from "@/components/NavigationReads";
 import { useJournal } from "@/components/useJournal";
 import { lessonReminder } from "@/lib/v2/coaching";
 import { summary } from "@/lib/journal/presentation";
@@ -24,7 +26,9 @@ function concise(text: string) {
 }
 
 export default function CoachingHome() {
-  const { data, userId, rights } = useStudent();
+  const reads = useNavigationReads();
+  const { data, userId, rights, home } = useStudent();
+  const initialDay = home ? use(home) : undefined;
   const {
     days,
     activeGoal: goal,
@@ -32,7 +36,7 @@ export default function CoachingHome() {
     pending,
     loading,
     refresh,
-  } = useJournal(userId);
+  } = useJournal(userId, undefined, initialDay);
   const { nextLesson } = data.profile;
   const last = days[0];
   const entry = last && summary(last);
@@ -80,6 +84,8 @@ export default function CoachingHome() {
             </>
           )}
           <Link
+            prefetch={false}
+            onNavigate={() => reads?.navigate("/app/paco")}
             className="primary"
             href={
               goal
@@ -99,7 +105,12 @@ export default function CoachingHome() {
                 leçon
               </h2>
               <p>{goal.goal}</p>
-              <Link className="link" href="/app/progression?tab=objectifs">
+              <Link
+                prefetch={false}
+                onNavigate={() => reads?.navigate("/app/progression")}
+                className="link"
+                href="/app/progression?tab=objectifs"
+              >
                 Voir mes objectifs <ChevronRight size={17} aria-hidden />
               </Link>
             </section>
@@ -122,7 +133,11 @@ export default function CoachingHome() {
                 concise(last.facts[0].excerpt)}
             </p>
           </div>
-          <Link className="link" href={`/app/progression?date=${last.date}`}>
+          <Link
+            prefetch={false}
+            className="link"
+            href={`/app/progression?date=${last.date}`}
+          >
             Voir mon bilan <ChevronRight size={17} aria-hidden />
           </Link>
         </section>
@@ -139,7 +154,7 @@ export default function CoachingHome() {
             </h2>
             <p>{concise(lesson.success || lesson.difficulty || lesson.work)}</p>
           </div>
-          <Link className="link" href="/app/parametres#lecons">
+          <Link prefetch={false} className="link" href="/app/parametres#lecons">
             Voir mes leçons <ChevronRight size={17} aria-hidden />
           </Link>
         </section>

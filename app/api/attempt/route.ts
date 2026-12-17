@@ -2,12 +2,54 @@ import { guestLifetime } from "@/lib/guest";
 import { offerReminders } from "@/lib/push/preferences";
 import { z } from "zod";
 import { post, record, reply } from "@/lib/student-server";
-import { admin, readData } from "@/lib/server";
+import { admin, identity, readData } from "@/lib/server";
 import { attemptSchema, today } from "@/lib/model";
 import { priority } from "@/lib/coach";
 import { exercises } from "@/lib/catalog";
 import { available } from "@/lib/practice";
 import { getPlan, reserveUsage, AccessError, permissions } from "@/lib/access";
+
+const cursor = z.union([
+  z.strictObject({ before: z.iso.datetime({ offset: true }), id: z.uuid() }),
+  z.strictObject({}),
+]);
+
+// The shared layout only supplies the most recent attempt. Older answers
+// require fresh rights on every page, even when a subscription just expired.
+export async function GET(req: Request) {
+  try {
+    const me = await identity();
+    if (!me || req.headers.get("x-student") !== me.userId)
+      return reply({}, 403);
+    const parsed = cursor.safeParse(
+      Object.fromEntries(new URL(req.url).searchParams),
+    );
+    if (!parsed.success) return reply({}, 400);
+    if (!permissions(await getPlan(me)).fullHistory) return reply({}, 403);
+    const query = me.db
+      .from("exercise_attempts")
+      .select("id,exercise_id,version,choice,correct,created_at", {
+        count: "exact",
+      })
+      .eq("user_id", me.userId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1000);
+    if ("before" in parsed.data) {
+      // Only a validated ISO date and UUID are interpolated into PostgREST.
+      const { before, id } = parsed.data;
+      query.or(
+        `created_at.lt.${before},and(created_at.eq.${before},id.lt.${id})`,
+      );
+    }
+    const { data, error, count } = await query;
+    if (error || count === null) return reply({}, 503);
+    return reply({ rows: data, more: count > data.length });
+  } catch {
+    return reply({}, 503);
+  }
+}
+
 export async function POST(req: Request) {
   const me = await post(
     req,
@@ -22,7 +64,7 @@ export async function POST(req: Request) {
   )
     return reply({}, 410);
   const { data } = await readData(userId, db);
-  const plan = await getPlan(userId);
+  const plan = await getPlan(me);
   const x = exercises.find(
     (x) => x.id === body.exercise_id && x.version === body.version,
   );
@@ -37,6 +79,7 @@ export async function POST(req: Request) {
     .select("*")
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .limit(1);
   const recommended =
     data.profile.ready &&

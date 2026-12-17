@@ -3,7 +3,8 @@
 import { Dictate } from "@/components/Dictate";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { refreshJournalTabs, useJournal } from "@/components/useJournal";
+import { useNavigationReads } from "@/components/NavigationReads";
+import { useJournal } from "@/components/useJournal";
 import { summary } from "@/lib/journal/presentation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, EllipsisVertical, Mic, Send, Smile, X } from "lucide-react";
@@ -66,6 +67,7 @@ function Conversation() {
   const day = search.get("date") || "";
   const date =
     intent === "revoir" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : undefined;
+  const reads = useNavigationReads();
   const journal = useJournal(userId, date);
   const [changing, setChanging] = useState(false);
   const [voices, setVoices] = useState<ReplyVoices>({});
@@ -167,11 +169,15 @@ function Conversation() {
       if (sending.current) return;
       const version = ++historyVersion.current;
       try {
-        const response = await fetch("/api/chat", {
-          headers: { "x-student": userId },
-          signal,
-          cache: "no-store",
-        });
+        const queued = await reads?.take("/api/chat", userId);
+        if (signal.aborted || version !== historyVersion.current) return;
+        const response =
+          queued ??
+          (await fetch("/api/chat", {
+            headers: { "x-student": userId },
+            signal,
+            cache: "no-store",
+          }));
         if (signal.aborted || version !== historyVersion.current) return;
         if (!response.ok) {
           checkSession(response);
@@ -251,7 +257,7 @@ function Conversation() {
       request.abort();
       sending.current?.abort();
     };
-  }, [userId, clearReplyAudio]);
+  }, [userId, clearReplyAudio, reads]);
 
   // Keep the thread in place when the student scrolls back during a reply.
   useLayoutEffect(() => {
@@ -526,7 +532,7 @@ function Conversation() {
       sending.current = null;
       if (!controller.signal.aborted) {
         journal.refresh();
-        refreshJournalTabs(userId);
+        journal.notifyOthers();
       }
       refreshBalances();
       setPending(false);

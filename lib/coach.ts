@@ -764,7 +764,10 @@ export function theoryHistory(attempts: Attempt[]) {
   const first = { correct: 0, total: 0 };
   const retries = { correct: 0, total: 0 };
   const rows = [...attempts]
-    .sort((a, b) => a.created_at.localeCompare(b.created_at))
+    .sort(
+      (a, b) =>
+        a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+    )
     .map((attempt) => {
       const key = attempt.exercise_id + ":" + attempt.version;
       const initial = !seen.has(key);

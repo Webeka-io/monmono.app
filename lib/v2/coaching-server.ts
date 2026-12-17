@@ -1,5 +1,5 @@
 import "server-only";
-import { identity, readData } from "../server";
+import { identity, renderProfile } from "../server";
 import { getPlan, permissions } from "../access";
 import { activeGoal, priority } from "../coach";
 import type { Data } from "../model";
@@ -25,11 +25,11 @@ export function recommendedActivity(
 
 async function studentPractice() {
   const me = await identity();
-  if (!me || !permissions(await getPlan(me.userId)).personalized) return null;
+  if (!me || !permissions(await getPlan(me)).personalized) return null;
   const [practice, days, { data }] = await Promise.all([
     readPractice(me.userId),
     getReviewDays(me.userId),
-    readData(me.userId, me.db),
+    renderProfile(me.userId, me.db),
   ]);
   const available = activities(data.profile.gearbox);
   const activeIds = new Set(available.map((a) => a.exerciceId));
