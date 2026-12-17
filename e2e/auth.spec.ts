@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { admin, mailLink, signup } from "./helpers";
+import { admin, localOrigin, mailLink, signup } from "./helpers";
 
 test("Confirmation, récupération Mailpit et refus d’une session supprimée", async ({
   page,
@@ -9,7 +9,7 @@ test("Confirmation, récupération Mailpit et refus d’une session supprimée",
   let deleted = false;
   try {
     const origin = new URL(page.url()).origin;
-    expect(origin).toBe("http://127.0.0.1:3000");
+    expect(origin).toBe(localOrigin);
     const headers = { origin };
     const student = await page.request.get("/api/export");
     expect(student.status()).toBe(200);
@@ -88,5 +88,31 @@ test("Retour autorisé, lien invalide et protection des changements de session",
       headers: { origin: "https://example.test" },
     });
     expect(response.status()).toBe(403);
+  }
+});
+
+test("L’exemple mène à l’inscription puis à Paco après confirmation et accueil", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Voir un exemple" }).first().click();
+  await expect(page).toHaveURL(/#exemple$/);
+  await page.getByRole("link", { name: "Commencer avec Paco" }).first().click();
+  const account = await signup(page, false, "paco");
+  try {
+    await expect(
+      page.getByRole("checkbox", { name: /Autoriser l’IA/ }),
+    ).not.toBeChecked();
+    await page.getByRole("button", { name: "Accéder à mon espace" }).click();
+    await expect(page).toHaveURL(/\/app\/paco$/);
+    const report = await (await page.request.get("/api/export")).json();
+    expect(report.profiles[0].data.profile).toMatchObject({
+      ready: true,
+      ai: false,
+    });
+    expect(report.profiles[0].data.lessons).toHaveLength(0);
+    expect(report.exercise_attempts).toHaveLength(0);
+  } finally {
+    await admin().auth.admin.deleteUser(account.userId);
   }
 });

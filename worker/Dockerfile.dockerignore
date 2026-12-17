@@ -4,6 +4,10 @@
 !pnpm-workspace.yaml
 !tsconfig.json
 !app/auth/config.ts
+!app/app/videos/selection.ts
+!lib/videos.ts
+!lib/journal/paths.ts
+!lib/v2/objectives.ts
 !lib/studio/*.ts
 !config/paco-vocal-v1.json
 !lib/ai/gateway.ts

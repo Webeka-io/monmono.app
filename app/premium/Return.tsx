@@ -180,7 +180,7 @@ export default function Return({
           {billing.subscribed && <Manage billing={billing} userId={userId} />}
           <Link
             className={abandoned && !billing.subscribed ? s.primary : undefined}
-            href={userId ? activity : "/#rubriques"}
+            href={userId ? activity : "/#exemple"}
             prefetch={false}
           >
             Reprendre mon activité

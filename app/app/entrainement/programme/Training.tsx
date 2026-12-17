@@ -2,14 +2,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getPlan, permissions } from "@/lib/access";
-import { identity, renderProfile } from "@/lib/server";
+import { renderProfile } from "@/lib/server";
+import { requireStudent } from "@/lib/student-server";
 import { getReviewDays, readPractice } from "@/lib/v2/store";
 
 export const base = "/app/entrainement";
 
 export async function training(exam = false) {
-  const me = await identity();
-  if (!me) redirect("/connexion");
+  const me = await requireStudent();
   const rights = permissions(await getPlan(me));
   if (!rights.personalized || (exam && !rights.exam))
     return { allowed: false } as const;

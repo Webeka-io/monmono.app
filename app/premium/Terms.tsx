@@ -58,7 +58,7 @@ export function Free({
   userId,
   activity,
 }: Pick<Details, "userId" | "activity">) {
-  const href = userId ? activity : "/#rubriques";
+  const href = userId ? activity : "/#exemple";
   return (
     <Link href={href} prefetch={false}>
       Continuer gratuitement

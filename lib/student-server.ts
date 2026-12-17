@@ -39,7 +39,9 @@ export async function record(
     .upsert({ user_id: userId, event, ref }, { ignoreDuplicates: true });
   if (error) console.error("METRIC_WRITE", error.code);
 }
-export async function bootstrap(welcome = false) {
+// Le layout et les pages d’entraînement peuvent être rendus en parallèle.
+// Les deux doivent conserver la même destination en cas de reconnexion.
+export async function requireStudent() {
   const me = await identity();
   if (!me) {
     const target = internalPath((await headers()).get("x-student-return"));
@@ -49,13 +51,18 @@ export async function bootstrap(welcome = false) {
         : "/connexion",
     );
   }
+  return me;
+}
+
+export async function bootstrap(welcome = false) {
+  const me = await requireStudent();
   const { userId, db, email } = me;
   // Observe both speculative reads immediately. A failure must neither
   // override the profile redirect nor leave an unhandled rejection.
   const profile = renderProfile(userId, db);
   const rest = Promise.allSettled([
     studentAccess(me),
-    // Only exerciseFor needs the last attempt. /app/suivi pages the rest.
+    // Only exerciseFor needs the last attempt. History pages the rest.
     db
       .from("exercise_attempts")
       .select("id,exercise_id,version,choice,correct,created_at")
@@ -65,7 +72,13 @@ export async function bootstrap(welcome = false) {
       .limit(1),
   ]);
   const { data, revision } = await profile;
-  if (data.profile.ready === welcome) redirect(welcome ? "/app" : "/bienvenue");
+  if (data.profile.ready === welcome) {
+    if (welcome) redirect("/app");
+    const target = internalPath((await headers()).get("x-student-return"));
+    redirect(
+      target === "/app/paco" ? "/bienvenue?next=%2Fapp%2Fpaco" : "/bienvenue",
+    );
+  }
   const [access, history] = await rest;
   if (access.status === "rejected") throw access.reason;
   const { plan, billing } = access.value;

@@ -50,9 +50,27 @@ for (const width of [320, 390, 1366]) {
       }
 
       await visit("/premium");
+      const comparison = page.locator("#comparatif");
+      await expect(comparison.getByRole("rowheader").first()).toHaveText(
+        "Bilan manuel et objectif de séance",
+      );
+      await expect(
+        comparison.getByRole("row", { name: /Messages vocaux/ }),
+      ).toBeVisible();
+      await expect(
+        comparison.getByRole("row", { name: /Appels en direct/ }),
+      ).toBeVisible();
+      await expect(comparison).toContainText(
+        "Seuls les appels en direct consomment des minutes.",
+      );
       for (const path of ["/cgv", "/assistance", "/retractation"]) {
         await expect(visibleLink(path)).toBeVisible();
       }
+
+      await visit("/premium?billing=cancelled");
+      await expect(
+        page.getByRole("link", { name: "Reprendre mon activité" }),
+      ).toHaveAttribute("href", "/#exemple");
 
       await visit("/cgv");
       for (const amount of ["9,99", "24,99", "39,99"]) {

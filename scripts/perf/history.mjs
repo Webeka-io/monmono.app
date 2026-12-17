@@ -77,14 +77,13 @@ async function test() {
     console.log("home no history or journal request");
     stage = "first 1000";
     await page.goto("/app/suivi");
-    const history = page
-      .locator("section")
-      .filter({
-        has: page.getByRole("heading", {
-          name: "Résultats des défis",
-          exact: true,
-        }),
-      });
+    await expect(page.locator("#suivi")).toHaveJSProperty("open", true);
+    const history = page.locator("#suivi section").filter({
+      has: page.getByRole("heading", {
+        name: "Résultats des défis",
+        exact: true,
+      }),
+    });
     const details = history.locator("details");
     const more = history.getByRole("button", {
       name: "Voir les résultats précédents",
@@ -138,7 +137,9 @@ async function test() {
     await context.addCookies(sessions.heavy.cookies);
     requests.length = 0;
     await page.goto("/app");
-    const card = page.locator('main a[href^="/app/progression?date="]');
+    const card = page.locator(
+      'main a[href^="/app/progression?tab=progression&date="]',
+    );
     await expect(card).toBeVisible();
     await page.waitForTimeout(500);
     assert.ok(
@@ -148,6 +149,10 @@ async function test() {
     );
     stage = "edit bilan";
     await nav.getByRole("link", { name: "Progression", exact: true }).click();
+    await expect(
+      page.getByRole("heading", { name: "Mes objectifs" }),
+    ).toBeVisible();
+    await page.locator('a[href="/app/progression?tab=progression"]').click();
     const entry = page.locator('details[open][id^="bilan-"]').first();
     await entry.getByText("Origine et corrections").click();
     await entry.getByRole("button", { name: "Corriger" }).click();

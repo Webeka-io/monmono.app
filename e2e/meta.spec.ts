@@ -206,7 +206,7 @@ for (const width of [390, 1280]) {
       await expect(region).toHaveCSS("position", "fixed");
       const bounds = await region.boundingBox();
       expect(844 - bounds!.y - bounds!.height).toBeLessThan(32);
-      for (const label of ["Relever un défi", "Voir la vidéo"]) {
+      for (const label of ["Commencer avec Paco", "Voir un exemple"]) {
         const cta = page.getByText(label, { exact: true }).first();
         await expect(cta).toBeInViewport();
         await cta.click({ trial: true });
@@ -336,7 +336,7 @@ test("Pixel · fermer le bandeau ne vaut pas accord", async ({
   await meta.untouched();
 });
 
-test("Pixel · accord, vidéo, défi, correction, ancre, rechargement et retrait", async ({
+test("Pixel · accord, exemple, suivi, ancre, rechargement et retrait", async ({
   page,
   context,
 }) => {
@@ -356,15 +356,12 @@ test("Pixel · accord, vidéo, défi, correction, ancre, rechargement et retrait
     page: site + "/",
     referrer: "",
   });
-  await page.getByRole("button", { name: "Voir la vidéo" }).click();
-  await expect(page.locator("dialog[open] video")).toBeVisible();
+  await page.getByRole("link", { name: "Voir un exemple" }).click();
+  await expect(page.locator("#rubriques")).toBeInViewport();
   await page.setViewportSize({ width: 844, height: 390 });
-  await page.keyboard.press("Escape");
-  await page.getByText("Relever un défi", { exact: true }).click();
-  const challenge = page.locator("dialog[open]");
-  await challenge.getByText("Je laisse passer le cycliste").click();
-  await expect(challenge.getByText("Bien joué")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Objectifs" }).click();
+  await expect(page.getByText(/Retrouver mon repère/)).toBeVisible();
+  await page.getByRole("button", { name: "Progression" }).click();
   await page.locator("summary").first().click();
   await page.evaluate(() => {
     location.hash = "faq";
@@ -651,24 +648,40 @@ for (const [label, options] of [
       waitUntil: "networkidle",
     });
     await expect(
-      page.getByText("Relever un défi", { exact: true }),
+      page.getByRole("link", { name: "Voir un exemple" }),
     ).toBeVisible();
     await noSdk(page);
     await meta.untouched();
   });
 }
 
-test("Pixel · bloqueur respecté, défi disponible", async ({
+test("Pixel · bloqueur respecté, exemple disponible", async ({
   context,
   page,
 }) => {
   const meta = await isolate(context, { choice: "accepted", blocked: true });
   await go(page);
-  await page.getByText("Relever un défi", { exact: true }).click();
-  await expect(page.locator("dialog[open]")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Voir un exemple" }).click();
+  await expect(page.locator("#rubriques")).toBeInViewport();
   expect(meta.loads()).toBe(1);
   await meta.count(0);
+});
+
+test("Pixel · la démonstration et le début d’inscription ne valident aucune conversion", async ({
+  context,
+  page,
+}) => {
+  const meta = await isolate(context, { choice: "accepted" });
+  await go(page);
+  await meta.count(1);
+  await page.getByRole("link", { name: "Voir un exemple" }).click();
+  await page.getByRole("link", { name: "Commencer avec Paco" }).first().click();
+  await expect(page).toHaveURL(site + "/inscription?next=%2Fapp%2Fpaco");
+  await noSdk(page);
+  await meta.count(1);
+  expect(JSON.stringify(meta.calls)).not.toMatch(
+    /Inès|repère|créneau|CompleteRegistration|InitiateCheckout|Subscribe/,
+  );
 });
 
 test.describe("Public sans JavaScript", () => {
@@ -677,7 +690,7 @@ test.describe("Public sans JavaScript", () => {
     const meta = await isolate(context);
     await go(page);
     await expect(
-      page.getByText("Relever un défi", { exact: true }),
+      page.getByRole("link", { name: "Voir un exemple" }),
     ).toBeAttached();
     await meta.untouched();
   });

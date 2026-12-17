@@ -211,16 +211,20 @@ export function StudentProvider({
     // popstate is an actual history traversal, unlike a link preview.
     // Dated journal entries have their own query and must fetch it directly.
     const traverse = () => {
-      if (location.pathname === "/app/progression" && !location.search)
+      if (
+        location.pathname === "/app/progression" &&
+        !new URLSearchParams(location.search).has("date")
+      )
         reads.navigate("/app/progression");
     };
     window.addEventListener("popstate", traverse);
     return () => window.removeEventListener("popstate", traverse);
   }, [path, reads, welcome]);
-  const onRoad = path === "/app/progression/route";
   const inChat = path === "/app/paco";
-  const standalone = onRoad || inChat;
-  const showPrompts = !standalone && path !== "/app/progression";
+  // Les anciens favoris peuvent monter brièvement le layout avant la
+  // redirection de Next. Ils ne doivent pas lancer la synchronisation push.
+  const showPrompts =
+    !inChat && !path.startsWith("/app/progression") && path !== "/app/suivi";
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
   // An initial document may include the latest day. Discard it on departure,
@@ -272,7 +276,7 @@ export function StudentProvider({
     };
   }, []);
   useEffect(() => {
-    if (welcome || onRoad) return;
+    if (welcome) return;
     const controller = new AbortController();
     let pending = false;
     let timer: number | undefined;
@@ -336,7 +340,7 @@ export function StudentProvider({
       window.removeEventListener("mm:check-session", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [welcome, onRoad, initial.userId, initial.billing.trialUntil, reads]);
+  }, [welcome, initial.userId, initial.billing.trialUntil, reads]);
   async function save(
     data: Data,
     event?: "debrief" | "preparation",
@@ -430,10 +434,10 @@ export function StudentProvider({
               </form>
             </div>
           ) : (
-            !onRoad && <Navigation path={path} />
+            <Navigation path={path} />
           )}
-          <main className={standalone ? undefined : layout}>
-            {!onRoad && error && (
+          <main className={inChat ? undefined : layout}>
+            {error && (
               <p className={inChat ? ui.chatAlert : "panel"} role="alert">
                 {error}
               </p>

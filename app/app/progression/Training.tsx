@@ -17,14 +17,14 @@ function openLesson(id: string) {
   if (details instanceof HTMLDetailsElement) details.open = true;
 }
 
-export function Objectives({ initial }: { initial: ProgressSummary }) {
+export function Training({ initial }: { initial: ProgressSummary }) {
   const { data, userId, rights } = useStudent();
   const summary =
     rights.fullHistory && userId === initial?.userId ? initial : null;
   return (
     <section className="stack panel">
       <h2>
-        <Target /> Mes objectifs
+        <Target aria-hidden /> Mes {objectives.length} repères de formation
       </h2>
       {!rights.fullHistory ? (
         <>

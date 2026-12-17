@@ -7,6 +7,7 @@ import { Client } from "pg";
 import { admin } from "./helpers";
 import { emptyData, today } from "../lib/model";
 import { emptyLesson } from "../lib/coach";
+import { suiviPath } from "../lib/journal/paths";
 import { simulateStripe } from "./stripe-provider";
 
 test("Premium · de la découverte épuisée au paiement simulé sans retour, puis résiliation et échéance", async ({
@@ -168,6 +169,9 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       });
     expect((await pay("premium_1m")).status()).toBe(401);
     await page.goto(origin + "/premium");
+    await expect(
+      page.getByRole("link", { name: "Continuer gratuitement" }),
+    ).toHaveAttribute("href", "/#exemple");
     for (const width of [320, 390, 768, 1280, 1440]) {
       await page.setViewportSize({ width, height: 880 });
       await expect(
@@ -218,6 +222,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       offer: true,
     });
     await page.goto(origin + "/app/suivi");
+    await expect(page).toHaveURL(origin + suiviPath);
     await page
       .getByRole("button", { name: /Voir mon historique complet/ })
       .click();
@@ -264,7 +269,7 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
     await page.goto(origin + "/premium?billing=cancelled");
     await expect(
       page.getByRole("link", { name: "Reprendre mon activité" }),
-    ).toHaveAttribute("href", "/app/suivi");
+    ).toHaveAttribute("href", suiviPath);
     await page.goto(origin + "/premium?billing=returned");
     expect(await balance()).toMatchObject({ plan: "free", remaining: 0 });
     await page.goto("about:blank");
@@ -307,7 +312,10 @@ test("Premium · de la découverte épuisée au paiement simulé sans retour, pu
       page.getByRole("heading", { name: "Bienvenue dans Premium !" }),
     ).toBeVisible();
     await page.getByRole("link", { name: "Reprendre mon activité" }).click();
-    await expect(page).toHaveURL(origin + "/app/suivi");
+    await expect(page).toHaveURL(origin + suiviPath);
+    await expect(
+      page.getByRole("heading", { name: "Temps de conduite" }),
+    ).toBeVisible();
     await page.goto(origin + "/app/parametres#mon-abonnement");
     const sub = page.locator("#mon-abonnement");
     await expect(

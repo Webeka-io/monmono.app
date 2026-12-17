@@ -38,6 +38,14 @@ test("Accueil public, HTML et RSC identiques pour invité, A, B puis invité", a
     expect(destination.status()).toBe(303);
     expect(destination.headers()["cache-control"]).toMatch(/private.*no-store/);
     expect(destination.headers().location).toBe(id ? "/app" : "/inscription");
+    const start = await page.request.get("/api/session?start=paco", {
+      maxRedirects: 0,
+    });
+    expect(start.status()).toBe(303);
+    expect(start.headers()["cache-control"]).toMatch(/private.*no-store/);
+    expect(start.headers().location).toBe(
+      id ? "/app/paco" : "/inscription?next=%2Fapp%2Fpaco",
+    );
     const account = await page.request.get("/api/export");
     expect(account.headers()["cache-control"]).toMatch(/private.*no-store/);
     if (id) expect((await account.json()).userId === id).toBe(true);
@@ -75,7 +83,11 @@ test("Une réponse de session tardive ne bloque ni le défi ni son import", asyn
     });
     try {
       await page.goto("/", { waitUntil: "domcontentloaded" });
-      await page.getByRole("button", { name: "Relever un défi" }).click();
+      await expect(page.locator(".copy .primary")).toHaveAttribute(
+        "href",
+        "/api/session?start=paco",
+      );
+      await page.getByRole("link", { name: "Défis gratuits" }).click();
       await page.getByText("Je laisse passer le cycliste").click();
       await page.getByText("Garder mon résultat avec Paco").click();
       await expect(page).toHaveURL(localOrigin + "/app");
@@ -96,9 +108,17 @@ test.describe("Avant hydratation", () => {
     page,
   }) => {
     await page.goto("/");
+    await page.locator(".copy .primary").click();
+    await expect(page).toHaveURL(
+      localOrigin + "/inscription?next=%2Fapp%2Fpaco",
+    );
+    await page.goto("/");
     await page.locator(".login").click();
     await expect(page).toHaveURL(localOrigin + "/connexion");
     await withStudent(page, async () => {
+      await page.goto("/");
+      await page.locator(".copy .primary").click();
+      await expect(page).toHaveURL(localOrigin + "/app/paco");
       await page.goto("/");
       await page.locator(".login").click();
       await expect(page).toHaveURL(localOrigin + "/app");

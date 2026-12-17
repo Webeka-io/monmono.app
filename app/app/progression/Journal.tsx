@@ -1,12 +1,12 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, MessageCircle, Pencil, Trash2 } from "lucide-react";
 import { useStudent } from "@/components/Student";
 import { useJournal } from "@/components/useJournal";
 import type { Day, Fact } from "@/lib/journal/facts";
 import { summary } from "@/lib/journal/presentation";
-import { activeGoal } from "@/lib/coach";
+import { goalText, studentGoal } from "@/lib/journal/priority";
 import { objectiveLabel } from "@/lib/v2/objectives";
 import { practiceLabels } from "@/lib/v2/coaching";
 import { frenchDate, today } from "@/lib/model";
@@ -128,7 +128,7 @@ function Entry({
           )}
           {entry.next && (
             <div>
-              <dt>Prochaine leçon</dt>
+              <dt>Conseil de Paco</dt>
               <dd>{entry.next}</dd>
             </div>
           )}
@@ -252,7 +252,10 @@ function Entry({
 
 export default function Journal({ requested }: { requested?: string }) {
   const { userId, data, rights } = useStudent();
-  const date = requested && requested <= today() ? requested : undefined;
+  const date =
+    requested && requested >= "0001-01-01" && requested <= today()
+      ? requested
+      : undefined;
   const {
     days,
     preferences,
@@ -265,9 +268,14 @@ export default function Journal({ requested }: { requested?: string }) {
     refresh,
   } = useJournal(userId, date);
   const selected = days.find((day) => day.date === date) ?? days[0];
+  const older = selected !== days[0] && selected?.date === date;
+  useEffect(() => {
+    if (older && window.location.hash !== "#suivi")
+      document.getElementById("bilan-" + date)?.scrollIntoView();
+  }, [older, date]);
   const [message, announce] = useState("");
   const current = days[0] && summary(days[0], days.slice(1));
-  const confirmed = activeGoal(data);
+  const goal = studentGoal(data, days[0]);
   const oldLesson =
     rights.fullHistory && !current
       ? [...data.lessons].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
@@ -278,25 +286,14 @@ export default function Journal({ requested }: { requested?: string }) {
       fact.kind !== "feeling" &&
       fact.practice !== "unseen",
   );
-  const target = confirmed?.goal.trim().split(/(?<=[.!?])\s+/)[0];
-  const shortGoal =
-    target && target.length > 130
-      ? target.slice(0, 127).replace(/\s+\S*$/, "") + "…"
-      : target;
   const empty = !days.length && !error && !loading;
-  const status =
-    current && confirmed && confirmed.date >= days[0].date
-      ? (current.goal ? current.observation : current.status) +
-        " Prochain objectif · " +
-        shortGoal
-      : current?.status;
   return (
-    <div className={ui.journal}>
+    <>
       <section className={ui.status}>
         <h1>Où tu en es</h1>
         {current ? (
           <>
-            <p>{status}</p>
+            <p>{current.goal ? current.observation : current.status}</p>
             <small>D’après ce que tu as raconté à Paco</small>
           </>
         ) : loading ? (
@@ -310,19 +307,18 @@ export default function Journal({ requested }: { requested?: string }) {
               {oldFact.practice === "unknown"
                 ? "À préciser"
                 : practiceLabels[oldFact.practice]}
-              .{shortGoal && " Prochain objectif · " + shortGoal}
+              .
             </p>
             <small>Leçon validée par toi le {frenchDate(oldLesson.date)}</small>
           </>
-        ) : confirmed ? (
-          <>
-            <p>{shortGoal}</p>
-            <small>
-              Objectif validé par toi le {frenchDate(confirmed.date)}
-            </small>
-          </>
-        ) : (
+        ) : !goal ? (
           <p>Je n’ai pas encore assez d’informations sur ta conduite.</p>
+        ) : null}
+        {goal && !loading && !error && (
+          <p className={ui.next}>
+            <strong>Mon objectif</strong>
+            <span>{goalText(goal)}</span>
+          </p>
         )}
       </section>
       <section aria-labelledby="bilans">
@@ -386,6 +382,6 @@ export default function Journal({ requested }: { requested?: string }) {
           </button>
         )}
       </section>
-    </div>
+    </>
   );
 }

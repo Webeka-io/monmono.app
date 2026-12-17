@@ -36,7 +36,7 @@ for (const saveData of [true, false]) {
         await page.goto("/app");
         const paco = page.locator('nav a[href="/app/paco"]');
         await paco.focus();
-        await page.getByRole("link", { name: "Raconter ma leçon" }).waitFor();
+        await page.getByRole("link", { name: "Parler à Paco" }).waitFor();
         if (!saveData) await expect.poll(() => bundles.length).toBe(1);
         else {
           await page.waitForTimeout(700);
@@ -66,16 +66,30 @@ for (const saveData of [true, false]) {
         for (const action of reminders)
           expect(["read", "reconcile"]).toContain(action);
         expect(bundles).toHaveLength(1);
-        await page.locator('nav a[href="/app/progression"]').click();
-        await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
+        const goals = page.getByRole("heading", { name: "Mes objectifs" });
+        const journal = page.locator(
+          'a[href="/app/progression?tab=progression"]',
+        );
+        const openGoals = async () => {
+          await page.locator('nav a[href="/app/progression"]').click();
+          await expect(goals).toBeVisible();
+          await expect(
+            page.getByText(/Tu n’as pas encore d’objectif/),
+          ).toBeVisible();
+          await expect(journal).toBeVisible();
+        };
+        await openGoals();
         await page.goBack();
         await expect(field).toBeEditable();
-        await page.locator('nav a[href="/app/progression"]').click();
+        await openGoals();
+        await journal.click();
         await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
         await page.locator('nav a[href="/app"]').click();
+        // Both views offer “Parler à Paco”. Wait for the new history entry.
+        await expect(page).toHaveURL(localOrigin + "/app");
         await expect(
-          page.getByRole("link", { name: "Raconter ma leçon" }),
-        ).toBeVisible();
+          page.getByRole("link", { name: "Parler à Paco" }),
+        ).toHaveAttribute("href", "/app/paco");
         const previous = calls.length;
         await page.goBack();
         await expect(page.getByText(/Raconte ta première leçon/)).toBeVisible();
@@ -94,7 +108,7 @@ test("Un changement de compte dans un autre onglet invalide l’espace au retour
     await test.step(screen, async () => {
       await withStudent(page, async () => {
         await page.goto("/app");
-        const link = page.getByRole("link", { name: "Raconter ma leçon" });
+        const link = page.getByRole("link", { name: "Parler à Paco" });
         await expect(link).toBeVisible();
         // Le lien de l’accueil est rendu côté serveur. Exercer l’onglet déjà
         // interactif avant de simuler la déconnexion depuis l’autre onglet.
@@ -164,7 +178,7 @@ test.describe("Session de l’élève au premier affichage", () => {
           expected ? path + " " + response.status() : "appel inattendu",
         );
       });
-      const link = page.getByRole("link", { name: "Raconter ma leçon" });
+      const link = page.getByRole("link", { name: "Parler à Paco" });
       async function pause() {
         held++;
         await scripts.promise;
@@ -178,7 +192,7 @@ test.describe("Session de l’élève au premier affichage", () => {
           "**/app",
           async (route) => {
             const response = await route.fetch();
-            if ((await response.text()).includes("Raconter ma leçon"))
+            if ((await response.text()).includes("Parler à Paco"))
               await pause();
             await route.fulfill({ response });
           },

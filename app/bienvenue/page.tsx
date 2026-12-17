@@ -6,11 +6,13 @@ export default async function Page({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
-  const premium = (await searchParams).next === "/premium";
+  const { next } = await searchParams;
+  const destination =
+    next === "/premium" || next === "/app/paco" ? next : "/app";
   const initial = await bootstrap(true);
   return (
     <StudentProvider key={initial.userId} initial={initial} welcome>
-      <Welcome premium={premium} />
+      <Welcome destination={destination} />
     </StudentProvider>
   );
 }
