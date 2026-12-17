@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getPlan, permissions } from "@/lib/access";
-import { identity, readData } from "@/lib/server";
+import { identity, renderProfile } from "@/lib/server";
 import { getReviewDays, readPractice } from "@/lib/v2/store";
 
 export const base = "/app/entrainement";
@@ -10,10 +10,10 @@ export const base = "/app/entrainement";
 export async function training(exam = false) {
   const me = await identity();
   if (!me) redirect("/connexion");
-  const rights = permissions(await getPlan(me.userId));
+  const rights = permissions(await getPlan(me));
   if (!rights.personalized || (exam && !rights.exam))
     return { allowed: false } as const;
-  const { data } = await readData(me.userId, me.db);
+  const { data } = await renderProfile(me.userId, me.db);
   if (!data.profile.ready) redirect("/bienvenue");
   const practice = await Promise.all([
     readPractice(me.userId),

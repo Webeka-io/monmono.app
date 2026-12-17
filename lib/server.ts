@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { cookies, headers } from "next/headers";
@@ -81,7 +82,9 @@ export async function sessionClient(writable = false) {
   );
 }
 
-export async function identity() {
+// React only memoizes within a Server Component render. The page and its
+// layout share a verified session. Handlers still verify on every request.
+export const identity = cache(async function identity() {
   if (!configured()) return null;
   const db = await sessionClient();
   const {
@@ -89,8 +92,20 @@ export async function identity() {
     error,
   } = await db.auth.getUser();
   if (error || !user?.email || !user.email_confirmed_at) return null;
-  return { userId: user.id, db, email: user.email };
-}
+  return {
+    userId: user.id,
+    db,
+    email: user.email,
+    trialUser: {
+      email: user.email,
+      email_confirmed_at: user.email_confirmed_at,
+      created_at: user.created_at,
+      is_anonymous: user.is_anonymous,
+    },
+  };
+});
+
+export type VerifiedAccount = NonNullable<Awaited<ReturnType<typeof identity>>>;
 
 export async function readData(
   userId: string,
@@ -107,6 +122,10 @@ export async function readData(
   if (!result.success) throw new Error("PROFILE_FORMAT");
   return { data: result.data, revision: data.revision };
 }
+
+// Only readers in the same RSC tree use this. Consent and revision checks
+// around writes/streaming intentionally keep calling readData directly.
+export const renderProfile = cache(readData);
 
 // Never mutate the browser session while checking the password before deletion.
 export async function reauthenticate(

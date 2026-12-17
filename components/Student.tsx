@@ -7,6 +7,7 @@ import { ReminderProvider } from "./Reminders";
 import { StudentAnalytics } from "./WebAnalytics";
 import ui from "./Student.module.css";
 import { Brand } from "./Brand";
+import type { Day } from "@/lib/journal/facts";
 import type { bootstrap } from "@/lib/student-server";
 import {
   guestKey,
@@ -19,7 +20,12 @@ import { exercises } from "@/lib/catalog";
 import { firstDebrief } from "@/lib/billing/invites";
 type Current = Awaited<ReturnType<typeof bootstrap>>;
 type ReplyAudio = { id: string; clip: Blob } | null;
+type HomeJournal = {
+  days: Day[];
+  preferences: { journal: boolean; written_only: boolean };
+};
 type State = Current & {
+  home?: HomeJournal;
   firstLessonId?: string;
   replyAudio: ReplyAudio;
   setReplyAudio: React.Dispatch<React.SetStateAction<ReplyAudio>>;
@@ -162,11 +168,13 @@ function Invitation() {
 }
 export function StudentProvider({
   initial,
+  initialHome,
   children,
   welcome = false,
   analyticsEnabled = false,
 }: {
   initial: Current;
+  initialHome?: HomeJournal;
   children: React.ReactNode;
   welcome?: boolean;
   analyticsEnabled?: boolean;
@@ -178,6 +186,10 @@ export function StudentProvider({
   const showPrompts = !standalone && path !== "/app/progression";
   const layout = welcome ? "welcome stack" : "workspace stack";
   const [current, set] = useState(initial);
+  // An initial document may include the latest day. Discard it on departure,
+  // so back navigation cannot restore a day edited or deleted elsewhere.
+  const [home, setHome] = useState(initialHome);
+  if (home && path !== "/app") setHome(undefined);
   const [replyAudio, setReplyAudio] = useState<ReplyAudio>(null);
   const [firstLessonId, setFirstLesson] = useState<string>();
   const [offer, invite] = useState(false);
@@ -260,7 +272,6 @@ export function StudentProvider({
             plan,
             rights,
             billing,
-            attempts: rights.fullHistory ? c.attempts : c.attempts.slice(0, 1),
           }));
         }
       } catch {
@@ -335,10 +346,13 @@ export function StudentProvider({
       }
       set((c) => ({
         ...c,
-        attempts: [row, ...c.attempts.filter((x) => x.id !== row.id)].slice(
-          0,
-          c.rights.fullHistory ? 1000 : 1,
-        ),
+        attempts: [row, ...c.attempts]
+          .sort(
+            (a, b) =>
+              b.created_at.localeCompare(a.created_at) ||
+              b.id.localeCompare(a.id),
+          )
+          .slice(0, 1),
       }));
       return true;
     } catch {
@@ -349,6 +363,7 @@ export function StudentProvider({
     <Context.Provider
       value={{
         ...current,
+        home,
         firstLessonId,
         replyAudio,
         setReplyAudio,

@@ -1,15 +1,42 @@
+import { headers } from "next/headers";
+import { identity, renderProfile } from "@/lib/server";
+import { pending, preferences, readDays } from "@/lib/journal/server";
 import { bootstrap } from "@/lib/student-server";
 import { StudentProvider } from "@/components/Student";
+
+// The proxy sets this return hint on every /app/* path, never on /app.
+// It controls a read optimization only. The session, profile and RLS still
+// authorize the query. A pending job must run in /api/journal, never here.
+async function homeJournal() {
+  if ((await headers()).has("x-student-return")) return;
+  const me = await identity();
+  if (!me || !(await renderProfile(me.userId, me.db)).data.profile.ready)
+    return;
+  const [job, { journal, written_only }] = await Promise.all([
+    pending(me),
+    preferences(me),
+  ]);
+  if (job) return;
+  return {
+    days: journal ? await readDays(me, { limit: 1 }) : [],
+    preferences: { journal, written_only },
+  };
+}
+
 export default async function Layout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const initial = await bootstrap();
+  const [initial, home] = await Promise.all([
+    bootstrap(),
+    homeJournal().catch(() => undefined),
+  ]);
   return (
     <StudentProvider
       key={initial.userId}
       initial={initial}
+      initialHome={home}
       analyticsEnabled={
         process.env.VERCEL_ENV === "production" &&
         process.env.PILOT_ANALYTICS !== "false"

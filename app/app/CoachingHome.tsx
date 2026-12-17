@@ -19,8 +19,12 @@ function concise(text: string) {
 }
 
 export default function CoachingHome() {
-  const { data, userId, rights } = useStudent();
-  const { days, error, pending, loading, refresh } = useJournal(userId);
+  const { data, userId, rights, home } = useStudent();
+  const { days, error, pending, loading, refresh } = useJournal(
+    userId,
+    undefined,
+    home,
+  );
   const { nextLesson } = data.profile;
   const last = days[0];
   const entry = last && summary(last);
