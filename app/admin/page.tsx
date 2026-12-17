@@ -1,5 +1,9 @@
 import { redirect } from "next/navigation";
 import { authorize } from "@/lib/studio/admin";
+
+// Role checks and redirects must be evaluated for the current session.
+export const dynamic = "force-dynamic";
+
 export default async function AdminPage() {
   const member = await authorize().catch(() => null);
   if (!member) redirect("/admin/studio-paco");

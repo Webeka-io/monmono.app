@@ -5,6 +5,7 @@ import { authConfig } from "../app/auth/config";
 import { previewFingerprint } from "../lib/ai/preview";
 import { gatewayRoute } from "../lib/ai/gateway";
 import { checkCommerceRelease } from "../lib/billing/commerce-release";
+import { validStripeKey, validWebhookSecret } from "../lib/billing/policy";
 
 const env = process.env;
 const config = authConfig();
@@ -39,6 +40,19 @@ if (env.VERCEL_ENV === "preview") {
     "SCOPE",
   );
   const commerce = checkCommerceRelease(env);
+  if (!commerce && env.BILLING_LIVE_AUTHORIZED === "true") {
+    // Report the failing prerequisite only. Do not log inputs or errors
+    // from a payment provider. This release check never calls Stripe.
+    requireRelease(env.VERCEL === "1", "PLATFORM");
+    requireRelease(
+      validStripeKey("live", env.STRIPE_SECRET_KEY),
+      "STRIPE_API_CONFIGURATION",
+    );
+    requireRelease(
+      validWebhookSecret(env.STRIPE_WEBHOOK_SECRET),
+      "STRIPE_SIGNATURE_CONFIGURATION",
+    );
+  }
   requireRelease(commerce !== null, "COMMERCE");
   requireRelease(
     (env.PACO_AI_MODE === "off" ||

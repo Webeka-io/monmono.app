@@ -38,6 +38,18 @@ test("Livraison · paiement impossible en compatibilité ou en gestion, aucun pr
   assert.equal(checkCommerceRelease(management), "management");
   assert.equal(billingConfig(management)?.sales, false);
   assert.equal(
+    checkCommerceRelease({
+      ...management,
+      STRIPE_SECRET_KEY: env.STRIPE_SECRET_KEY + "\n",
+      STRIPE_WEBHOOK_SECRET: " " + env.STRIPE_WEBHOOK_SECRET + "\r\n",
+    }),
+    "management",
+  );
+  for (const field of ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"]) {
+    for (const bad of [fake("sk_test"), " ", env[field] + "\nx"])
+      assert.equal(checkCommerceRelease({ ...management, [field]: bad }), null);
+  }
+  assert.equal(
     checkCommerceRelease({ ...management, MONMONO_BILLING_SCHEMA: "20261216" }),
     null,
   );

@@ -117,6 +117,14 @@ export function quotasOffline() {
   return legacySchema() && process.env.PACO_TEXT_GRANT !== "true";
 }
 
+export function validStripeKey(mode: BillingConfig["mode"], key?: string) {
+  return new RegExp("^sk_" + mode + "_[a-zA-Z0-9]+$").test(key?.trim() ?? "");
+}
+
+export function validWebhookSecret(secret?: string) {
+  return /^whsec_[a-zA-Z0-9]+$/.test(secret?.trim() ?? "");
+}
+
 export function billingConfig(env: Env = process.env): BillingConfig | null {
   if (legacySchema(env)) return null;
   const mode = billingScope(env);
@@ -148,7 +156,7 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
       : !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:[0-9]+)?$/.test(origin))
   )
     return null;
-  const key = env.STRIPE_SECRET_KEY,
+  const key = env.STRIPE_SECRET_KEY?.trim(),
     price = env.STRIPE_PRICE_PREMIUM_1M || env.STRIPE_PRICE_ID,
     quarter = env.STRIPE_PRICE_PREMIUM_3M,
     half = env.STRIPE_PRICE_PREMIUM_6M,
@@ -156,7 +164,7 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
     portalConfigurationId = env.STRIPE_PORTAL_CONFIGURATION_ID || undefined,
     termsVersion = env.BILLING_CGV_VERSION || undefined,
     product = env.STRIPE_PRODUCT_ID,
-    secret = env.STRIPE_WEBHOOK_SECRET;
+    secret = env.STRIPE_WEBHOOK_SECRET?.trim();
   const pricePattern = /^price_[a-zA-Z0-9]+$/;
   const previousPrices = (env.STRIPE_PREVIOUS_PRICE_IDS ?? "")
     .split(",")
@@ -171,9 +179,9 @@ export function billingConfig(env: Env = process.env): BillingConfig | null {
     !known.every((id) => pricePattern.test(id!)) ||
     new Set(known).size !== known.length ||
     !key ||
-    !new RegExp("^sk_" + mode + "_[a-zA-Z0-9]+$").test(key) ||
+    !validStripeKey(mode, key) ||
     !secret ||
-    !/^whsec_[a-zA-Z0-9]+$/.test(secret) ||
+    !validWebhookSecret(secret) ||
     !price ||
     !pricePattern.test(price) ||
     !product ||
