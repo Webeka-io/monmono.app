@@ -133,6 +133,18 @@ async function check(engine: typeof chromium) {
     await page.getByText(/Tu observes/).waitFor();
     await button("Comparer ma réponse");
     await video.waitFor();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState), {
+        timeout: 45000,
+      })
+      .toBeGreaterThan(1);
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.pause();
+      v.currentTime = v.duration * 0.82;
+    });
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => !v.seeking))
+      .toBeTruthy();
     await snap("creneau");
     for (let i = 1; i <= 4; i++) {
       await page.goto("/app/entrainement/programme/C" + i + ".1");
