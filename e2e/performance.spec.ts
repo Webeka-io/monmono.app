@@ -125,3 +125,105 @@ test("Un changement de compte dans un autre onglet invalide l’espace au retour
     });
   }
 });
+
+test.describe("Session de l’élève au premier affichage", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("Déconnexion entre le HTML privé et l’hydratation, sans retour de focus", async ({
+    page,
+  }) => {
+    await withStudent(page, async (userId) => {
+      const scripts = Promise.withResolvers<void>();
+      let held = 0;
+      const checks: string[] = [];
+      page.on("response", (response) => {
+        const request = response.request();
+        if (request.method() !== "POST") return;
+        const path = new URL(response.url()).pathname;
+        if (path !== "/api/push" && path !== "/api/billing/status") return;
+        const body = request.postDataJSON();
+        const expected =
+          request.headers()["x-student"] === userId &&
+          (path === "/api/push"
+            ? ["read", "reconcile"].includes(body.action)
+            : body.local === true);
+        checks.push(
+          expected ? path + " " + response.status() : "appel inattendu",
+        );
+      });
+      await page.route(/\/_next\/static\/.*\.js(\?.*)?$/, async (route) => {
+        held++;
+        await scripts.promise;
+        await route.continue();
+      });
+      try {
+        await page.goto("/app", { waitUntil: "commit" });
+        const link = page.getByRole("link", { name: "Raconter ma leçon" });
+        await expect(link).toBeVisible();
+        await expect.poll(() => held).toBeGreaterThan(0);
+        const logout = await page.request.post("/auth/logout", {
+          headers: { origin: localOrigin },
+          maxRedirects: 0,
+        });
+        expect(logout.status()).toBe(303);
+        expect(checks).toEqual([]);
+        scripts.resolve();
+        await expect
+          .poll(() => checks)
+          .toEqual(["/api/push 403", "/api/billing/status 403"]);
+        await expect(page).toHaveURL(localOrigin + "/connexion");
+        await expect(link).toHaveCount(0);
+        await expect(
+          page.locator("nav[aria-label='Espace élève']"),
+        ).toHaveCount(0);
+      } finally {
+        scripts.resolve();
+        await page.unrouteAll({ behavior: "wait" });
+      }
+    });
+  });
+
+  test("Un refus des rappels suivi d’une panne Auth préserve la saisie Paco", async ({
+    page,
+  }) => {
+    await withStudent(page, async () => {
+      const status = Promise.withResolvers<void>();
+      let localCheck = false;
+      await page.route("**/api/push", (route) =>
+        route.fulfill({ status: 403, json: {} }),
+      );
+      await page.route("**/api/billing/status", async (route) => {
+        const request = route.request();
+        localCheck =
+          request.method() === "POST" && request.postDataJSON().local === true;
+        await status.promise;
+        await route.fulfill({ status: 503, json: {} });
+      });
+      try {
+        await page.goto("/app");
+        await expect.poll(() => localCheck).toBe(true);
+        await page.locator('nav a[href="/app/paco"]').click();
+        const draft = page.getByRole("textbox", {
+          name: "Message",
+          exact: true,
+        });
+        await draft.fill("Mon brouillon");
+        const response = page.waitForResponse(
+          localOrigin + "/api/billing/status",
+        );
+        status.resolve();
+        const unavailable = await response;
+        expect(unavailable.status()).toBe(503);
+        await unavailable.finished();
+        await expect(draft).toHaveValue("Mon brouillon");
+        await draft.press("End");
+        await draft.pressSequentially(" !");
+        await expect(draft).toHaveValue("Mon brouillon !");
+        await expect(page).toHaveURL(localOrigin + "/app/paco");
+      } finally {
+        status.resolve();
+        await page.unrouteAll({ behavior: "wait" });
+      }
+    });
+  });
+});
