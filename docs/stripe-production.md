@@ -158,7 +158,7 @@ BILLING_SUPPORT_URL=https://www.monmono.app/assistance
 BILLING_WITHDRAWAL_URL=https://www.monmono.app/retractation
 ```
 
-Le numéro de version identifie le texte en cours de validation. Toute nouvelle rédaction contractuelle demande une révision de `termsRevision` dans `lib/billing/commerce.ts`, la mise à jour de la variable et une nouvelle validation. Vérifie le texte complet avec le vendeur et conserve une copie datée de chaque version.
+Le numéro de version identifie le texte en cours de validation. Toute nouvelle rédaction contractuelle demande une révision de `termsRevision` dans `lib/billing/policy.ts`, la mise à jour de la variable et une nouvelle validation. Vérifie le texte complet avec le vendeur et conserve une copie datée de chaque version.
 
 Les neuf champs publics décrits dans `.env.example` renseignent l'identité et la forme du vendeur, son immatriculation, son adresse, la mention fiscale, le courriel et le téléphone du support, puis le nom, l'adresse et le site HTTPS du médiateur compétent. Renseigne exclusivement des coordonnées destinées à la publication. Le formulaire de rétractation reprend les coordonnées du vendeur. Vérifie le parcours en ligne et l'accusé de réception.
 
