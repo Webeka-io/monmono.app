@@ -1,12 +1,18 @@
 import { noSource, safeSentence, guard } from "../ai/safety";
-import { fold } from "../ai/stop";
+import { fold, parked } from "../ai/stop";
 import { today, type Data } from "../model";
 import type { GoalRecord, GoalChange } from "./goals";
 import type { Day } from "./facts";
 import { practiceDate } from "./dates";
+import { closingAction } from "./exercise";
 
 type Proposal = NonNullable<GoalChange["proposal"]>;
-type Plan = Proposal & { topic: RegExp; tip: string; question: string };
+type Plan = Proposal & {
+  topic: RegExp;
+  tip: string;
+  example: string;
+  question: string;
+};
 type Reply = { answer: string; change?: GoalChange };
 
 // Reviewed exercises for local coaching. The criterion is descriptive, never
@@ -17,6 +23,8 @@ const parking: Plan = {
   criterion:
     "Je dis à quel moment je tournerais avant que le moniteur me guide.",
   tip: "Au prochain créneau, propose à ton moniteur de te laisser annoncer le moment où tu tournerais. Explique ton repère avant qu’il te le donne.",
+  example:
+    "Pendant le créneau, demande une pause à ton moniteur. Montre-lui le repère que tu regardes et explique ce qui te ferait commencer à tourner.",
   question: "tu as pu annoncer ton repère sur le créneau ?",
 };
 const explain: Plan = {
@@ -24,6 +32,8 @@ const explain: Plan = {
   goal: "Expliquer en une phrase ce qui me permet de choisir mon repère.",
   criterion: "Pendant le créneau, je nomme un indice et j’explique mon choix.",
   tip: "Au prochain créneau, dis en une phrase ce que tu observes et pourquoi ça t’aide à décider. Parles-en avec ton moniteur.",
+  example:
+    "À l’arrêt pendant le créneau, décris à ton moniteur la position de ta voiture par rapport à celle qui est garée. Explique ce qui te fait hésiter.",
   question: "tu as pu expliquer ce qui t’a fait choisir ton repère ?",
 };
 const plans: Plan[] = [
@@ -35,6 +45,8 @@ const plans: Plan[] = [
     criterion:
       "Je cite un indice sur la trajectoire d’une voiture et j’explique mon choix.",
     tip: "En leçon, compare avec ton moniteur vos indices à l’entrée d’un giratoire. Explique ce qui, dans la trajectoire d’une voiture, te fait attendre ou t’engager.",
+    example:
+      "Après le giratoire, décris à ton moniteur la trajectoire de la voiture qui t’a fait hésiter. Demande-lui quel indice il avait remarqué.",
     question: "tu as pu expliquer ton choix à l’entrée du giratoire ?",
   },
   {
@@ -43,6 +55,8 @@ const plans: Plan[] = [
     criterion:
       "Je décris l’espace entre les véhicules et ce qui me fait hésiter ou décider.",
     tip: "À la prochaine leçon, compare tes observations avec celles du moniteur lors d’une insertion. Décris l’espace que tu repères et explique ton choix.",
+    example:
+      "Après une insertion en leçon, explique à ton moniteur si l’espace entre les voitures se réduisait ou s’agrandissait. Comparez ce qui vous a aidés à choisir le moment.",
     question:
       "tu as pu décrire l’espace que tu avais repéré pour ton insertion ?",
   },
@@ -52,6 +66,8 @@ const plans: Plan[] = [
     goal: "Avant un changement de direction, nommer avec mon moniteur la zone que je dois encore vérifier.",
     criterion: "À l’arrêt, je montre une zone invisible dans mes rétroviseurs.",
     tip: "Un rétroviseur ne montre qu’une partie de ce qui t’entoure. À l’arrêt avec ton moniteur, montre une zone qui reste invisible avant un changement de direction.",
+    example:
+      "Voiture à l’arrêt, demande à ton moniteur de se placer sur le côté. Décris ce que tu vois dans le rétroviseur et ce que tu découvres en tournant la tête.",
     question:
       "tu as pu montrer à ton moniteur une zone invisible dans tes rétroviseurs ?",
   },
@@ -61,6 +77,8 @@ const plans: Plan[] = [
     criterion:
       "Je nomme mon geste et ce que je sens dans la voiture au départ.",
     tip: "À la prochaine leçon, compare avec ton moniteur un départ au calme et un autre en circulation. Décris ton dernier geste avant que la voiture bouge.",
+    example:
+      "Après chaque démarrage en leçon, raconte à ton moniteur le moment où tu as senti la voiture bouger. Comparez le rythme de tes gestes.",
     question: "tu as pu décrire ton geste au démarrage ?",
   },
   {
@@ -68,6 +86,8 @@ const plans: Plan[] = [
     goal: "À l’approche d’un virage, expliquer mon choix d’allure au moniteur.",
     criterion: "Je nomme un indice de visibilité qui influence mon choix.",
     tip: "Pour anticiper, compare avec ton moniteur ce que vous voyez à l’approche d’un virage. Décris un indice qui influence ton choix d’allure.",
+    example:
+      "En leçon, compare avec ton moniteur un virage dégagé et un virage où la vue est masquée. Explique comment la visibilité influence ton choix d’allure.",
     question:
       "tu as pu expliquer ton choix d’allure à l’approche d’un virage ?",
   },
@@ -77,12 +97,38 @@ const plans: Plan[] = [
     criterion:
       "Je lui explique comment je vérifie que les commandes sont accessibles.",
     tip: "À l’arrêt, demande au moniteur de te montrer comment t’installer. Refais le réglage en lui expliquant comment tu vérifies que les commandes sont accessibles.",
+    example:
+      "Voiture à l’arrêt, montre à ton moniteur comment tu atteins les commandes une fois installé. Demande-lui de vérifier ta position avec toi.",
     question: "tu as pu montrer comment tu vérifies ton installation ?",
   },
 ];
 
 function planFor(text: string) {
   return plans.find((p) => p.topic.test(fold(text)));
+}
+
+const clarification =
+  /^(?:et )?(?:comment(?: ca| faire| je fais| je peux faire| ca marche| concretement| exactement)?|c'est[ -]a[ -]dire|(?:tu peux |peux-tu )?(?:preciser|expliquer|donner un exemple)|un exemple|plus precisement|concretement)(?: stp| s'il te plait)?$/;
+const basicExercise =
+  /^(?:salut |bonjour )?(?:paco )?(?:comment (?:preparer|travailler|reussir|m'entrainer a|faire)|(?:donne-moi |propose-moi |je voudrais )?un exercice (?:pour|sur)(?: travailler| preparer| reussir)?) (?:une? |l'|la |les? |des |mes |mon |ma |du )?(?:insertions?|creneaux?|giratoires?|ronds?[ -]points?|demarrages?|controles?)(?: en (?:boite )?(?:automatique|manuelle))?(?: stp| s'il te plait)?$/;
+
+// Only the last authorised reply selects a reviewed example. No history is
+// sent to a provider, and an explanation never records an attempt or a goal.
+function explainPrevious(previous: string, automatic: boolean): Reply {
+  const clarify = { answer: "Quel geste voudrais-tu que je t’explique ?" };
+  if (
+    !previous ||
+    previous.includes(parked) ||
+    previous.includes(noSource) ||
+    guard(previous) ||
+    !safeSentence(previous, automatic)
+  )
+    return clarify;
+  const words = fold(previous);
+  const matches = plans.filter((p) => p.topic.test(words));
+  if (matches.length !== 1) return clarify;
+  const [plan] = matches;
+  return { answer: previous === plan.example ? plan.tip : plan.example };
 }
 
 function exercise({ goal, criterion, tip }: Plan, lead = ""): Reply {
@@ -160,6 +206,10 @@ export function followUp(input: {
     )
   )
     return { answer: "Avec plaisir, à la prochaine !" };
+  const previous = recent.at(-1) ?? "";
+  if (!intent && clarification.test(simple)) {
+    return explainPrevious(previous, data.profile.gearbox !== "manual");
+  }
   if (unrelated.test(words) || intent === "revoir") return null;
   const topic = planFor(words);
   const current = active && planFor(active.goal);
@@ -173,7 +223,6 @@ export function followUp(input: {
     );
   const askLesson = active?.asked === "lesson";
   const asked = active?.asked === "trial";
-  const previous = recent.at(-1) ?? "";
   const trialQuestion =
     current?.question ?? "tu as pu essayer ton objectif en leçon ?";
   const answeringTrial = asked && previous.endsWith(trialQuestion);
@@ -384,10 +433,12 @@ export function followUp(input: {
     if (active?.origin === "student") delete reply.change;
     return reply;
   }
+  const asksExercise = basicExercise.test(simple);
   if (
-    (!local && !day) ||
+    (!local && !day && !asksExercise) ||
     !(
       result ||
+      asksExercise ||
       question ||
       intent === "commencer" ||
       day ||
@@ -421,17 +472,9 @@ export function closingExercise(
     !safeSentence(answer, automatic)
   )
     return;
-  const match = answer
-    .trim()
-    .match(
-      /(?:^|[.!]\s+)À la prochaine leçon, essaie (?:de |d[’'])([^.!?\n]{16,145})\.$/iu,
-    );
-  if (!match) return;
-  const action = match[1];
+  const action = closingAction(answer);
+  if (!action) return;
   if (
-    !/^(?:dire|montrer|décrire|expliquer|annoncer|nommer|repérer|comparer|identifier|indiquer|présenter|demander|vérifier)\b/u.test(
-      action,
-    ) ||
     /\b(?:je|tu|tes|ta|ton|toi|vous|votre|te|mes|ma|mon|nous|un autre objectif)\b|\p{Lu}|[\[\]<>@*#]/u.test(
       action,
     ) ||

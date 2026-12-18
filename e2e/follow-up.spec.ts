@@ -292,6 +292,58 @@ test("Objectif sans écoute, deux appareils, relecture privée et suivi réel en
       expect(denied.headers()["content-type"]).not.toContain("audio/");
     }
     expect((await count()).reduce((n, x) => n + x.replays, 0)).toBe(2);
+    // The second account has no subscription or pilot entitlement. Exercise
+    // the real chat, history window, voice decision and quota, with mock audio.
+    const free = await second.newPage();
+    await free.setViewportSize({ width: 390, height: 844 });
+    expect(
+      (
+        await second.request.post(origin + "/api/journal", {
+          headers: altHeaders,
+          data: { journal: true },
+        })
+      ).ok(),
+    ).toBe(true);
+    const balance = async () =>
+      (
+        await (
+          await second.request.get(origin + "/api/quotas", {
+            headers: { ...altHeaders, "x-paco-replies": "1" },
+          })
+        ).json()
+      ).replies;
+    expect(await balance()).toMatchObject({
+      tier: "free",
+      count: 0,
+      characters: 0,
+    });
+    await free.goto(origin + "/app/paco");
+    const draft = free.getByRole("textbox", { name: "Message", exact: true });
+    const play = free.getByRole("button", {
+      name: "Écouter Paco",
+      exact: true,
+    });
+    await draft.fill("Comment préparer une insertion ?");
+    await draft.press("Enter");
+    await expect(play).toHaveCount(1);
+    await draft.fill("Comment ?");
+    await draft.press("Enter");
+    await expect(play).toHaveCount(2);
+    await free.reload();
+    await expect(play).toHaveCount(2);
+    await free.getByText("Voir la transcription").last().click();
+    await expect(free.getByText(/Après une insertion.*espace/)).toBeVisible();
+    await expect(free.getByText(/fiche officielle|examen/)).toHaveCount(0);
+    expect(await balance()).toMatchObject({ count: 0, characters: 0 });
+    if (process.env.PACO_FOLLOW_SHOTS)
+      await free.screenshot({
+        path: process.env.PACO_FOLLOW_SHOTS + "/insertion-freemium.png",
+        animations: "disabled",
+        caret: "hide",
+      });
+    await play.last().click();
+    await expect.poll(async () => (await balance()).count).toBe(1);
+    await free.close();
     await login(second.request);
     expect((await post("journal", { written_only: true })).ok()).toBe(true);
     expect(

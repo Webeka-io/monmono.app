@@ -6,7 +6,9 @@ import { goalDecision, type GoalRecord } from "../lib/journal/goals";
 import { emptyData } from "../lib/model";
 import { parked } from "../lib/ai/stop";
 import { reconcile } from "../lib/journal/facts";
-import { speakable } from "../lib/vocal/reply-policy";
+import { coachingTurn, speakable } from "../lib/vocal/reply-policy";
+import { noSource } from "../lib/ai/safety";
+import { conciseExercise } from "../lib/journal/exercise";
 import { replyStream } from "../lib/ai/stream";
 
 const now = new Date("2026-12-19T23:30:00Z");
@@ -47,6 +49,109 @@ const goal: GoalRecord = {
   asked: null,
   missed: false,
 };
+
+const insertion =
+  "Lorsque tu prépares une insertion sur la voie rapide, observe l’espace qui sépare les voitures et comment il évolue. Un intervalle qui paraît confortable au début peut se réduire si la voiture qui suit se rapproche. À la prochaine leçon, essaie de décrire au moniteur le repère choisi pour décider du moment de l’insertion.";
+
+test("Conseil long · la formulation courte conserve toutes les phrases, le geste et la même transcription dans le flux", async () => {
+  assert.equal(insertion.length, 323);
+  assert.equal(speakable(insertion, true), false);
+  let saved = "";
+  const stream = replyStream({
+    source: (async function* () {
+      for (let i = 0; i < insertion.length; i += 7)
+        yield insertion.slice(i, i + 7);
+    })(),
+    signal: new AbortController().signal,
+    automatic: true,
+    usage: { commit: async () => {}, release: async () => {} },
+    interrupted: async () => assert.fail("interruption"),
+    complete: async (answer) => {
+      saved = answer;
+      return speakable(answer, true) ? "available" : undefined;
+    },
+  });
+  const frames = (await new Response(stream).text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(frames.pop(), { done: true, voice: "available" });
+  assert.equal(frames.map((f) => f.delta).join(""), saved);
+  assert.equal(saved.length, 300);
+  assert.equal(
+    saved.replace(
+      "En leçon, décris",
+      "À la prochaine leçon, essaie de décrire",
+    ),
+    insertion,
+  );
+  assert.ok(closingExercise(saved, true)?.proposal);
+  assert.deepEqual(
+    closingExercise(saved, true),
+    closingExercise(insertion, true),
+  );
+  const index = insertion.indexOf("À la prochaine");
+  const prefix = insertion.slice(0, index);
+  const tail = insertion.slice(index);
+  for (const before of [
+    "",
+    "Encore trop long. " + prefix,
+    noSource + " " + prefix,
+    prefix.replace("Lorsque", "Source "),
+  ]) {
+    assert.equal(conciseExercise(before, tail, true), tail);
+  }
+  const unsafe = tail.replace("repère", "danger");
+  assert.equal(conciseExercise(prefix, unsafe, true), unsafe);
+  const arbitrary = tail.replace("décrire", "choisir");
+  assert.equal(conciseExercise(prefix, arbitrary, true), arbitrary);
+});
+
+test("Une relance courte précise le dernier conseil sans créer de progrès ni dévier vers l’examen", () => {
+  const data = emptyData();
+  data.profile.gearbox = "auto";
+  for (const local of [false, true]) {
+    const tip = turn("Comment préparer une insertion ?", null, {
+      data,
+      local,
+    })!.answer;
+    assert.equal(speakable(tip, true), true);
+    for (const text of [
+      "Comment ?",
+      "Comment je fais ?",
+      "Un exemple ?",
+      "C’est-à-dire ?",
+    ]) {
+      for (const previous of [tip, insertion]) {
+        const reply = turn(text, goal, {
+          data,
+          local,
+          recent: [initial.answer, previous],
+        })!;
+        assert.match(reply.answer, /insertion.*espace/);
+        assert.doesNotMatch(reply.answer, /examen|embrayage|créneau/);
+        assert.notEqual(reply.answer, tip);
+        assert.equal(reply.change, undefined);
+        assert.ok(
+          coachingTurn(text, reply.answer) &&
+            speakable(reply.answer, true, text),
+        );
+      }
+    }
+    for (const recent of [
+      [],
+      [tip, noSource],
+      [tip, parked],
+      [tip, "Un créneau ou une insertion ?"],
+    ]) {
+      const prompt = turn("Comment ?", goal, { data, local, recent })!;
+      assert.match(prompt.answer, /geste.*\?/);
+      assert.doesNotMatch(prompt.answer, /insertion|créneau|examen/);
+      assert.equal(prompt.change, undefined);
+    }
+  }
+});
+
 test("Conclusion et remerciement sans relance, une seule proposition observable même si le récit n’est pas daté", () => {
   assert.equal(
     initial.change?.proposal?.goal,
