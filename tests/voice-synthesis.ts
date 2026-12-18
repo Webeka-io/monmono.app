@@ -24,6 +24,7 @@ async function simulate() {
   assert.equal(validReplyAudio(Buffer.concat(Array(2300).fill(frame))), false);
   assert.equal(validReplyAudio(Buffer.alloc(1000001)), false);
   const userId = randomUUID();
+  const key = "simulated-elevenlabs-private-value";
   let requests = 0;
   let dispatched = 0;
   const settlements: string[] = [];
@@ -69,6 +70,7 @@ async function simulate() {
       ) {
         const { p_action: action, p_input: args } = data;
         assert.ok(!payload.includes(text));
+        assert.ok(!payload.includes(key));
         assert.equal(args.id, reservation);
         if (action === "reply_dispatch") {
           if (simulation === "used") return Response.json({ ok: false });
@@ -105,7 +107,12 @@ async function simulate() {
         "off",
       );
       assert.equal(new Headers(init?.headers).get("ai-model-id"), replyModel);
-      assert.equal(data.providerOptions.gateway.byok, undefined);
+      const byok = process.env.PACO_REPLY_FUNDING === "elevenlabs";
+      assert.deepEqual(
+        data.providerOptions.gateway.byok,
+        byok ? { elevenlabs: [{ apiKey: key }] } : undefined,
+      );
+      assert.ok(!JSON.stringify([...new Headers(init?.headers)]).includes(key));
       if (simulation === "missingVoice")
         return Response.json(
           {
@@ -129,9 +136,31 @@ async function simulate() {
       return Response.json({
         audio: (simulation === "broken" ? frame : audio).toString("base64"),
         warnings: [],
-        usage: { inputCharacters: characters },
+        usage: byok ? undefined : { inputCharacters: characters },
         providerMetadata: {
-          gateway: { generationId: "gen-simulation" },
+          gateway: {
+            generationId: "gen-simulation",
+            ...(byok &&
+              simulation !== "missingEvidence" && {
+                routing: {
+                  finalProvider: "elevenlabs",
+                  resolvedModelId: replyModel,
+                  modelAttempts: [
+                    {
+                      success: true,
+                      providerAttempts: [
+                        {
+                          provider: "elevenlabs",
+                          success: true,
+                          credentialType:
+                            simulation === "system" ? "system" : "byok",
+                        },
+                      ],
+                    },
+                  ],
+                },
+              }),
+          },
           elevenlabs: {
             voiceId: simulation === "wrong" ? "other" : data.voice,
             modelId:
@@ -180,6 +209,22 @@ async function simulate() {
       "aborted",
     ]);
     assert.deepEqual(outcomes, ["accepted", ...Array(9).fill("rejected")]);
+    process.env.PACO_REPLY_FUNDING = "elevenlabs";
+    await assert.rejects(synth("noKey"));
+    assert.equal(requests, 10);
+    process.env.ELEVENLABS_API_KEY = key;
+    assert.equal(await synth("private"), audio.toString("base64"));
+    await assert.rejects(synth("system"));
+    await assert.rejects(synth("missingEvidence"));
+    await assert.rejects(synth("missingVoice"));
+    assert.equal(requests, 14);
+    assert.equal(dispatched, 14);
+    assert.deepEqual(outcomes.slice(10), [
+      "accepted",
+      "rejected",
+      "rejected",
+      "rejected",
+    ]);
   } finally {
     if (failure) throw failure;
   }

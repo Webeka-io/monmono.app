@@ -122,7 +122,8 @@ export function replyTotals(
     if (attempts.has(expense.id) || !within(expense.at)) continue;
     attempts.add(expense.id);
     const row = person(expense.account);
-    const bucket = isVoiceReply(expense)
+    const reply = isVoiceReply(expense);
+    const bucket = reply
       ? row.voiceReply
       : expense.feature === "voice"
         ? row.call
@@ -133,7 +134,13 @@ export function replyTotals(
             : row.analysis;
     bucket.attempts++;
     if (expense.actual != null) bucket.actual += expense.actual;
-    else if (expense.estimated != null) bucket.estimated += expense.estimated;
+    // A zero Gateway charge does not settle the ElevenLabs share.
+    if (
+      expense.estimated != null &&
+      (expense.actual == null ||
+        (reply && expense.byok && expense.actual === 0))
+    )
+      bucket.estimated += expense.estimated;
     if (expense.state === "incomplete") bucket.missing++;
     // Initial provision and outstanding remainder are separate indicators.
     bucket.provision += expense.provision ?? 0;

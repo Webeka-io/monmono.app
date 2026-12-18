@@ -27,6 +27,7 @@ Si la demande échoue, l’élève garde le texte. Une tentative échouée ou ab
 | `PACO_REPLY_TEXT_THRESHOLD` | Caractères, 80 par défaut, de 1 à 299. La borne supérieure vocale reste fixée à 300. |
 | `PACO_REPLY_MONTHLY_CENTS` | Centimes d’euro par mois, communs au fil. Zéro ou absence ferme les nouvelles synthèses. Les autres plafonds globaux, vocaux et l’arrêt d’urgence s’appliquent aussi. |
 | `PACO_REPLY_MODEL` | `elevenlabs/eleven-v4` uniquement, via AI Gateway avec la voix privée `PACO_GATEWAY_PRIVATE_VOICE_ID`. |
+| `PACO_REPLY_FUNDING` | `vercel` par défaut. `elevenlabs` pour la voix privée de Mon Mono, via Gateway pour cette seule demande de lecture. |
 | `PACO_GATEWAY_VERIFIED_REPLY_V4` et `PACO_REPLY_V4_TIMBRE_VERIFIED` | Attestations spécifiques à v4, fermées par défaut. Les contrôles communs de traitement des données et de droits de la voix demeurent nécessaires. |
 | `PACO_REPLY_MOCK` | Seulement avec `PACO_VOICE_MODE=mock` et Supabase en boucle locale. Le transport renvoie du silence au format MP3. |
 

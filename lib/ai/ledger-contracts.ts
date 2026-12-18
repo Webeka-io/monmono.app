@@ -40,6 +40,7 @@ export type Reconciliation = {
     provision: number;
     amountEUR: number | null;
     usd: string | null;
+    upstreamUsd?: string;
     byok: boolean | null;
   }[];
 };

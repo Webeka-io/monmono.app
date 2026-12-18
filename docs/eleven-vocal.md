@@ -1,14 +1,12 @@
 # La voix privée de Paco via Vercel AI Gateway
 
-## État de la migration
+## Vérification du 18 décembre 2026
 
-Le 18 décembre 2026, heure de Paris, le compte ElevenLabs relié a bien retrouvé « Mon Mono - Paco » sous la référence du kit. Un contrôle isolé avec l’identité OIDC de développement du projet Mon Mono a envoyé une phrase française fictive de 90 caractères à `elevenlabs/eleven-v4` via Gateway. Le fournisseur a répondu **HTTP 404 `voice_not_found`** avec les identifiants système de Vercel. Aucun son reçu, aucun timbre validé. Le rapport Gateway consulté après le refus ne montrait aucune dépense v4. Le prix catalogue de 0,0072 USD pour cette phrase reste une estimation.
+La voix privée **Mon Mono - Paco** appartient à l’espace ElevenLabs de Mon Mono. Le compte système de Vercel a renvoyé `voice_not_found`. Le titulaire a autorisé l’emploi de ses crédits ElevenLabs pour les réponses du fil, puis validé à l’écoute le timbre de l’extrait de contrôle. Le chat et la dictée gardent leur financement Vercel. Les appels continus et le Studio conservent leurs propres réglages.
 
-La décision est de garder les crédits Vercel et les réponses écrites. Ne pas ajouter de clé ElevenLabs, de BYOK ou de voix de secours. La dictée et le chat gardent leurs propres contrôles. Le menu du fil signale le mode écrit et rappelle la possibilité de dicter quand elle est disponible. La lecture de cet état ne demande aucune synthèse.
+Le contrôle isolé a transmis une phrase fictive de 135 caractères en français à Eleven v4 via Gateway avec l’identité OIDC du projet. Une tentative BYOK, aucune tentative système, aucun avertissement et un MP3 valide de 111 220 octets, environ sept secondes. Le reçu indique 0 USD pour Gateway et 0,0108 USD de référence fournisseur. La variation immédiate du compteur ElevenLabs ne permettait pas de confirmer le débit définitif. Le compte Creator était actif, sans dépassement ni recharge automatique, avec un multiplicateur de 1 pour v4.
 
-Pour ouvrir la voix, obtenir de Vercel et d’ElevenLabs l’accès à cette référence privée depuis le compte système Gateway, sans la rendre publique. Vérifier la confidentialité de la route et les droits, puis essayer une phrase fictive dans l’enveloppe de contrôle disponible. Exiger une réponse avec le bon modèle et la bonne voix, une preuve de coût sans BYOK ni relance et une écoute validée par le titulaire. Enregistrer le tarif et le change vérifiés dans le registre et fixer les enveloppes avant toute ouverture. Un identifiant ou un extrait du catalogue ne remplit pas ces conditions.
-
-La voix configurée est **Mon Mono - Paco**. Le serveur compare `PACO_GATEWAY_PRIVATE_VOICE_ID` à la référence privée du kit. Les appels continus conservent Flash. Le fil de discussion possède sa propre route pour Eleven v4 standard. Le worker vidéo garde sa configuration existante.
+La clé serveur est ajoutée au dernier moment dans `providerOptions.gateway.byok.elevenlabs`, uniquement pour une demande de lecture v4. Aucune clé ajoutée à l’équipe Gateway. Les paramètres du SDK, les diagnostics, le registre et le navigateur ne reçoivent pas cette clé. Une preuve absente ou contradictoire du mode de financement, une autre voix, un autre modèle ou une seconde tentative détectée entraînent un repli vers le texte. Aucun appel de synthèse direct.
 
 ## Réponses du fil avec Eleven v4
 
@@ -18,8 +16,10 @@ Le [catalogue public de Vercel](https://ai-gateway.vercel.sh/v1/models) consult�
 | --- | --- |
 | `PACO_AI_MODE`, `PACO_VOICE_MODE`, `PACO_VOICE_TRANSPORT` | `gateway`, environnement autorisé du tableau ci-dessous, `direct` côté navigateur vers Mon Mono. Les modes fermés prévalent. |
 | `PACO_REPLY_MODEL` | `elevenlabs/eleven-v4` exclusivement, modèle fournisseur `eleven_v4`. Une autre valeur ferme la synthèse. |
+| `PACO_REPLY_FUNDING` | `vercel` par défaut. `elevenlabs` sélectionne le compte Mon Mono pour cette seule requête Gateway. Valeur inconnue ou secret absent en mode ElevenLabs, lecture fermée. |
+| `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` | Secret existant du serveur et référence de voix si renseignée, obligatoirement identique à celle du kit. OIDC du projet requis en production. En cas de rotation, vérifier à nouveau le compte, les droits, la facture et le timbre. |
 | `PACO_GATEWAY_PRIVATE_VOICE_ID`, `PACO_GATEWAY_VOICE_RIGHTS_VERIFIED` | Voix privée exacte et droits vérifiés par le titulaire. |
-| `PACO_GATEWAY_VERIFIED_REPLY_V4` | Désactivé par défaut. Attester séparément la route, le prix effectif, le comptage, les traitements de données, l’absence de BYOK et de relance et les droits sur cette voix avec v4. |
+| `PACO_GATEWAY_VERIFIED_REPLY_V4` | Désactivé par défaut. Attester séparément la route, le prix effectif, le comptage, les traitements de données, le financement choisi, l’absence de relance et les droits sur cette voix avec v4. |
 | `PACO_REPLY_V4_TIMBRE_VERIFIED` | Désactivé par défaut. Attendre la validation du rendu français par le titulaire. Les anciennes attestations Flash ne suffisent jamais. |
 | `PACO_REPLY_MONTHLY_CENTS` | Enveloppe commune en centimes d’euro par mois civil de Paris. Zéro ou absence ferme le service. Conserver également les deux plafonds mensuels voix et global, ainsi que l’éventuel plafond quotidien voix. |
 | `PACO_REPLY_TEXT_THRESHOLD` | Taille maximale d’un message bref écrit, 80 caractères par défaut, de 1 à 299. Au-delà de 300 caractères, conserver intégralement le texte. |
@@ -31,7 +31,9 @@ L’application conserve les contrôles d’identité, de confidentialité et de
 
 **Lecture et coût.** Seul le clic explicite ouvre la transaction de réservation. Une seule activation du ticket autorise le SDK. Le serveur envoie exclusivement le texte final, avec `maxRetries: 0`, sans balises d’expression, sans voix de secours et sans bascule de modèle. Il contrôle les trames MP3 à 44,1 kHz et 128 kbit/s, la durée de 0,5 à 60 secondes et la limite de 1 000 000 d’octets. La synthèse dispose de 15 secondes au maximum. Une suppression, un retrait des droits, un avertissement ou un fichier non conforme suspend la lecture. Le texte reste disponible. L’échec avant activation libère la provision si le registre confirme l’absence d’envoi. Si le processus perd le ticket avant de l’activer, le registre constate l’absence de tout envoi après deux minutes, lors du prochain contrôle de disponibilité, de la prochaine réservation ou de l’ouverture du tableau de bord. Il traite dix lignes au plus par passage sous verrou. Un ticket activé reste provisionné en cas de coupure incertaine, même sans identifiant de génération, jusqu’au rapprochement. Voir les [modalités de réécoute et de conservation](paco-vocal.md).
 
-**Retour arrière.** Suspendre les nouvelles synthèses et laisser terminer les tentatives en cours. `supabase/rollback/20261218000700_paco_reply_gateway.sql` ferme le financement v4 sans supprimer les tarifs, les anciennes dépenses Flash, les preuves ou les accès de rapprochement. Exécuter ensuite la procédure de suspension de la migration des tours. Pour rétablir après le repli complet, exécuter dans l’ordre `supabase/rollback/restore_paco_goals.sql`, `supabase/rollback/restore_paco_reply_turns.sql` puis `supabase/rollback/restore_paco_reply_gateway.sql` et vérifier les droits du fil. Les paramètres et attestations ne changent jamais automatiquement.
+**Retour arrière.** Pour suspendre les nouvelles synthèses du fil, mettre `PACO_VOICE_MODE=off` et `PACO_GATEWAY_VERIFIED_REPLY_V4=false` puis redéployer et vérifier le domaine. Laisser terminer les tentatives en cours et conserver les preuves. Le changement de financement ne demande aucune migration SQL. Pour revenir aussi sur la migration antérieure, suivre la procédure ci-dessous.
+
+ `supabase/rollback/20261218000700_paco_reply_gateway.sql` ferme le financement v4 sans supprimer les tarifs, les anciennes dépenses Flash, les preuves ou les accès de rapprochement. Exécuter ensuite la procédure de suspension de la migration des tours. Pour rétablir après le repli complet, exécuter dans l’ordre `supabase/rollback/restore_paco_goals.sql`, `supabase/rollback/restore_paco_reply_turns.sql` puis `supabase/rollback/restore_paco_reply_gateway.sql` et vérifier les droits du fil. Les paramètres et attestations ne changent jamais automatiquement.
 
 ## Transport et fournisseur
 

@@ -49,6 +49,11 @@ function display(row: Attempt, evidence: Proof): Item {
     estimated,
     provision,
     usd,
+    ...(evidence.status === "ready" &&
+      evidence.byok &&
+      evidence.upstreamUsd !== undefined && {
+        upstreamUsd: evidence.upstreamUsd,
+      }),
     byok,
     status: byok ? "byok" : evidence.status,
     amountEUR: usd !== null && row.fx ? euroMicros(usd, row.fx) : null,

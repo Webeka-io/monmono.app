@@ -566,6 +566,7 @@ test("BYOK sans change, prix de référence séparé et aucune attribution EUR i
   assert.ok(batch.preview);
   assert.equal(batch.items[0].status, "byok");
   assert.equal(batch.items[0].usd, "0.001");
+  assert.equal(batch.items[0].upstreamUsd, "0.06");
   assert.equal(batch.items[0].amountEUR, null);
   assert.equal(batch.items[0].estimated, null);
   await reconcileAI(user, { preview: batch.preview }, signal);
