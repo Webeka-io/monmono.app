@@ -104,7 +104,6 @@ function ReplyVoice({
   const [privateClip, setPrivateClip] = useState<Blob>();
   const [failed, setFailed] = useState(false);
   const clip = privateClip ?? sessionClips.get(id);
-  const needConsent = !clip && (state === "available" || state === "session");
   async function listen(signal: AbortSignal) {
     try {
       const response = await fetch("/api/voice/listen", {
@@ -156,7 +155,6 @@ function ReplyVoice({
         label="Réécouter Paco"
         clip={clip}
         requestClip={listen}
-        consentId={needConsent ? `voice-${id}` : undefined}
         onUnavailable={() => {
           keepSessionClip(id);
           setPrivateClip(undefined);
@@ -169,15 +167,6 @@ function ReplyVoice({
         </summary>
         <p>{content}</p>
       </details>
-      {needConsent && (
-        <small id={`voice-${id}`}>
-          Écouter autorise l’envoi de ce texte à ElevenLabs via Vercel AI
-          Gateway.{" "}
-          {state === "session"
-            ? "Réécoute limitée à cette session."
-            : "Vocal privé conservé avec le message."}
-        </small>
-      )}
     </div>
   );
 }

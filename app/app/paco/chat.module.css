@@ -473,10 +473,6 @@
 .replyVoice {
   display: grid;
 }
-.replyVoice small {
-  color: #485169;
-  font-size: 0.78rem;
-}
 .chat .jump {
   position: absolute;
   bottom: calc(100% + 10px);
