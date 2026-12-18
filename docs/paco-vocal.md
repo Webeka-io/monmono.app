@@ -8,6 +8,8 @@ Paco conserve une seule réponse écrite dans le fil. Quand une écoute est prop
 
 ## La bulle de réponse
 
+Pour les conseils courants, la consigne `paco-chat-fr-5` vise deux phrases de 120 à 200 caractères au total. Si une consigne d’exercice accompagné fait dépasser le plafond, le serveur peut raccourcir son introduction avant de l’afficher. Par exemple, « À la prochaine leçon, essaie de décrire au moniteur… » devient « En leçon, décris au moniteur… ». Le geste, le contexte et les conditions restent entiers. Le texte doit repasser les contrôles de lecture. Cette opération ne demande aucune seconde génération.
+
 Le serveur choisit une seule fois après la réponse définitive, que l’élève ait écrit ou dicté. Jusqu’à 80 caractères inclus, les phrases restent écrites. Pour un conseil de 81 à 300 caractères, le serveur vérifie le contenu et les droits. Les questions brèves, alertes, listes complexes, liens, erreurs, propos sensibles et réponses dépassant 300 caractères restent en texte intégral. La décision appartient au compte et au tour assistant. Les anciennes réponses écrites restent écrites.
 
 La réponse du serveur et le dernier événement du flux peuvent porter un état `voice`. L’historique renvoie un dictionnaire `voices` indexé par tour. La transcription repliée est le texte final. L’ouvrir ou consulter un [objectif](paco-objectifs.md) ne réserve ni crédit ni audio. La génération n’est jamais nécessaire pour enregistrer l’objectif.

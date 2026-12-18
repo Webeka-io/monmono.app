@@ -54,6 +54,8 @@ Le serveur applique les garde-fous avant de personnaliser. Les formulations loca
 
 Une réponse locale et sa proposition proviennent du même exercice. Pour une génération en ligne, le serveur reconnaît une conclusion en français naturel, avec un verbe observable et un thème reconnu, après filtrage de toutes les phrases. Une conclusion ambiguë garde l’objectif précédent. Le modèle ne choisit ni identifiant ni état de réussite. La réponse et l’événement pédagogique sont publiés dans la même transaction, sans action de fermeture, de lecture ou de notification. Voir [cycle de vie](paco-objectifs.md).
 
+Une demande simple d’exercice peut recevoir une réponse locale même quand le modèle est disponible. Pour une relance comme « Comment ? », le serveur cherche un thème unique dans la dernière réponse autorisée par les accords, la révision et la fenêtre du fil. Il en donne un exemple concret ou demande de préciser le geste. La relance ne crée aucune observation ni aucun objectif et ne transmet aucun ancien message au modèle. Ce traitement fonctionne aussi en Freemium. Les contrôles de sécurité et de [lecture vocale](paco-vocal.md) restent applicables.
+
 ## Essai avec un récit fictif
 
 1. Sur un compte pilote avec dictée disponible, autoriser le micro, enregistrer puis écouter ou annuler sur l’appareil. Choisir la transcription, corriger le texte et appuyer sur **Envoyer à Paco**. L’autorisation du micro ne déclenche aucun appel continu. Sans dictée disponible, saisir directement le message.

@@ -1,5 +1,6 @@
 import { ProviderIssue } from "./issues";
 import { type ChatEvent, sentences } from "./safety";
+import { conciseExercise } from "../journal/exercise";
 
 type StreamCallbacks = {
   source: AsyncIterable<string>;
@@ -69,8 +70,9 @@ export function replyStream({
             await charge;
             if (cancelled || signal.aborted) throw new Error("aborted");
           }
-          reply += delta;
-          emit({ delta });
+          const text = conciseExercise(reply, delta, automatic);
+          reply += text;
+          emit({ delta: text });
         }
         if (!reply.trim() || cancelled || signal.aborted)
           throw new Error("incomplete");
