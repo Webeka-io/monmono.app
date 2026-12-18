@@ -169,7 +169,6 @@ type Playback = {
   clip?: Blob;
   label: string;
   requestClip?: (signal: AbortSignal) => Promise<Blob>;
-  consentId?: string;
   onUnavailable?: () => void;
 };
 
@@ -181,7 +180,6 @@ export function VoicePlayer({
   clip,
   label,
   requestClip,
-  consentId,
   onUnavailable,
 }: Playback) {
   const { playback, attach, applySpeed } = useClip(clip);
@@ -317,9 +315,8 @@ export function VoicePlayer({
       />
       <button
         type="button"
-        className={clip && !loading ? styles.play : styles.listen}
+        className={styles.play}
         aria-label={action}
-        aria-describedby={!clip ? consentId : undefined}
         title={action}
         disabled={loading}
         onClick={toggle}
@@ -334,13 +331,12 @@ export function VoicePlayer({
             fill="currentColor"
           />
         )}
-        {(!clip || loading) && (
-          <span role="status">
-            {loading ? "Préparation du vocal…" : "Écouter"}
-          </span>
-        )}
       </button>
-      {!clip || loading ? (
+      {loading ? (
+        <span className={styles.loading} role="status">
+          Préparation du vocal…
+        </span>
+      ) : !clip ? (
         <span className={styles.neutral} aria-hidden />
       ) : (
         <>

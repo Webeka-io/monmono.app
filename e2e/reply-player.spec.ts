@@ -240,9 +240,12 @@ test("Historique, cache de session, refus d’accès et plafond lisible une fois
       bubble.nth(n).getByRole("button", { name: "Écouter Paco" });
     const pause = page.getByRole("button", { name: "Mettre en pause" });
     await expect(bubble.nth(3).getByText(turns[3][1])).toBeVisible();
-    await expect(bubble.nth(0)).toContainText(
-      "Réécoute limitée à cette session",
-    );
+    for (const i of [0, 1]) {
+      await expect(play(i)).toBeVisible();
+      await expect(bubble.nth(i)).not.toContainText(
+        /ElevenLabs|Vercel|\bIA\b|Réécoute limitée|Vocal privé conservé/i,
+      );
+    }
     await play(0).click();
     await pause.click();
     await page.getByRole("link", { name: "Accueil", exact: true }).click();
