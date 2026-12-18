@@ -54,6 +54,7 @@ export type ReadyRoute = {
   provider: string;
   identity: "key" | "oidc";
   serviceTier: "standard";
+  replyByok?: true;
 };
 type Block = { ok: false; reason: string; code: IssueCode };
 const block = (reason: string, code: IssueCode = "configuration"): Block => ({
@@ -238,9 +239,27 @@ export function gatewayRoute(
       "Vérifier PACO_GATEWAY_PRIVATE_VOICE_ID et PACO_GATEWAY_VOICE_RIGHTS_VERIFIED.",
       "policy",
     );
+  const funding =
+    task === "reply" ? (env.PACO_REPLY_FUNDING ?? "vercel") : "vercel";
+  if (funding !== "vercel" && funding !== "elevenlabs")
+    return block("Vérifier PACO_REPLY_FUNDING.", "policy");
+  if (
+    funding === "elevenlabs" &&
+    (context !== "app" ||
+      (env.SUPABASE_ENV === "production" && auth.identity !== "oidc") ||
+      !/^[!-~]{24,512}$/.test(env.ELEVENLABS_API_KEY ?? "") ||
+      (env.ELEVENLABS_VOICE_ID &&
+        env.ELEVENLABS_VOICE_ID !== env.PACO_GATEWAY_PRIVATE_VOICE_ID) ||
+      env.PACO_REPLY_V4_TIMBRE_VERIFIED !== "true")
+  )
+    return block(
+      "Vérifier le compte ElevenLabs et le timbre de Paco pour les vocaux du fil.",
+      "identity",
+    );
   return {
     ok: true,
     model,
+    ...(funding === "elevenlabs" && { replyByok: true as const }),
     provider: model.split("/")[0],
     serviceTier: "standard",
     scope: auth.scope,
@@ -285,6 +304,7 @@ export function openGateway(task: GatewayTask, options: Options = {}) {
   if (!route.ok) throw new ProviderIssue(route.code);
   const auth = credentials(env, context);
   if (!auth.ok) throw new ProviderIssue(auth.code);
+  const replyKey = route.replyByok ? env.ELEVENLABS_API_KEY : undefined;
   const kind = tasks[task][3];
   const studio = task === "studio" || task === "studioSearch";
   const providerOptions = {
@@ -359,10 +379,20 @@ export function openGateway(task: GatewayTask, options: Options = {}) {
     const dispatch = transport(env, options.fetch);
     await options.beforeSend?.(Buffer.byteLength(payload), body);
     signal.throwIfAborted();
+    // The secret exists only in the final request to Gateway. Keep the SDK,
+    // callbacks, ledger and diagnostics free of provider credentials.
+    let wire = payload;
+    if (replyKey) {
+      const request = JSON.parse(payload);
+      request.providerOptions.gateway.byok = {
+        elevenlabs: [{ apiKey: replyKey }],
+      };
+      wire = JSON.stringify(request);
+    }
     options.onDispatch?.();
     const response = await dispatch(path, {
       method: "POST",
-      body: payload,
+      body: wire,
       headers,
       signal,
       redirect: "error",
@@ -445,7 +475,7 @@ export function gatewayEvidence(metadata: unknown, route: ReadyRoute) {
     selectedProvider?.credentialType ??
     routing.credentialType ??
     g.credentialType;
-  const flags = [g.is_byok, g.isByok, routing.isByok];
+  const flags = [g.is_byok, g.isByok, routing.isByok, routing.is_byok];
   const byok =
     flags.includes(true) ||
     credential === "byok" ||
@@ -454,9 +484,22 @@ export function gatewayEvidence(metadata: unknown, route: ReadyRoute) {
       : flags.includes(false) || credential === "system"
         ? false
         : undefined;
+  const credentials = [
+    g.credentialType,
+    routing.credentialType,
+    ...attempts.map((a) => a.credentialType),
+  ];
+  const expectedCredential = route.replyByok ? "byok" : "system";
   const unexpected =
-    byok === true ||
-    (credential !== undefined && credential !== "system") ||
+    (route.replyByok
+      ? route.model !== tasks.reply[1] ||
+        route.provider !== "elevenlabs" ||
+        byok !== true ||
+        flags.includes(false)
+      : byok === true) ||
+    credentials.some(
+      (value) => value !== undefined && value !== expectedCredential,
+    ) ||
     (provider != null && provider !== route.provider) ||
     (actual != null && actual !== route.model) ||
     models.length > 1 ||

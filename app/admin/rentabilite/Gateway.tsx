@@ -124,16 +124,23 @@ export function Reconcile({
               </strong>
               <p>
                 Réservation {money(row.provision, true)} · Estimation{" "}
-                {money(row.estimated, true)} · Débit {usd(row.usd)} (
+                {money(row.estimated, true)} · Débit Gateway {usd(row.usd)} (
                 {money(row.amountEUR, true)})
               </p>
               <p>
-                {results[row.status]} · Écart{" "}
-                {money(
-                  row.amountEUR == null || row.estimated == null
-                    ? null
-                    : row.amountEUR - row.estimated,
-                  true,
+                {results[row.status]} ·{" "}
+                {row.byok ? (
+                  <>Référence fournisseur {usd(row.upstreamUsd ?? null)}</>
+                ) : (
+                  <>
+                    Écart{" "}
+                    {money(
+                      row.amountEUR == null || row.estimated == null
+                        ? null
+                        : row.amountEUR - row.estimated,
+                      true,
+                    )}
+                  </>
                 )}
               </p>
             </article>

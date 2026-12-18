@@ -83,6 +83,13 @@ if (env.VERCEL_ENV === "preview") {
       !!env.PACO_MAKE_DATABASE_URL,
     "PAIRING",
   );
+  // Distinguish an explicitly verified release from a successful text-only build.
+  if (
+    env.PACO_VOICE_MODE === "live" &&
+    env.PACO_GATEWAY_VERIFIED_REPLY_V4 === "true" &&
+    env.PACO_REPLY_FUNDING === "elevenlabs"
+  )
+    console.log("MONMONO_PACO_REPLY_V4_ELEVENLABS_READY");
   console.log(
     commerce === "sales"
       ? "MONMONO_RELEASE_SALES_OPEN"

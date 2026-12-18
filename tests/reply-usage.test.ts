@@ -134,6 +134,31 @@ test("Rentabilité de Paco · rapproche les offres et les dépenses sans identif
   );
 });
 
+test("Vocaux · un reçu Gateway à zéro conserve une seule estimation ElevenLabs", () => {
+  const operation = randomUUID();
+  const expense: AICost = {
+    id: randomUUID(),
+    operation,
+    session: operation,
+    account: "demo",
+    at: "2026-12-17T00:00:00Z",
+    feature: "voice",
+    step: "speech",
+    plan: "premium",
+    state: "incomplete",
+    micros: null,
+    actual: 0,
+    estimated: 10090,
+    byok: true,
+    upstreamUsd: "0.0108",
+  };
+  const [row] = replyTotals([expense, expense], [], "test");
+  assert.equal(row.voiceReply.actual, 0);
+  assert.equal(row.voiceReply.estimated, 10090);
+  assert.equal(row.voiceReply.missing, 1);
+  assert.equal(row.call.estimated, 0);
+});
+
 test("Vocaux · chaque proposition, demande, synthèse et réécoute appartient à sa propre période", () => {
   const user_id = randomUUID();
   const decision = {

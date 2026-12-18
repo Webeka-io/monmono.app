@@ -10,7 +10,7 @@ import {
 } from "../lib/vocal/reply-policy";
 import { authorizedReply, mockReply } from "../lib/vocal/reply-access";
 import { gatewayPreviewEnv, gatewayEnv } from "./gateway-fixture";
-import { gatewayRoute } from "../lib/ai/gateway";
+import { gatewayEvidence, gatewayRoute, openGateway } from "../lib/ai/gateway";
 import { priceSchema } from "../lib/ai/ledger-rates";
 import { authorizedVoice, realVoiceReady } from "../lib/vocal/policy";
 import { voiceReleaseReady } from "../lib/vocal/release";
@@ -89,6 +89,61 @@ test("Livraison · v4 et appels Flash se valident indépendamment, sans fourniss
   assert.equal(voiceReleaseReady(calls), true);
   assert.equal(authorizedReply("student", calls), false);
   assert.equal(authorizedVoice("student", calls), true);
+});
+
+test("Seule la réponse v4 peut utiliser la clé ElevenLabs vérifiée, sans la publier", () => {
+  const env = {
+    ...preview,
+    PACO_REPLY_FUNDING: "elevenlabs",
+    ELEVENLABS_API_KEY: "simulated-elevenlabs-private-value",
+  };
+  assert.equal(authorizedReply("test-id", env), true);
+  for (const change of [
+    { ELEVENLABS_API_KEY: undefined },
+    { ELEVENLABS_API_KEY: "incorrect" },
+    { ELEVENLABS_VOICE_ID: "another" },
+    { PACO_REPLY_FUNDING: "unknown" },
+    { PACO_REPLY_V4_TIMBRE_VERIFIED: "false" },
+  ])
+    assert.equal(authorizedReply("test-id", { ...env, ...change }), false);
+  const { route, providerOptions } = openGateway("reply", { env });
+  assert.ok(
+    !JSON.stringify({ route, providerOptions }).includes(
+      env.ELEVENLABS_API_KEY,
+    ),
+  );
+  assert.equal(route.replyByok, true);
+  assert.equal(
+    gatewayEvidence({ gateway: { is_byok: true } }, route).unexpected,
+    false,
+  );
+  for (const gateway of [
+    { is_byok: false, credentialType: "byok" },
+    { is_byok: true, credentialType: "system" },
+    { is_byok: true, provider: "other" },
+    { is_byok: true, routing: { providerAttemptCount: 2 } },
+    { is_byok: true, modelId: "elevenlabs/eleven-v4-turbo" },
+  ])
+    assert.equal(gatewayEvidence({ gateway }, route).unexpected, true);
+  for (const task of [
+    "chat",
+    "analysis",
+    "transcription",
+    "speech",
+    "studio",
+    "studioSearch",
+    "alignment",
+    "reply",
+  ] as const) {
+    const regular = openGateway(task, {
+      env: task === "reply" ? { ...env, PACO_REPLY_FUNDING: "vercel" } : env,
+    });
+    assert.equal(regular.route.replyByok, undefined);
+    assert.equal(
+      gatewayEvidence({ gateway: { is_byok: true } }, regular.route).unexpected,
+      true,
+    );
+  }
 });
 
 test("Vocaux · autorisations v4 indépendantes des appels et fermées par défaut", () => {
